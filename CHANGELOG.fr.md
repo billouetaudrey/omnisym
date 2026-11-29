@@ -9,6 +9,24 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.18.0] — 2026-11-29
+
+### Ajouté
+- **Gestion des timeouts et échec automatique des magnets / torrents bloqués (stalled)** :
+  - **Protection des titres de release** : Empêche le remplacement d'un nom lisible par un hash hexadécimal brut lorsqu'un fournisseur Debrid est en attente de métadonnées.
+  - **Timeout métadonnées magnet (`magnet_timeout`)** : Détecte les liens magnet bloqués en attente de métadonnées (nom restant sous forme de hash sans seeder) et les passe en erreur après expiration (défaut : 300s = 5 min, paramétrable ou désactivable avec 0).
+  - **Timeout téléchargement bloqué (`stalled_timeout`)** : Détecte les torrents sans progression ni seeder sur Debrid et les passe en erreur (défaut : 900s = 15 min, paramétrable ou désactivable avec 0).
+  - **Option échec immédiat si non-caché (`fail_uncached`)** : Permet de déclarer immédiatement en erreur dans *arr les torrents absents du cache Debrid pour forcer la recherche automatique d'une alternative instantanément disponible (comportement inspiré de rdtclient).
+  - **États qBittorrent réalistes pour *arr** : Rapprochement fidèle de l'émulation qBittorrent en renvoyant `metaDL` (en attente de métadonnées), `stalledDL` (bloqué sans seeder), `error` et le nombre réel de seeders (`num_seeds`) au lieu d'un faux statut `downloading` forcé à 1 seeder.
+  - **Déclenchement automatique de la recherche alternative dans Radarr/Sonarr** : Grâce au statut `error`, le mécanisme *Failed Download Handling* des *arr s'active immédiatement, supprime le torrent mort, le place en liste noire (*blocklist*) et télécharge automatiquement une autre release fonctionnelle.
+  - **Nettoyage automatique sur Debrid** : Suppression automatique du torrent en échec sur le compte Debrid pour éviter l'accumulation de téléchargements morts.
+- **Enrichissement du Scanner de médiathèque & Liens directs IMDb / TheTVDB / TMDb** :
+  - **Indexation intelligente des médias** : Mise en correspondance avancée des liens morts et des magnets cloud avec les instances Radarr, Sonarr et Whisparr via arborescence de dossiers et analyse du titre simplifié (+ année).
+  - **Extraction multi-sources d'identifiants** : Récupération automatique des IDs IMDb (y compris détection directe par regex `tt\d+`), TheTVDB et TMDb.
+  - **Badges et liens directs cliquables dans l'interface Web** : Ajout de boutons d'accès direct vers IMDb, TheTVDB et TMDb sur les cartes de liens symboliques cassés et sur les groupes de magnets du cloud.
+  - **Recherche alternative manuelle** : Bouton de recherche rapide pour les médias orphelins non associés à une instance *arr.
+  - **Liens de métadonnées dans les notifications Telegram** : Liens directs `[IMDb]` et `[TVDb]` intégrés dans les alertes de liens orphelins détectés par le scanner.
+
 ## [2.17.0] — 2026-11-27
 
 ### Ajouté

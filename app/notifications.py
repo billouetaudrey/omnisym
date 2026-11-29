@@ -4,6 +4,7 @@ import html
 import logging
 import re
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -212,7 +213,15 @@ class TelegramNotifier:
             text += "\n\n<b>Exemples :</b>\n"
             for item in dead_samples[:5]:
                 name = html.escape(str(item.get("media_title") or item.get("filename") or "Fichier"))
-                text += f"• <code>{name}</code>\n"
+                imdb_id = (item.get("imdb_id") or "").strip()
+                tvdb_id = str(item.get("tvdb_id") or "").strip()
+                links_str = ""
+                if imdb_id:
+                    full_imdb = imdb_id if imdb_id.lower().startswith("tt") else f"tt{imdb_id}"
+                    links_str += f' [<a href="https://www.imdb.com/title/{urllib.parse.quote(full_imdb)}/">IMDb</a>]'
+                if tvdb_id:
+                    links_str += f' [<a href="https://thetvdb.com/dereferrer/series/{urllib.parse.quote(tvdb_id)}">TVDb</a>]'
+                text += f"• <code>{name}</code>{links_str}\n"
             if dead_count > 5:
                 text += f"<i>... et {dead_count - 5} autre(s).</i>\n"
 

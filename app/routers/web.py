@@ -964,6 +964,9 @@ async def update_settings(
     download_base_dir: str = Form("/mnt/virtual/Medias/DL"),
     poll_interval: float = Form(3.0),
     mount_timeout: int = Form(60),
+    stalled_timeout: int = Form(900),
+    magnet_timeout: int = Form(300),
+    fail_uncached: Optional[str] = Form(None),
     auto_clean_import: Optional[str] = Form(None),
     delete_on_provider: Optional[str] = Form(None),
     delete_on_dl_complete: Optional[str] = Form(None),
@@ -1063,6 +1066,9 @@ async def update_settings(
         settings_db["download_base_dir"] = download_base_dir.strip() or "/mnt/virtual/Medias/DL"
         settings_db["poll_interval"] = max(1.5, float(poll_interval))
         settings_db["mount_timeout"] = max(5, int(mount_timeout))
+        settings_db["stalled_timeout"] = max(0, int(stalled_timeout))
+        settings_db["magnet_timeout"] = max(0, int(magnet_timeout))
+        settings_db["fail_uncached"] = fail_uncached == "on"
         settings_db["auto_clean_import"] = auto_clean_import == "on"
         settings_db["delete_on_provider"] = delete_on_provider == "on"
         settings_db["delete_on_dl_complete"] = delete_on_dl_complete == "on"
@@ -1452,6 +1458,9 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__AGENT__", html.escape(s["agent"]))
         .replace("__POLL_INTERVAL__", str(s["poll_interval"]))
         .replace("__MOUNT_TIMEOUT__", str(s["mount_timeout"]))
+        .replace("__STALLED_TIMEOUT__", str(s.get("stalled_timeout", 900)))
+        .replace("__MAGNET_TIMEOUT__", str(s.get("magnet_timeout", 300)))
+        .replace("__CHECKED_FAIL_UNCACHED__", "checked" if s.get("fail_uncached") else "")
         .replace("__USERNAME__", html.escape(s["username"]))
         .replace("__PASSWORD__", html.escape(s["password"]))
         .replace("__UI_LANGUAGE__", html.escape(ui_lang))

@@ -167,6 +167,68 @@ function renderScannerView() {
   renderMagnetsList(scannerData.grouped_magnets || {});
 }
 
+function cleanTitleForSearch(name) {
+  if (!name) return '';
+  let q = name;
+  for (const ext of ['.mkv', '.mp4', '.avi', '.ts', '.wmv', '.m4v', '.mov', '.iso', '.rar', '.zip']) {
+    if (q.toLowerCase().endsWith(ext)) {
+      q = q.slice(0, -ext.length);
+      break;
+    }
+  }
+  q = q.replace(/[._\-]/g, ' ');
+  const mYear = q.match(/^(.*?)\b(19\d{2}|20\d{2})\b/i);
+  if (mYear) {
+    q = `${mYear[1].trim()} ${mYear[2]}`;
+  } else {
+    const mSeason = q.match(/^(.*?)\b(?:s\d{1,2}|saison|season)\b/i);
+    if (mSeason) {
+      q = mSeason[1].trim();
+    }
+  }
+  return q.replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function buildMediaLinksHtml(item, { isSmall = false, stopPropagation = false } = {}) {
+  const links = [];
+  const stopPropAttr = stopPropagation ? ' onclick="event.stopPropagation()"' : '';
+  const sizeStyle = isSmall ? 'font-size:10px;padding:1px 5px;' : '';
+
+  const imdbId = (item.imdb_id || '').trim();
+  const tvdbId = (item.tvdb_id || '').toString().trim();
+
+  // 1. Lien direct IMDb si imdb_id présent
+  if (imdbId) {
+    const fullImdb = imdbId.toLowerCase().startsWith('tt') ? imdbId : `tt${imdbId}`;
+    const imdbUrl = `https://www.imdb.com/title/${encodeURIComponent(fullImdb)}/`;
+    links.push(`<a href="${imdbUrl}" target="_blank" rel="noopener noreferrer" class="badge-tag imdb" style="${sizeStyle}" title="${esc(t('tip_view_imdb') || 'Voir sur IMDb')}"${stopPropAttr}>IMDb ↗</a>`);
+  }
+
+  // 2. Lien direct TheTVDB si tvdb_id présent
+  if (tvdbId) {
+    const tvdbUrl = `https://thetvdb.com/dereferrer/series/${encodeURIComponent(tvdbId)}`;
+    links.push(`<a href="${tvdbUrl}" target="_blank" rel="noopener noreferrer" class="badge-tag tvdb" style="${sizeStyle}" title="${esc(t('tip_view_tvdb') || 'Voir sur TheTVDB')}"${stopPropAttr}>TVDb ↗</a>`);
+  }
+
+  // 3. Si aucun ID direct n'est disponible, lien de recherche ciblé
+  if (!imdbId && !tvdbId) {
+    const rawTitle = item.media_title || item.normTitle || item.name || item.filename || '';
+    const cleanQuery = cleanTitleForSearch(rawTitle);
+    if (cleanQuery) {
+      const isSeries = item.media_type === 'sonarr' || /\b(s\d{1,2}|saison|season)\b/i.test(rawTitle);
+      if (isSeries) {
+        const tvdbSearchUrl = `https://thetvdb.com/search?query=${encodeURIComponent(cleanQuery)}`;
+        links.push(`<a href="${tvdbSearchUrl}" target="_blank" rel="noopener noreferrer" class="badge-tag tvdb" style="${sizeStyle}" title="${esc(t('tip_search_tvdb') || 'Rechercher sur TheTVDB')}"${stopPropAttr}>TVDb 🔍</a>`);
+      } else {
+        const imdbSearchUrl = `https://www.imdb.com/find/?q=${encodeURIComponent(cleanQuery)}`;
+        links.push(`<a href="${imdbSearchUrl}" target="_blank" rel="noopener noreferrer" class="badge-tag imdb" style="${sizeStyle}" title="${esc(t('tip_search_imdb') || 'Rechercher sur IMDb')}"${stopPropAttr}>IMDb 🔍</a>`);
+      }
+    }
+  }
+
+  return links.join(' ');
+}
+
 function renderDeadLinks(deadList) {
   const table = document.getElementById('dead-links-table');
   const tbody = document.getElementById('dead-links-tbody');
@@ -190,20 +252,46 @@ function renderDeadLinks(deadList) {
   tbody.innerHTML = deadList.map((item, idx) => {
     let mediaBadge = `<span class="badge-tag unlinked">${esc(t('media_unknown'))}</span>`;
     let researchBtn = '';
+    const mediaLinks = buildMediaLinksHtml(item);
 
     if (item.media_type === 'radarr' && item.media_id) {
       const instName = item.media_instance || 'Radarr';
-      mediaBadge = `<span class="badge-tag radarr">🎬 ${esc(instName)}</span> <strong>${esc(item.media_title || item.filename)}</strong>`;
+      mediaBadge = `<div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge-tag radarr">🎬 ${esc(instName)}</span>
+          <strong style="font-size:13px;">${esc(item.media_title || item.filename)}</strong>
+        </div>
+        ${mediaLinks ? `<div style="display:flex;align-items:center;gap:5px;">${mediaLinks}</div>` : ''}
+      </div>`;
       researchBtn = `<button type="button" class="btn-sec" style="color:#f5a623;border-color:#f5a623;" onclick="onResearchDeadLinkClick(${idx})">${esc(t('btn_retrigger_radarr'))}</button>`;
     } else if (item.media_type === 'sonarr' && item.media_id) {
       const instName = item.media_instance || 'Sonarr';
-      mediaBadge = `<span class="badge-tag sonarr">📺 ${esc(instName)}</span> <strong>${esc(item.media_title || item.filename)}</strong>`;
+      mediaBadge = `<div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge-tag sonarr">📺 ${esc(instName)}</span>
+          <strong style="font-size:13px;">${esc(item.media_title || item.filename)}</strong>
+        </div>
+        ${mediaLinks ? `<div style="display:flex;align-items:center;gap:5px;">${mediaLinks}</div>` : ''}
+      </div>`;
       researchBtn = `<button type="button" class="btn-sec" style="color:#58a6ff;border-color:#58a6ff;" onclick="onResearchDeadLinkClick(${idx})">${esc(t('btn_retrigger_sonarr'))}</button>`;
     } else if (item.media_type === 'whisparr' && item.media_id) {
       const instName = item.media_instance || 'Whisparr';
-      mediaBadge = `<span class="badge-tag whisparr">🔞 ${esc(instName)}</span> <strong>${esc(item.media_title || item.filename)}</strong>`;
+      mediaBadge = `<div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge-tag whisparr">🔞 ${esc(instName)}</span>
+          <strong style="font-size:13px;">${esc(item.media_title || item.filename)}</strong>
+        </div>
+        ${mediaLinks ? `<div style="display:flex;align-items:center;gap:5px;">${mediaLinks}</div>` : ''}
+      </div>`;
       researchBtn = `<button type="button" class="btn-sec" style="color:#e066ff;border-color:#e066ff;" onclick="onResearchDeadLinkClick(${idx})">${esc(t('btn_retrigger_whisparr'))}</button>`;
     } else {
+      mediaBadge = `<div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="badge-tag unlinked">${esc(t('media_unknown'))}</span>
+          <strong style="font-size:13px;">${esc(item.filename)}</strong>
+        </div>
+        ${mediaLinks ? `<div style="display:flex;align-items:center;gap:5px;">${mediaLinks}</div>` : ''}
+      </div>`;
       researchBtn = `<button type="button" class="btn-sec" style="color:#58a6ff;border-color:#58a6ff;font-size:11px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px;" onclick="onSearchDeadLinkAlternative(${idx})" title="${esc(t('tip_search_alternative'))}"><span>🔍</span> <span>${esc(t('btn_search'))}</span></button>`;
     }
 
@@ -415,6 +503,7 @@ function renderMagnetsList(grouped) {
             ? `<span class="badge-tag dead">${esc(t('tag_dead_api'))}</span>`
             : `<span class="badge-tag unlinked">${esc(t('tag_not_symlinked'))}</span>`);
       const deadBadge = (mag.is_dead && mag.is_local) ? `<span class="badge-tag dead">${esc(t('tag_dead_api'))}</span>` : '';
+      const linksHtml = buildMediaLinksHtml({ ...mag, normTitle });
 
       html += `<div class="mag-group sc-mag-card" id="mag-single-${mag.id}" data-title="${esc(normTitle.toLowerCase())} ${esc(mag.name.toLowerCase())}" data-dead="${mag.is_dead ? '1':'0'}" data-local="${mag.is_local ? '1':'0'}" data-dup="0">
         <div class="mag-item" data-dead="${mag.is_dead ? '1':'0'}" data-local="${mag.is_local ? '1':'0'}">
@@ -427,6 +516,7 @@ function renderMagnetsList(grouped) {
                 <span>${esc(t('meta_size'))} ${formatSize(mag.size)}</span>
                 <span>${esc(t('meta_status'))} ${mag.statusCode}</span>
                 ${localBadge} ${deadBadge}
+                ${linksHtml}
               </div>
             </div>
           </div>
@@ -438,6 +528,8 @@ function renderMagnetsList(grouped) {
         </div>
       </div>`;
     } else {
+      const groupRep = mags.find(m => m.imdb_id || m.tvdb_id) || mags[0] || {};
+      const groupLinksHtml = buildMediaLinksHtml({ ...groupRep, normTitle }, { isSmall: true, stopPropagation: true });
       let childrenHtml = '';
       mags.forEach((mag, idx) => {
         const isBest = idx === 0 ? `<span style="color:#58a6ff;font-size:11px;">${esc(t('tag_kept_default'))}</span>` : '';
@@ -447,6 +539,7 @@ function renderMagnetsList(grouped) {
               ? `<span class="badge-tag dead">${esc(t('tag_dead_api'))}</span>`
               : `<span class="badge-tag unlinked">${esc(t('tag_not_symlinked'))}</span>`);
         const deadBadge = (mag.is_dead && mag.is_local) ? `<span class="badge-tag dead">${esc(t('tag_dead_api'))}</span>` : '';
+        const childLinksHtml = buildMediaLinksHtml({ ...mag, normTitle });
 
         childrenHtml += `<div class="mag-item sc-mag-child" id="mag-child-${mag.id}" data-dead="${mag.is_dead ? '1':'0'}" data-local="${mag.is_local ? '1':'0'}">
           <div class="mag-info-left">
@@ -458,6 +551,7 @@ function renderMagnetsList(grouped) {
                 <span>${esc(t('meta_size'))} ${formatSize(mag.size)}</span>
                 <span>${esc(t('meta_status'))} ${mag.statusCode}</span>
                 ${localBadge} ${deadBadge}
+                ${childLinksHtml}
               </div>
             </div>
           </div>
@@ -475,6 +569,7 @@ function renderMagnetsList(grouped) {
             <span class="mag-chevron">▶</span>
             <span>${esc(normTitle)}</span>
             <span class="badge" style="background:#d29922;color:#121212;">${mags.length} versions</span>
+            ${groupLinksHtml}
           </div>
         </div>
         <div class="mag-children">${childrenHtml}</div>

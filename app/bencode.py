@@ -2,7 +2,7 @@ import base64
 import hashlib
 import re
 import urllib.parse
-from typing import Any, Tuple
+from typing import Any, Optional, Tuple
 
 
 def _bdecode(data: bytes, idx: int = 0) -> Tuple[Any, int]:
@@ -109,4 +109,30 @@ def get_subfolder_name(name: str) -> str:
     if p.suffix.lower() in common_exts and p.stem:
         return p.stem
     return clean
+
+
+def is_hash_name(name: Optional[str], info_hash: Optional[str] = None) -> bool:
+    """
+    Vérifie si un nom est vide, égal au hash du torrent, ou un hash brut hex/base32.
+    Utile pour détecter les magnets dont les métadonnées n'ont pas encore été résolues.
+    """
+    if not name:
+        return True
+    clean = str(name).strip()
+    if not clean:
+        return True
+    clean_lower = clean.lower()
+    if info_hash and clean_lower == str(info_hash).strip().lower():
+        return True
+    # Hash hexadécimal SHA1 (40 caractères)
+    if len(clean_lower) == 40 and all(c in "0123456789abcdef" for c in clean_lower):
+        return True
+    # Hash base32 (32 caractères)
+    if len(clean_lower) == 32 and all(c in "0123456789abcdefghijklmnopqrstuvwxyz" for c in clean_lower):
+        return True
+    # Nom générique fallback RealDebrid / Torrent-123456
+    if clean_lower.startswith("torrent-") and clean_lower[8:].isdigit():
+        return True
+    return False
+
 

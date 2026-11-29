@@ -172,6 +172,18 @@ def load_state() -> None:
                     settings_db["max_concurrent_downloads"] = max(1, int(settings_db["max_concurrent_downloads"]))
                 except Exception:
                     settings_db["max_concurrent_downloads"] = 3
+            if "stalled_timeout" in settings_db:
+                try:
+                    settings_db["stalled_timeout"] = max(0, int(settings_db["stalled_timeout"]))
+                except Exception:
+                    settings_db["stalled_timeout"] = 900
+            if "magnet_timeout" in settings_db:
+                try:
+                    settings_db["magnet_timeout"] = max(0, int(settings_db["magnet_timeout"]))
+                except Exception:
+                    settings_db["magnet_timeout"] = 300
+            if "fail_uncached" in settings_db:
+                settings_db["fail_uncached"] = bool(settings_db["fail_uncached"])
             torrents_db.clear()
             torrents_db.update(data.get("torrents", {}))
             logger.info(f"État chargé : {len(torrents_db)} torrent(s), {len(get_services_config())} service(s) configuré(s).")

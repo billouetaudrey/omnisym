@@ -12,7 +12,7 @@ from app.alldebrid import (
     alldebrid_unlock_link,
     check_alldebrid_api_health,
 )
-from app.bencode import get_subfolder_name, sanitize_filename
+from app.bencode import get_subfolder_name, is_hash_name, sanitize_filename
 from app.config import logger
 from app.state import (
     api_health,
@@ -491,7 +491,13 @@ async def background_worker() -> None:
 
                     ad_info = statuses[ad_id]
                     status_code = int(ad_info.get("statusCode", 0))
-                    ad_filename = ad_info.get("filename") or item["name"]
+                    raw_ad_fname = str(ad_info.get("filename") or "").strip()
+                    # Protéger le nom de la release pour ne pas écraser un vrai nom avec un hash brut
+                    if is_hash_name(raw_ad_fname, info_hash) and not is_hash_name(item.get("name"), info_hash):
+                        ad_filename = item["name"]
+                    else:
+                        ad_filename = raw_ad_fname or item["name"]
+
                     ad_size = int(ad_info.get("size") or item.get("size") or 0)
                     ad_status_str = str(ad_info.get("status") or "").strip()
                     ad_status_lower = ad_status_str.lower()
@@ -506,6 +512,57 @@ async def background_worker() -> None:
                         or bool(ad_info.get("error"))
                     )
 
+                    # 1. Option fail_uncached : échec immédiat si non présent dans le cloud Debrid
+                    fail_uncached = bool(settings_db.get("fail_uncached", False))
+                    if (
+                        not is_error
+                        and fail_uncached
+                        and status_code != 4
+                        and not item.get("is_debrided")
+                        and not item.get("debrid_cached")
+                    ):
+                        is_error = True
+                        ad_status_str = "Torrent non disponible en cache Debrid (fail_uncached activé)"
+
+                    # 2. Timeout métadonnées magnet (lorsque le nom reste un hash ou en attente)
+                    magnet_timeout = int(settings_db.get("magnet_timeout", 300))
+                    added_on = int(item.get("added_on") or now_ts)
+                    age = now_ts - added_on
+                    is_waiting_metadata = (
+                        status_code != 4
+                        and not item.get("is_debrided")
+                        and (
+                            is_hash_name(ad_filename, info_hash)
+                            or is_hash_name(item.get("name"), info_hash)
+                            or ad_status_lower in ("magnet_conversion", "magnet_conversion_in_progress", "waiting_files_selection")
+                            or (ad_size == 0 and ad_status_lower in ("processing", "queue", "queued", "waiting", "in_queue"))
+                        )
+                    )
+                    if not is_error and is_waiting_metadata and magnet_timeout > 0 and age >= magnet_timeout:
+                        is_error = True
+                        ad_status_str = f"Timeout métadonnées ({magnet_timeout}s) : impossible de résoudre le magnet (aucun seeder)"
+
+                    # 3. Timeout torrent bloqué / stalled (aucune progression avec 0 seeder ou vitesse nulle)
+                    stalled_timeout = int(settings_db.get("stalled_timeout", 900))
+                    curr_downloaded = int(ad_info.get("downloaded") or 0)
+                    curr_speed = int(ad_info.get("downloadSpeed") or 0)
+                    seeders = int(ad_info.get("seeders") or 0)
+                    prev_downloaded = int(item.get("last_downloaded_bytes") or 0)
+                    last_progress_ts = float(item.get("last_progress_ts") or added_on)
+
+                    if curr_downloaded > prev_downloaded or curr_speed > 0:
+                        last_progress_ts = float(now_ts)
+                        async with state_lock:
+                            if info_hash in torrents_db:
+                                torrents_db[info_hash]["last_progress_ts"] = last_progress_ts
+                                torrents_db[info_hash]["last_downloaded_bytes"] = curr_downloaded
+
+                    if not is_error and status_code != 4 and not item.get("is_debrided") and stalled_timeout > 0:
+                        stalled_duration = now_ts - last_progress_ts
+                        if stalled_duration >= stalled_timeout and (seeders == 0 or curr_speed == 0):
+                            is_error = True
+                            ad_status_str = f"Timeout téléchargement ({stalled_timeout // 60} min) : torrent bloqué sans progression/seeder sur Debrid"
+
                     if is_error:
                         err_text = ad_status_str or "Erreur Fournisseur Debrid"
                         async with state_lock:
@@ -514,6 +571,15 @@ async def background_worker() -> None:
                                 torrents_db[info_hash]["error_msg"] = err_text
                                 save_state()
                         logger.warning(f"Échec Debrid [{info_hash[:8]}] : {err_text}")
+                        if ad_id and not item.get("deleted_on_ad"):
+                            try:
+                                await alldebrid_delete_magnet(client, ad_id)
+                                async with state_lock:
+                                    if info_hash in torrents_db:
+                                        torrents_db[info_hash]["deleted_on_ad"] = True
+                                        save_state()
+                            except Exception as exc:
+                                logger.debug(f"Impossible de supprimer le torrent en échec ID={ad_id} sur Debrid : {exc}")
                         try:
                             from app.notifications import notifier
                             await notifier.notify_error(f"Échec débridage : {ad_filename}", err_text)

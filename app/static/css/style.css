@@ -1025,6 +1025,41 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 .badge-tag.unlinked { background: rgba(139, 148, 158, 0.2); color: #8b949e; border: 1px solid rgba(139, 148, 158, 0.3); }
 .badge-tag.radarr { background: rgba(245, 166, 35, 0.2); color: #f5a623; border: 1px solid rgba(245, 166, 35, 0.4); }
 .badge-tag.sonarr { background: rgba(88, 166, 255, 0.2); color: #58a6ff; border: 1px solid rgba(88, 166, 255, 0.4); }
+.badge-tag.whisparr { background: rgba(224, 102, 255, 0.2); color: #e066ff; border: 1px solid rgba(224, 102, 255, 0.4); }
+.badge-tag.imdb {
+  background: rgba(245, 197, 24, 0.15);
+  color: #f5c518;
+  border: 1px solid rgba(245, 197, 24, 0.45);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.badge-tag.imdb:hover {
+  background: rgba(245, 197, 24, 0.3);
+  color: #ffd84d;
+  border-color: #f5c518;
+  text-decoration: none;
+}
+.badge-tag.tvdb {
+  background: rgba(49, 186, 118, 0.15);
+  color: #31ba76;
+  border: 1px solid rgba(49, 186, 118, 0.45);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.badge-tag.tvdb:hover {
+  background: rgba(49, 186, 118, 0.3);
+  color: #4eed9e;
+  border-color: #31ba76;
+  text-decoration: none;
+}
 
 /* Onboarding Wizard Modal */
 .onboarding-modal-box {

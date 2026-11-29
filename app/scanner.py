@@ -6,7 +6,7 @@ import re
 import time
 import urllib.parse
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 
@@ -170,6 +170,16 @@ class ScannerService:
                     self.local_cache = data.get("local_cache", {})
                     self.dead_symlinks = data.get("dead_symlinks", [])
                     self.grouped_magnets = data.get("grouped_magnets", {})
+                    # Compatibilité ascendante : s'assurer des champs d'identification média
+                    for d in self.dead_symlinks:
+                        d.setdefault("imdb_id", "")
+                        d.setdefault("tvdb_id", "")
+                        d.setdefault("tmdb_id", "")
+                    for mags in self.grouped_magnets.values():
+                        for m in mags:
+                            m.setdefault("imdb_id", "")
+                            m.setdefault("tvdb_id", "")
+                            m.setdefault("tmdb_id", "")
                     self.total_magnets = data.get("total_magnets", 0)
                     self.stats = data.get("stats", self.stats)
                     self.dir_mtimes = data.get("dir_mtimes", {})
@@ -397,6 +407,9 @@ class ScannerService:
                             "media_type": "unknown",
                             "media_id": None,
                             "media_title": "",
+                            "imdb_id": "",
+                            "tvdb_id": "",
+                            "tmdb_id": "",
                         })
 
         self.progress["files_scanned"] = total_files
@@ -409,10 +422,19 @@ class ScannerService:
         )
         return cache, dead
 
-    async def _match_arr_media(self, dead_symlinks: List[Dict[str, Any]]) -> None:
+    async def _fetch_arr_media_index(self) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+        """
+        Récupère et indexe les médias depuis Radarr / Sonarr / Whisparr.
+        Retourne (by_path, by_simp):
+        - by_path: chemin normalisé du média -> dictionnaire d'informations
+        - by_simp: nom simplifié (et titre + année) -> dictionnaire d'informations
+        """
         arr_instances = get_arr_instances()
+        by_path: Dict[str, Dict[str, Any]] = {}
+        by_simp: Dict[str, Dict[str, Any]] = {}
+
         if not arr_instances:
-            return
+            return by_path, by_simp
 
         async with httpx.AsyncClient(timeout=15.0) as client:
             for inst in arr_instances:
@@ -428,18 +450,30 @@ class ScannerService:
                         r = await client.get(f"{a_url}/api/v3/movie", headers={"X-Api-Key": a_key})
                         if r.status_code == 200:
                             movies = r.json()
-                            for item in dead_symlinks:
-                                if item.get("media_id"):
-                                    continue
-                                p = item["path"]
-                                for m in movies:
-                                    m_path = m.get("path")
-                                    if m_path and (p.startswith(m_path + "/") or p == m_path):
-                                        item["media_type"] = a_type
-                                        item["media_instance"] = a_name
-                                        item["media_id"] = m["id"]
-                                        item["media_title"] = m.get("title", "")
-                                        break
+                            for m in movies:
+                                m_path = (m.get("path") or "").rstrip("/")
+                                m_title = m.get("title", "")
+                                m_year = m.get("year")
+                                raw_imdb = m.get("imdbId") or ""
+                                imdb_id = raw_imdb.strip() if raw_imdb else ""
+                                tmdb_id = m.get("tmdbId") or ""
+                                media_info = {
+                                    "media_type": a_type,
+                                    "media_instance": a_name,
+                                    "id": m["id"],
+                                    "title": m_title,
+                                    "year": m_year,
+                                    "path": m_path,
+                                    "imdb_id": imdb_id,
+                                    "tvdb_id": "",
+                                    "tmdb_id": tmdb_id,
+                                }
+                                if m_path:
+                                    by_path[m_path] = media_info
+                                if m_title:
+                                    by_simp[simplify_name(m_title)] = media_info
+                                    if m_year:
+                                        by_simp[simplify_name(f"{m_title} {m_year}")] = media_info
                     except Exception as e:
                         logger.debug(f"Scanner: impossible de joindre {a_name} ({e})")
 
@@ -448,20 +482,91 @@ class ScannerService:
                         r = await client.get(f"{a_url}/api/v3/series", headers={"X-Api-Key": a_key})
                         if r.status_code == 200:
                             series = r.json()
-                            for item in dead_symlinks:
-                                if item.get("media_id"):
-                                    continue
-                                p = item["path"]
-                                for s in series:
-                                    s_path = s.get("path")
-                                    if s_path and (p.startswith(s_path + "/") or p == s_path):
-                                        item["media_type"] = "sonarr"
-                                        item["media_instance"] = a_name
-                                        item["media_id"] = s["id"]
-                                        item["media_title"] = s.get("title", "")
-                                        break
+                            for s in series:
+                                s_path = (s.get("path") or "").rstrip("/")
+                                s_title = s.get("title", "")
+                                s_year = s.get("year")
+                                raw_imdb = s.get("imdbId") or ""
+                                imdb_id = raw_imdb.strip() if raw_imdb else ""
+                                tvdb_id = s.get("tvdbId") or ""
+                                media_info = {
+                                    "media_type": "sonarr",
+                                    "media_instance": a_name,
+                                    "id": s["id"],
+                                    "title": s_title,
+                                    "year": s_year,
+                                    "path": s_path,
+                                    "imdb_id": imdb_id,
+                                    "tvdb_id": tvdb_id,
+                                    "tmdb_id": "",
+                                }
+                                if s_path:
+                                    by_path[s_path] = media_info
+                                if s_title:
+                                    by_simp[simplify_name(s_title)] = media_info
+                                    if s_year:
+                                        by_simp[simplify_name(f"{s_title} {s_year}")] = media_info
                     except Exception as e:
                         logger.debug(f"Scanner: impossible de joindre {a_name} ({e})")
+
+        return by_path, by_simp
+
+    def _match_single_item(
+        self,
+        path_or_paths: Any,
+        names_to_check: List[str],
+        arr_by_path: Dict[str, Dict[str, Any]],
+        arr_by_simp: Dict[str, Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        # 1. Correspondance par arborescence de dossiers
+        paths = [path_or_paths] if isinstance(path_or_paths, (str, Path)) else (path_or_paths or [])
+        for p in paths:
+            p_str = str(p)
+            for m_path, m_data in arr_by_path.items():
+                if p_str.startswith(m_path + "/") or p_str == m_path:
+                    return m_data
+
+        # 2. Correspondance par nom simplifié
+        for n in names_to_check:
+            if not n:
+                continue
+            sn = simplify_name(n)
+            if sn in arr_by_simp:
+                return arr_by_simp[sn]
+
+        return None
+
+    async def _match_arr_media(
+        self,
+        dead_symlinks: List[Dict[str, Any]],
+        arr_by_path: Optional[Dict[str, Dict[str, Any]]] = None,
+        arr_by_simp: Optional[Dict[str, Dict[str, Any]]] = None,
+    ) -> None:
+        if arr_by_path is None or arr_by_simp is None:
+            arr_by_path, arr_by_simp = await self._fetch_arr_media_index()
+
+        for item in dead_symlinks:
+            p = item["path"]
+            matched = self._match_single_item(
+                p,
+                [item.get("filename", ""), Path(p).name, Path(p).parent.name],
+                arr_by_path,
+                arr_by_simp,
+            )
+            if matched:
+                item["media_type"] = matched["media_type"]
+                item["media_instance"] = matched["media_instance"]
+                item["media_id"] = matched["id"]
+                item["media_title"] = matched["title"]
+                item["imdb_id"] = matched.get("imdb_id") or ""
+                item["tvdb_id"] = matched.get("tvdb_id") or ""
+                item["tmdb_id"] = matched.get("tmdb_id") or ""
+                item["year"] = matched.get("year")
+            else:
+                if not item.get("imdb_id"):
+                    m_imdb = re.search(r"\b(tt\d{6,10})\b", f"{item.get('filename', '')} {p}", re.IGNORECASE)
+                    if m_imdb:
+                        item["imdb_id"] = m_imdb.group(1).lower()
 
     async def start_scan(self, force: bool = False, force_full: bool = False) -> Dict[str, Any]:
         now = time.time()
@@ -534,7 +639,8 @@ class ScannerService:
                 # 3. Réconciliation Radarr / Sonarr
                 self.progress["stage"] = "Interrogation et réconciliation Radarr & Sonarr..."
                 self.progress["percent"] = 68
-                await self._match_arr_media(dead)
+                arr_by_path, arr_by_simp = await self._fetch_arr_media_index()
+                await self._match_arr_media(dead, arr_by_path, arr_by_simp)
 
                 if dead:
                     try:
@@ -643,6 +749,34 @@ class ScannerService:
                                                 continue
 
                                     norm_name = normalize_filename(orig_name) or orig_name
+
+                                    # Correspondance *arr pour la médiathèque
+                                    local_paths = cache.get(simp) or []
+                                    mag_match = self._match_single_item(
+                                        local_paths,
+                                        [norm_name, orig_name],
+                                        arr_by_path,
+                                        arr_by_simp,
+                                    )
+
+                                    mag_imdb = ""
+                                    mag_tvdb = ""
+                                    mag_tmdb = ""
+                                    m_type = ""
+                                    m_title = ""
+
+                                    if mag_match:
+                                        mag_imdb = mag_match.get("imdb_id") or ""
+                                        mag_tvdb = mag_match.get("tvdb_id") or ""
+                                        mag_tmdb = mag_match.get("tmdb_id") or ""
+                                        m_type = mag_match.get("media_type") or ""
+                                        m_title = mag_match.get("title") or ""
+
+                                    if not mag_imdb:
+                                        m_imdb = re.search(r"\b(tt\d{6,10})\b", orig_name, re.IGNORECASE)
+                                        if m_imdb:
+                                            mag_imdb = m_imdb.group(1).lower()
+
                                     mag_entry = {
                                         "id": mag_id,
                                         "name": orig_name,
@@ -654,6 +788,11 @@ class ScannerService:
                                         "is_dead": status_code > 4,
                                         "downloaded": mag.get("downloaded", 0),
                                         "seeders": mag.get("seeders", 0),
+                                        "imdb_id": mag_imdb,
+                                        "tvdb_id": mag_tvdb,
+                                        "tmdb_id": mag_tmdb,
+                                        "media_type": m_type,
+                                        "media_title": m_title,
                                     }
 
                                     if norm_name not in grouped:
@@ -661,9 +800,28 @@ class ScannerService:
                                     grouped[norm_name].append(mag_entry)
                                     total_mags += 1
 
-                                # Trier chaque groupe : local en premier, statut 4 (ready), puis taille décroissante
+                                # Harmoniser les identifiants IMDb / TVDb et trier chaque groupe
                                 for norm_name in grouped:
-                                    grouped[norm_name].sort(
+                                    mags = grouped[norm_name]
+                                    g_imdb = next((m.get("imdb_id") for m in mags if m.get("imdb_id")), "")
+                                    g_tvdb = next((m.get("tvdb_id") for m in mags if m.get("tvdb_id")), "")
+                                    g_tmdb = next((m.get("tmdb_id") for m in mags if m.get("tmdb_id")), "")
+                                    g_type = next((m.get("media_type") for m in mags if m.get("media_type")), "")
+                                    g_title = next((m.get("media_title") for m in mags if m.get("media_title")), "")
+                                    if g_imdb or g_tvdb or g_title:
+                                        for m in mags:
+                                            if not m.get("imdb_id") and g_imdb:
+                                                m["imdb_id"] = g_imdb
+                                            if not m.get("tvdb_id") and g_tvdb:
+                                                m["tvdb_id"] = g_tvdb
+                                            if not m.get("tmdb_id") and g_tmdb:
+                                                m["tmdb_id"] = g_tmdb
+                                            if not m.get("media_type") and g_type:
+                                                m["media_type"] = g_type
+                                            if not m.get("media_title") and g_title:
+                                                m["media_title"] = g_title
+
+                                    mags.sort(
                                         key=lambda x: (
                                             1 if x["is_local"] else 0,
                                             1 if x["statusCode"] == 4 else 0,

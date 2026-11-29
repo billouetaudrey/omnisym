@@ -818,6 +818,23 @@
                 <input type="checkbox" id="del_prov" name="delete_on_provider" __CHECKED_DEL__>
                 <label for="del_prov" data-i18n="lbl_del_prov">Supprimer aussi automatiquement le magnet sur AllDebrid lors de la purge après import (y compris pour les Symlinks)</label>
               </div>
+              <div class="chk-line">
+                <input type="checkbox" id="fail_uncached" name="fail_uncached" __CHECKED_FAIL_UNCACHED__>
+                <label for="fail_uncached" data-i18n="lbl_fail_uncached">Mettre immédiatement en erreur les torrents non disponibles en cache Debrid (Uncached)</label>
+              </div>
+
+              <div class="grid" style="grid-template-columns: 1fr 1fr; gap:12px; margin-top:12px;">
+                <div class="field">
+                  <label data-i18n="lbl_magnet_timeout">Timeout métadonnées magnet (secondes)</label>
+                  <input type="number" min="0" step="30" name="magnet_timeout" value="__MAGNET_TIMEOUT__">
+                  <small class="hint" data-i18n="hint_magnet_timeout">Temps max pour résoudre le nom/fichiers d'un magnet sans seeder avant échec (défaut : 300s, 0 = désactivé).</small>
+                </div>
+                <div class="field">
+                  <label data-i18n="lbl_stalled_timeout">Timeout torrents bloqués / Stalled (secondes)</label>
+                  <input type="number" min="0" step="60" name="stalled_timeout" value="__STALLED_TIMEOUT__">
+                  <small class="hint" data-i18n="hint_stalled_timeout">Temps max sans progression ou sans seeder avant de déclarer l'erreur à *arr (défaut : 900s, 0 = désactivé).</small>
+                </div>
+              </div>
 
               <!-- Intégration Navigateur : Extension Chrome & Userscript -->
               <div style="margin-top:24px;border-top:1px solid var(--border-muted);padding-top:16px;">

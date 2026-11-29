@@ -3,7 +3,7 @@ import hashlib
 import secrets
 import time
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 from fastapi import APIRouter, File, Form, Request, UploadFile
@@ -14,7 +14,7 @@ from app.alldebrid import (
     alldebrid_upload_file,
     alldebrid_upload_magnet,
 )
-from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
+from app.bencode import get_subfolder_name, is_hash_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
 from app.config import logger
 from app.state import (
     categories_db,
@@ -129,7 +129,12 @@ async def qb_add_torrent(
                 info_hash, name = parse_magnet_uri(raw_url)
                 ad_data = await alldebrid_upload_magnet(client, raw_url)
                 ad_id = int(ad_data["id"])
-                ad_name = ad_data.get("name") or name
+                ad_name_raw = str(ad_data.get("name") or "").strip()
+                # Protéger le nom extrait du lien magnet (dn=) s'il existe et que le provider retourne un hash
+                if is_hash_name(ad_name_raw, info_hash) and not is_hash_name(name, info_hash):
+                    ad_name = name
+                else:
+                    ad_name = ad_name_raw or name
 
                 if sub_mode == "manual" and clean_custom:
                     effective_save_dir = save_dir / clean_custom
@@ -139,6 +144,12 @@ async def qb_add_torrent(
                 else:
                     effective_save_dir = save_dir
                 effective_save_dir.mkdir(parents=True, exist_ok=True)
+
+                is_ready = bool(ad_data.get("ready", False))
+                fail_uncached = bool(settings_db.get("fail_uncached", False))
+                initial_state = "error" if (fail_uncached and not is_ready) else "downloading"
+                initial_err_msg = "Torrent non disponible en cache Debrid (fail_uncached activé)" if (fail_uncached and not is_ready) else ""
+                now_ts = int(time.time())
 
                 async with state_lock:
                     torrents_db[info_hash] = {
@@ -153,15 +164,17 @@ async def qb_add_torrent(
                         "linked_paths": [],
                         "size": int(ad_data.get("size") or 0),
                         "progress": 0.0,
-                        "state": "downloading",
-                        "added_on": int(time.time()),
+                        "state": initial_state,
+                        "added_on": now_ts,
+                        "last_progress_ts": float(now_ts),
+                        "last_downloaded_bytes": 0,
                         "completion_on": -1,
                         "deleted_on_ad": False,
-                        "error_msg": "",
-                        "is_debrided": bool(ad_data.get("ready", False)),
-                        "debrid_cached": bool(ad_data.get("ready", False)),
+                        "error_msg": initial_err_msg,
+                        "is_debrided": is_ready,
+                        "debrid_cached": is_ready,
                         "seeders": 0,
-                        "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
+                        "cloud_status": "Débridé (Cache)" if is_ready else "En attente débridage",
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
                     }
@@ -174,10 +187,14 @@ async def qb_add_torrent(
                 info_hash, name = parse_torrent_bytes(raw_bytes)
                 ad_data = await alldebrid_upload_file(client, up_file.filename or f"{info_hash}.torrent", raw_bytes)
                 ad_id = int(ad_data["id"])
-                ad_name = ad_data.get("name") or name
+                ad_name_raw = str(ad_data.get("name") or "").strip()
                 real_hash = str(ad_data.get("hash") or "").strip().lower()
                 if real_hash:
                     info_hash = real_hash
+                if is_hash_name(ad_name_raw, info_hash) and not is_hash_name(name, info_hash):
+                    ad_name = name
+                else:
+                    ad_name = ad_name_raw or name
 
                 if sub_mode == "manual" and clean_custom:
                     effective_save_dir = save_dir / clean_custom
@@ -187,6 +204,12 @@ async def qb_add_torrent(
                 else:
                     effective_save_dir = save_dir
                 effective_save_dir.mkdir(parents=True, exist_ok=True)
+
+                is_ready = bool(ad_data.get("ready", False))
+                fail_uncached = bool(settings_db.get("fail_uncached", False))
+                initial_state = "error" if (fail_uncached and not is_ready) else "downloading"
+                initial_err_msg = "Torrent non disponible en cache Debrid (fail_uncached activé)" if (fail_uncached and not is_ready) else ""
+                now_ts = int(time.time())
 
                 async with state_lock:
                     torrents_db[info_hash] = {
@@ -201,15 +224,17 @@ async def qb_add_torrent(
                         "linked_paths": [],
                         "size": int(ad_data.get("size") or 0),
                         "progress": 0.0,
-                        "state": "downloading",
-                        "added_on": int(time.time()),
+                        "state": initial_state,
+                        "added_on": now_ts,
+                        "last_progress_ts": float(now_ts),
+                        "last_downloaded_bytes": 0,
                         "completion_on": -1,
                         "deleted_on_ad": False,
-                        "error_msg": "",
-                        "is_debrided": bool(ad_data.get("ready", False)),
-                        "debrid_cached": bool(ad_data.get("ready", False)),
+                        "error_msg": initial_err_msg,
+                        "is_debrided": is_ready,
+                        "debrid_cached": is_ready,
                         "seeders": 0,
-                        "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
+                        "cloud_status": "Débridé (Cache)" if is_ready else "En attente débridage",
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
                     }
@@ -217,6 +242,44 @@ async def qb_add_torrent(
                 logger.info(f"Fichier .torrent ajouté [{cat} | {mode} -> {effective_save_dir}] ID={ad_id} ({info_hash[:8]}) : {ad_name}")
 
     return PlainTextResponse("Ok.")
+
+
+def _compute_qb_state_info(item: Dict[str, Any], info_hash: str) -> Tuple[str, int, int]:
+    """
+    Retourne (qb_state, num_seeds, eta) cohérents avec les états qBittorrent réels :
+    - 'error' si en échec
+    - 'checkingDL' si en cours de copie/vérification locale
+    - 'pausedUP' si terminé
+    - 'pausedDL' si en pause
+    - 'metaDL' si le nom est encore un hash ou en attente de métadonnées
+    - 'stalledDL' si aucun seeder et aucune vitesse sur le torrent Debrid
+    - 'downloading' si téléchargement actif
+    """
+    progress = float(item.get("progress") or 0.0)
+    raw_state = item.get("state") or "downloading"
+    is_debrided = bool(item.get("is_debrided", False)) or progress >= 1.0
+    seeders = int(item.get("seeders") or 0)
+    speed = int(item.get("dlspeed") or item.get("cloud_speed") or 0)
+
+    if raw_state == "error":
+        return "error", 0, 86400
+    if raw_state == "copying":
+        return "checkingDL", 1, (0 if progress >= 1.0 else 10)
+    if raw_state in ("stalledUP", "uploading", "completed", "pausedUP") or progress >= 1.0:
+        return "pausedUP", 1, 0
+    if raw_state == "pausedDL":
+        return "pausedDL", seeders, 86400
+
+    # Torrents en attente de débridage cloud (non encore prêts)
+    if not is_debrided:
+        if is_hash_name(item.get("name"), info_hash):
+            return "metaDL", 0, 86400
+        if seeders == 0 and speed == 0:
+            return "stalledDL", 0, 86400
+
+    num_seeds = 1 if is_debrided else max(1, seeders)
+    eta = 0 if progress >= 1.0 else (10 if speed > 0 else 86400)
+    return raw_state, num_seeds, eta
 
 
 @router.get("/api/v2/torrents/info")
@@ -232,15 +295,7 @@ async def qb_torrents_info(category: Optional[str] = None, hashes: Optional[str]
             size = int(item.get("size") or 0)
             progress = float(item.get("progress") or 0.0)
             downloaded = size if progress >= 1.0 else int(size * progress)
-            raw_state = item.get("state") or "downloading"
-            if raw_state == "error":
-                qb_state = "error"
-            elif raw_state == "copying":
-                qb_state = "checkingDL"
-            elif raw_state in ("stalledUP", "uploading", "completed", "pausedUP") or progress >= 1.0:
-                qb_state = "pausedUP"
-            else:
-                qb_state = raw_state
+            qb_state, num_seeds, eta = _compute_qb_state_info(item, h)
 
             result.append(
                 {
@@ -251,7 +306,7 @@ async def qb_torrents_info(category: Optional[str] = None, hashes: Optional[str]
                     "dlspeed": int(item.get("dlspeed") or item.get("cloud_speed") or 0),
                     "upspeed": 0,
                     "priority": 1,
-                    "num_seeds": 0 if raw_state == "error" else 1,
+                    "num_seeds": num_seeds,
                     "num_leechs": 0,
                     "ratio": 1.0,
                     "ratio_limit": 1.0,
@@ -261,7 +316,7 @@ async def qb_torrents_info(category: Optional[str] = None, hashes: Optional[str]
                     "max_seeding_time": 0,
                     "time_active": 86400,
                     "has_seed_limit_reached": True,
-                    "eta": 86400 if raw_state == "error" else (0 if progress >= 1.0 else 10),
+                    "eta": eta,
                     "state": qb_state,
                     "category": item.get("category") or "",
                     "save_path": item.get("save_path") or str(settings_db["download_base_dir"]),
@@ -478,22 +533,16 @@ async def qb_sync_maindata(rid: Optional[int] = 0):
             progress = float(item.get("progress") or 0.0)
             downloaded = size if progress >= 1.0 else int(size * progress)
             total_dl += downloaded
-            raw_state = item.get("state") or "downloading"
-            if raw_state == "copying":
-                qb_state = "checkingDL"
-            elif raw_state in ("stalledUP", "uploading", "completed", "pausedUP") or progress >= 1.0:
-                qb_state = "pausedUP"
-            else:
-                qb_state = raw_state
+            qb_state, num_seeds, eta = _compute_qb_state_info(item, h)
 
             torrents_dict[h] = {
                 "name": item.get("name") or h,
                 "size": size,
                 "progress": progress,
-                "dlspeed": 0,
+                "dlspeed": int(item.get("dlspeed") or item.get("cloud_speed") or 0),
                 "upspeed": 0,
                 "priority": 1,
-                "num_seeds": 1,
+                "num_seeds": num_seeds,
                 "num_leechs": 0,
                 "ratio": 1.0,
                 "ratio_limit": 1.0,
@@ -503,7 +552,7 @@ async def qb_sync_maindata(rid: Optional[int] = 0):
                 "max_seeding_time": 0,
                 "time_active": 86400,
                 "has_seed_limit_reached": True,
-                "eta": 0 if progress >= 1.0 else 10,
+                "eta": eta,
                 "state": qb_state,
                 "category": item.get("category") or "",
                 "save_path": item.get("save_path") or str(settings_db["download_base_dir"]),

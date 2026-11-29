@@ -9,6 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.18.0] — 2026-11-29
+
+### Added
+- **Timeout Management & Automatic Failure for Stalled Magnets / Torrents**:
+  - **Release Title Protection**: Prevents legitimate release names from being overwritten by raw hex hashes when a Debrid provider is still fetching metadata.
+  - **Magnet Metadata Timeout (`magnet_timeout`)**: Detects magnet links stuck waiting for metadata (names remaining raw hashes with 0 seeders) and transitions them to error upon timeout expiration (default: 300s = 5 min, configurable or 0 to disable).
+  - **Stalled Torrent Timeout (`stalled_timeout`)**: Detects torrents with no progress or 0 seeders on Debrid and transitions them to error (default: 900s = 15 min, configurable or 0 to disable).
+  - **Fail Uncached Torrents Option (`fail_uncached`)**: Immediately flags uncached torrents as errors in *arr to force automated searching for cached alternatives (rdtclient behavior).
+  - **Accurate qBittorrent State Emulation**: Reports authentic qBittorrent states (`metaDL` for metadata acquisition, `stalledDL` for stalled transfers, `error`, and actual `num_seeds`) instead of disguising dead torrents under a fake `downloading` state with 1 seeder.
+  - **Automated Alternative Release Search in Radarr/Sonarr**: By broadcasting `error` status, *arr's *Failed Download Handling* triggers automatically, blacklists the dead release, purges the queue item, and searches for an alternative healthy release.
+  - **Automatic Debrid Cloud Cleanup**: Automatically deletes failed torrents from the Debrid provider to prevent queue congestion.
+- **Enhanced Media Library Scanner & Direct IMDb / TheTVDB / TMDb Integration**:
+  - **Smart Media Matching**: Cross-references broken symlinks and cloud magnets against Radarr, Sonarr, and Whisparr media libraries using file system paths and normalized title (+ year) matching.
+  - **Multi-Source Identifier Extraction**: Extracts and caches IMDb IDs (including regex extraction from filenames), TheTVDB, and TMDb IDs.
+  - **Clickable Media Badges in Web UI**: Adds direct interactive links to IMDb, TheTVDB, and TMDb on broken symlink cards and cloud magnet groups.
+  - **Alternative Release Search Action**: Quick search button for unlinked broken media directly from the scanner dashboard.
+  - **Metadata Links in Telegram Notifications**: Embeds clickable `[IMDb]` and `[TVDb]` links next to reported broken items in Telegram scanner alerts.
+
 ## [2.17.0] — 2026-11-27
 
 ### Added
