@@ -9,6 +9,15 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.18.1] — 2026-11-30
+
+### Ajouté
+- **Affichage de la version de l'application et lien direct GitHub** :
+  - Ajout d'un badge cliquable affichant la version (`v2.18.1`) directement dans l'en-tête de l'application, renvoyant vers le dépôt officiel `https://github.com/billouetaudrey/omnisym`.
+  - Intégration d'un pied de page (*footer*) sur l'ensemble de l'interface avec rappel de version et lien GitHub.
+  - Ajout d'un bloc récapitulatif "À propos & Version" dans la page *Performances & Système* des paramètres.
+  - Synchronisation dynamique du numéro de version (`?v=2.18.1`) sur les ressources statiques (CSS, JS) pour forcer le rafraîchissement propre du cache navigateur.
+
 ## [2.18.0] — 2026-11-29
 
 ### Ajouté

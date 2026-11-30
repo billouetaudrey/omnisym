@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
-from app.config import logger
+from app.config import APP_VERSION, logger
 from app.notifications import run_telegram_listener
 from app.routers import finder, qbittorrent, scanner, speedtest, web
 from app.state import load_state, settings_db
@@ -39,7 +39,7 @@ async def lifespan(app_instance: FastAPI):
     tg_task.cancel()
 
 
-app = FastAPI(title="OmniSym - Fast Multi-Debrid Symlink & Download Client", lifespan=lifespan)
+app = FastAPI(title="OmniSym - Fast Multi-Debrid Symlink & Download Client", version=APP_VERSION, lifespan=lifespan)
 
 
 # --- AUTHENTIFICATION OPTIONNELLE (UI + API QBITTORRENT) ---

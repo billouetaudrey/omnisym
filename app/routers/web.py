@@ -19,7 +19,7 @@ from app.alldebrid import (
     check_alldebrid_api_health,
 )
 from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
-from app.config import DEFAULT_SERVICES, DEFAULT_SETTINGS, logger
+from app.config import APP_VERSION, DEFAULT_SERVICES, DEFAULT_SETTINGS, GITHUB_URL, logger
 from app.providers import SUPPORTED_PROVIDERS, get_provider, normalize_provider_name
 from app.storage import get_auto_cpu_threshold
 from app.state import (
@@ -1424,6 +1424,8 @@ async def web_dashboard(saved: Optional[str] = None):
 
     page = (
         raw_template.replace("__BANNER__", banner)
+        .replace("__APP_VERSION__", APP_VERSION)
+        .replace("__GITHUB_URL__", GITHUB_URL)
         .replace("__ORB_CLS__", orb_cls)
         .replace("__API_LABEL__", html.escape(api_label))
         .replace("__API_DETAIL__", api_detail)

@@ -2,5 +2,5 @@
 
 from app.main import app
 
-__version__ = "1.1.0"
+__version__ = "2.18.1"
 __all__ = ["app"]

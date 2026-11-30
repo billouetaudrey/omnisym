@@ -1444,3 +1444,58 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   color: #58a6ff;
   font-weight: 800;
 }
+
+/* Brand version badge */
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app-version-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 12px;
+  background: rgba(56, 139, 253, 0.15);
+  color: #58a6ff;
+  border: 1px solid rgba(56, 139, 253, 0.35);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  line-height: 1.3;
+}
+.app-version-badge:hover {
+  background: rgba(56, 139, 253, 0.3);
+  color: #79c0ff;
+  border-color: #58a6ff;
+  text-decoration: none;
+}
+
+/* App footer */
+.app-footer {
+  margin-top: 32px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border-muted);
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.footer-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.app-footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.app-footer a:hover {
+  color: #58a6ff;
+  text-decoration: underline;
+}
+.footer-sep {
+  color: var(--border-muted);
+}

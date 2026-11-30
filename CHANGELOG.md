@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.18.1] — 2026-11-30
+
+### Added
+- **Application Version Display & Direct GitHub Repository Link**:
+  - Added an interactive version badge (`v2.18.1`) in the top navigation header pointing directly to `https://github.com/billouetaudrey/omnisym`.
+  - Added a clean application footer with version info and GitHub repository link.
+  - Added an "About & Version" diagnostic section in Settings (*Performance & System*).
+  - Synchronized static asset cache-busting (`?v=2.18.1`) to ensure browsers automatically receive updated stylesheets and scripts.
+
 ## [2.18.0] — 2026-11-29
 
 ### Added

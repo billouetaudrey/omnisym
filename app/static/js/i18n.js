@@ -232,6 +232,8 @@ const TRANSLATIONS = {
     sec_appearance: "7. Styles & Affichage",
     sec_notifications: "8. Notifications Telegram",
     sec_system: "9. Performances & Système",
+    sec_about: "À propos & Version",
+    hint_about_app: "Fast Multi-Debrid Symlink & Download Client pour la suite *arr.",
 
     // Fields & Labels
     lbl_provider: "Fournisseur de Débridage (Provider)",
@@ -753,6 +755,8 @@ const TRANSLATIONS = {
     sec_appearance: "7. Styles & Display",
     sec_notifications: "8. Telegram Notifications",
     sec_system: "9. Performance & System",
+    sec_about: "About & Version",
+    hint_about_app: "Fast Multi-Debrid Symlink & Download Client for *arr stack.",
 
     // Fields & Labels
     lbl_provider: "Debrid Provider",
