@@ -982,6 +982,15 @@ async def update_settings(
     enable_wanted_tab: Optional[str] = Form(None),
     wanted_default_instance: Optional[str] = Form("all"),
     finder_default_search_mode: Optional[str] = Form("torrent"),
+    finder_site_filter: Optional[str] = Form(None),
+    finder_region: Optional[str] = Form(None),
+    finder_safesearch: Optional[str] = Form(None),
+    finder_max_results: Optional[int] = Form(None),
+    finder_max_scrape: Optional[int] = Form(None),
+    finder_min_sim: Optional[int] = Form(None),
+    finder_timeout: Optional[int] = Form(None),
+    finder_verify_links: Optional[str] = Form(None),
+    finder_engines: Optional[List[str]] = Form(None),
     enable_scanner_tab: Optional[str] = Form(None),
     allowed_exts: str = Form(""),
     ignored_exts: str = Form(""),
@@ -1141,9 +1150,26 @@ async def update_settings(
             from app.finder import load_finder_config, save_finder_config
             f_cfg = load_finder_config()
             f_cfg["search_mode"] = f_mode
+            if finder_site_filter is not None:
+                f_cfg["site_filter"] = finder_site_filter.strip()
+            if finder_region:
+                f_cfg["region"] = finder_region.strip()
+            if finder_safesearch:
+                f_cfg["safesearch"] = finder_safesearch.strip()
+            if finder_max_results is not None:
+                f_cfg["max_results"] = int(finder_max_results)
+            if finder_max_scrape is not None:
+                f_cfg["max_pages_to_scrape"] = int(finder_max_scrape)
+            if finder_min_sim is not None:
+                f_cfg["min_similarity"] = int(finder_min_sim)
+            if finder_timeout is not None:
+                f_cfg["timeout"] = int(finder_timeout)
+            f_cfg["verify_links"] = (finder_verify_links == "on")
+            if finder_engines is not None:
+                f_cfg["engines"] = [e for e in finder_engines if e]
             save_finder_config(f_cfg)
         except Exception as e_f:
-            logger.debug(f"Web: erreur maj finder_config search_mode: {e_f}")
+            logger.debug(f"Web: erreur maj finder_config: {e_f}")
         settings_db["enable_scanner_tab"] = s_tab
         settings_db["telegram_enabled"] = telegram_enabled == "on"
         settings_db["telegram_bot_token"] = telegram_bot_token.strip()
@@ -1281,13 +1307,13 @@ async def web_dashboard(saved: Optional[str] = None):
             is_sel = "selected" if cur_wanted_def == iname.strip().lower() or cur_wanted_def == itype else ""
             wanted_def_options.append(f'<option value="{html.escape(iname)}" {is_sel}>{icon} {html.escape(iname)} ({itype})</option>')
 
-        cur_finder_mode = s.get("finder_default_search_mode")
-        if not cur_finder_mode:
-            try:
-                from app.finder import load_finder_config
-                cur_finder_mode = load_finder_config().get("search_mode", "torrent")
-            except Exception:
-                cur_finder_mode = "torrent"
+        from app.finder import AVAILABLE_ENGINES, load_finder_config
+        try:
+            f_cfg = load_finder_config()
+        except Exception:
+            f_cfg = {}
+
+        cur_finder_mode = s.get("finder_default_search_mode") or f_cfg.get("search_mode", "torrent")
         if cur_finder_mode not in ("torrent", "hoster", "both"):
             cur_finder_mode = "torrent"
 
@@ -1302,6 +1328,15 @@ async def web_dashboard(saved: Optional[str] = None):
             finder_mode_options.append(
                 f'<option value="{val}" {sel_str} data-i18n="{i18n_key}">{label}</option>'
             )
+
+        active_engines = set(f_cfg.get("engines", ["brave", "yandex", "yahoo", "lite"]))
+        engine_chips = []
+        for eng_id, eng_label in AVAILABLE_ENGINES:
+            chk = "checked" if eng_id in active_engines else ""
+            engine_chips.append(
+                f'<label class="engine-chip"><input type="checkbox" name="finder_engines" value="{eng_id}" {chk}> <span>{eng_label}</span></label>'
+            )
+        finder_engines_html = "\n".join(engine_chips)
 
         def format_size_py(b: int) -> str:
             if b <= 0:
@@ -1551,6 +1586,18 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__WANTED_INSTANCE_FILTER_OPTIONS__", "".join(wanted_def_options))
         .replace("__FINDER_SEARCH_MODE_OPTIONS__", "".join(finder_mode_options))
         .replace("__FINDER_DEFAULT_SEARCH_MODE_OPTIONS__", "".join(finder_mode_options))
+        .replace("__FINDER_ENGINES_CHECKBOXES__", finder_engines_html)
+        .replace("__FINDER_CFG_SITE_FILTER__", html.escape(str(f_cfg.get("site_filter", "rapidgator.net"))))
+        .replace("__FINDER_CFG_REGION_FR_SELECTED__", "selected" if f_cfg.get("region", "fr-fr") == "fr-fr" else "")
+        .replace("__FINDER_CFG_REGION_US_SELECTED__", "selected" if f_cfg.get("region") == "us-en" else "")
+        .replace("__FINDER_CFG_SAFESEARCH_OFF_SELECTED__", "selected" if f_cfg.get("safesearch", "off") == "off" else "")
+        .replace("__FINDER_CFG_SAFESEARCH_MOD_SELECTED__", "selected" if f_cfg.get("safesearch") == "moderate" else "")
+        .replace("__FINDER_CFG_SAFESEARCH_STRICT_SELECTED__", "selected" if f_cfg.get("safesearch") == "strict" else "")
+        .replace("__FINDER_CFG_MAX_RESULTS__", str(f_cfg.get("max_results", 25)))
+        .replace("__FINDER_CFG_MAX_SCRAPE__", str(f_cfg.get("max_pages_to_scrape", 18)))
+        .replace("__FINDER_CFG_MIN_SIM__", str(f_cfg.get("min_similarity", 10)))
+        .replace("__FINDER_CFG_TIMEOUT__", str(f_cfg.get("timeout", 8)))
+        .replace("__FINDER_CFG_VERIFY_LINKS__", "checked" if f_cfg.get("verify_links", True) else "")
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")

@@ -6,8 +6,20 @@ function toggleDefaultSubfolderCustom() {
   }
 }
 
+function onFinderDefaultSearchModeChange(val) {
+  if (!val || !['torrent', 'hoster', 'both'].includes(val)) return;
+  try {
+    localStorage.setItem('omnisym_finder_search_mode', val);
+    const mainSel = document.getElementById('finder_search_mode');
+    if (mainSel && mainSel.value !== val) {
+      mainSel.value = val;
+    }
+  } catch (e) {}
+}
+window.onFinderDefaultSearchModeChange = onFinderDefaultSearchModeChange;
+
 function showSettingsPage(pageId) {
-  const pages = ['alldebrid', 'storage', 'services', 'scanner', 'automation', 'security', 'appearance', 'notifications', 'system'];
+  const pages = ['alldebrid', 'storage', 'services', 'finder', 'scanner', 'automation', 'security', 'appearance', 'notifications', 'system'];
   if (!pages.includes(pageId)) pageId = 'alldebrid';
   sessionStorage.setItem('pyrdt_settings_page', pageId);
 

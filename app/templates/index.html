@@ -641,8 +641,12 @@
           <span class="icon">⚙️</span>
           <span data-i18n="nav_services">Services (*arr)</span>
         </button>
-        <button type="button" class="settings-nav-item" id="snav-scanner" onclick="showSettingsPage('scanner')">
+        <button type="button" class="settings-nav-item" id="snav-finder" onclick="showSettingsPage('finder')">
           <span class="icon">🔍</span>
+          <span data-i18n="nav_finder">Recherche &amp; Finder</span>
+        </button>
+        <button type="button" class="settings-nav-item" id="snav-scanner" onclick="showSettingsPage('scanner')">
+          <span class="icon">📂</span>
           <span data-i18n="nav_scanner">Médiathèque &amp; Liens</span>
         </button>
         <button type="button" class="settings-nav-item" id="snav-automation" onclick="showSettingsPage('automation')">
@@ -832,16 +836,125 @@
                   __ARR_INSTANCE_ROWS__
                 </div>
               </div>
+
+              <!-- Configuration par défaut pour l'onglet Wanted -->
+              <div style="margin-top:24px;border-top:1px solid var(--border-muted);padding-top:18px;">
+                <h4 style="margin:0 0 6px 0;font-size:13px;color:var(--text-bright);display:flex;align-items:center;gap:6px;">
+                  <span>🎯</span> <span data-i18n="sec_wanted_settings">Configuration de l'onglet Wanted (*arr)</span>
+                </h4>
+                <small class="hint" data-i18n="hint_wanted_default_instance_desc" style="display:block;margin-bottom:12px;">Définissez le comportement par défaut de l'explorateur de médias manquants (*arr Wanted).</small>
+                <div class="field" style="background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);max-width:480px;">
+                  <label for="wanted_default_instance" style="font-weight:600;display:flex;align-items:center;gap:6px;">
+                    <span data-i18n="lbl_wanted_default_instance">Service / Instance par défaut dans l'onglet Wanted :</span>
+                  </label>
+                  <select id="wanted_default_instance" name="wanted_default_instance" style="margin-top:8px;width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
+                    __WANTED_DEFAULT_INSTANCE_OPTIONS__
+                  </select>
+                  <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_wanted_default_instance">Définit quel service (ou toutes les instances) s'affiche en premier à l'ouverture de l'onglet Wanted.</small>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Page 4 : Médiathèque & Surveillance des Liens -->
-          <div id="setpage-scanner" class="settings-page" style="display:none">
+          <!-- Page 4 : Recherche Multi-Moteurs & Finder -->
+          <div id="setpage-finder" class="settings-page" style="display:none">
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">
                   <span class="settings-section-icon">🔍</span>
-                  <span data-i18n="sec_scanner_settings">Médiathèque &amp; Surveillance des Liens</span>
+                  <span data-i18n="sec_finder_settings">4. Recherche Multi-Moteurs &amp; Finder</span>
+                </h3>
+              </div>
+              <small class="hint" data-i18n="hint_finder_settings_desc" style="display:block;margin-bottom:16px;">Configurez le comportement par défaut de l'explorateur unifié (moteurs de recherche, mode de requêtage, filtres hébergeurs, quotas et similarité).</small>
+
+              <!-- Mode de recherche par défaut -->
+              <div class="field full" style="background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);margin-bottom:16px;">
+                <label for="finder_default_search_mode" style="font-weight:600;display:flex;align-items:center;gap:6px;">
+                  <span>🎯</span> <span data-i18n="lbl_finder_default_mode">Mode de recherche par défaut dans l'onglet Recherche :</span>
+                </label>
+                <select id="finder_default_search_mode" name="finder_default_search_mode" onchange="onFinderDefaultSearchModeChange(this.value)" style="margin-top:8px;max-width:340px;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
+                  __FINDER_DEFAULT_SEARCH_MODE_OPTIONS__
+                </select>
+                <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_finder_default_mode">Définit le mode de recherche actif par défaut à l'ouverture de l'onglet Recherche (Magnets, Liens DDL ou Tout).</small>
+              </div>
+
+              <!-- Moteurs de recherche actifs par défaut -->
+              <div style="background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);margin-bottom:16px;">
+                <div style="font-weight:600;font-size:13px;color:var(--text-bright);margin-bottom:6px;" data-i18n="finder_lbl_engines">Moteurs de recherche actifs par défaut :</div>
+                <small class="hint" style="display:block;margin-bottom:10px;" data-i18n="hint_finder_engines">Cochez les moteurs interrogés simultanément lors des recherches.</small>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  __FINDER_ENGINES_CHECKBOXES__
+                </div>
+              </div>
+
+              <!-- Filtres, Hébergeur & Paramètres d'analyse -->
+              <div class="grid" style="margin-top:12px;">
+                <div class="field">
+                  <label for="finder_site_filter_setting" data-i18n="finder_site_filter">Domaine hébergeur (mode site:)</label>
+                  <input type="text" id="finder_site_filter_setting" name="finder_site_filter" value="__FINDER_CFG_SITE_FILTER__" placeholder="Ex: rapidgator.net, 1fichier.com">
+                  <small class="hint" data-i18n="hint_finder_site_filter">Domaine cible utilisé par défaut pour les recherches de liens de téléchargement direct (DDL).</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_region_setting" data-i18n="finder_region">Région de recherche</label>
+                  <select id="finder_region_setting" name="finder_region">
+                    <option value="fr-fr" __FINDER_CFG_REGION_FR_SELECTED__ data-i18n="opt_finder_region_fr">France (fr-fr)</option>
+                    <option value="us-en" __FINDER_CFG_REGION_US_SELECTED__ data-i18n="opt_finder_region_us">International / US (us-en)</option>
+                  </select>
+                  <small class="hint" data-i18n="hint_finder_region">Localisation et langue préférée transmises aux moteurs de recherche.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_safesearch_setting" data-i18n="finder_safesearch">Filtre parental (SafeSearch)</label>
+                  <select id="finder_safesearch_setting" name="finder_safesearch">
+                    <option value="off" __FINDER_CFG_SAFESEARCH_OFF_SELECTED__ data-i18n="opt_safesearch_off">Désactivé (off)</option>
+                    <option value="moderate" __FINDER_CFG_SAFESEARCH_MOD_SELECTED__ data-i18n="opt_safesearch_moderate">Modéré</option>
+                    <option value="strict" __FINDER_CFG_SAFESEARCH_STRICT_SELECTED__ data-i18n="opt_safesearch_strict">Strict</option>
+                  </select>
+                  <small class="hint" data-i18n="hint_finder_safesearch">Niveau de filtrage du contenu adulte ou sensible.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_max_results_setting" data-i18n="finder_max_results">Résultats max / moteur</label>
+                  <input type="number" id="finder_max_results_setting" name="finder_max_results" min="5" max="100" value="__FINDER_CFG_MAX_RESULTS__">
+                  <small class="hint" data-i18n="hint_finder_max_results">Nombre maximum de résultats bruts récupérés par moteur interrogé.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_max_scrape_setting" data-i18n="finder_max_scrape">Pages max à analyser (Torrents)</label>
+                  <input type="number" id="finder_max_scrape_setting" name="finder_max_scrape" min="3" max="50" value="__FINDER_CFG_MAX_SCRAPE__">
+                  <small class="hint" data-i18n="hint_finder_max_scrape">Nombre maximum de pages HTML explorées pour extraire les hash et liens torrents/magnets.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_min_sim_setting" data-i18n="finder_min_sim">Similarité minimum (%)</label>
+                  <input type="number" id="finder_min_sim_setting" name="finder_min_sim" min="0" max="100" value="__FINDER_CFG_MIN_SIM__">
+                  <small class="hint" data-i18n="hint_finder_min_sim">Pourcentage minimal de similarité textuelle avec votre recherche.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_timeout_setting" data-i18n="finder_timeout">Timeout réseau (secondes)</label>
+                  <input type="number" id="finder_timeout_setting" name="finder_timeout" min="2" max="30" value="__FINDER_CFG_TIMEOUT__">
+                  <small class="hint" data-i18n="hint_finder_timeout">Temps d'attente maximum par requête vers les moteurs et trackers.</small>
+                </div>
+
+                <div class="field" style="display:flex;align-items:center;padding-top:24px;">
+                  <div class="chk-line" style="background:var(--bg-card);padding:10px 14px;border-radius:8px;border:1px solid var(--border-muted);width:100%;">
+                    <input type="checkbox" id="finder_verify_links_setting" name="finder_verify_links" __FINDER_CFG_VERIFY_LINKS__ style="cursor:pointer;">
+                    <label for="finder_verify_links_setting" style="font-weight:600;cursor:pointer;" data-i18n="finder_chk_verify">Vérifier la validité des liens</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Page 5 : Médiathèque & Surveillance des Liens -->
+          <div id="setpage-scanner" class="settings-page" style="display:none">
+            <div class="settings-section">
+              <div class="settings-section-header">
+                <h3 class="settings-section-title">
+                  <span class="settings-section-icon">📂</span>
+                  <span data-i18n="sec_scanner_settings">5. Médiathèque &amp; Surveillance des Liens</span>
                 </h3>
               </div>
 
@@ -863,13 +976,13 @@
             </div>
           </div>
 
-          <!-- Page 4 : Automatisation & Nettoyage -->
+          <!-- Page 6 : Automatisation & Nettoyage -->
           <div id="setpage-automation" class="settings-page" style="display:none">
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">
                   <span class="settings-section-icon">⚡</span>
-                  <span data-i18n="sec_automation">4. Automatisation &amp; Nettoyage</span>
+                  <span data-i18n="sec_automation">6. Automatisation &amp; Nettoyage</span>
                 </h3>
               </div>
               <div class="chk-line">
@@ -942,13 +1055,13 @@
             </div>
           </div>
 
-          <!-- Page 5 : Sécurité & Authentification -->
+          <!-- Page 7 : Sécurité & Authentification -->
           <div id="setpage-security" class="settings-page" style="display:none">
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">
                   <span class="settings-section-icon">🔒</span>
-                  <span data-i18n="sec_security">5. Sécurité &amp; Authentification</span>
+                  <span data-i18n="sec_security">7. Sécurité &amp; Authentification</span>
                 </h3>
               </div>
               <div class="grid">
@@ -966,13 +1079,13 @@
             </div>
           </div>
 
-          <!-- Page 7 : Styles & Affichage -->
+          <!-- Page 8 : Styles & Affichage -->
           <div id="setpage-appearance" class="settings-page" style="display:none">
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">
                   <span class="settings-section-icon">🎨</span>
-                  <span data-i18n="sec_appearance">7. Styles &amp; Affichage</span>
+                  <span data-i18n="sec_appearance">8. Styles &amp; Affichage</span>
                 </h3>
               </div>
 
@@ -1071,40 +1184,18 @@
                       </div>
                     </div>
                   </div>
-
-                  <!-- Service par défaut pour l'onglet Wanted -->
-                  <div class="field" style="margin-top:16px;background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);">
-                    <label for="wanted_default_instance" style="font-weight:600;display:flex;align-items:center;gap:6px;">
-                      <span>🎯</span> <span data-i18n="lbl_wanted_default_instance">Service / Instance par défaut dans l'onglet Wanted :</span>
-                    </label>
-                    <select id="wanted_default_instance" name="wanted_default_instance" style="margin-top:8px;max-width:340px;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
-                      __WANTED_DEFAULT_INSTANCE_OPTIONS__
-                    </select>
-                    <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_wanted_default_instance">Définit quel service (ou toutes les instances) s'affiche en premier à l'ouverture de l'onglet Wanted.</small>
-                  </div>
-
-                  <!-- Mode de recherche par défaut pour le Finder -->
-                  <div class="field" style="margin-top:16px;background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);">
-                    <label for="finder_default_search_mode" style="font-weight:600;display:flex;align-items:center;gap:6px;">
-                      <span>🔍</span> <span data-i18n="lbl_finder_default_mode">Mode de recherche par défaut dans l'onglet Recherche :</span>
-                    </label>
-                    <select id="finder_default_search_mode" name="finder_default_search_mode" style="margin-top:8px;max-width:340px;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
-                      __FINDER_DEFAULT_SEARCH_MODE_OPTIONS__
-                    </select>
-                    <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_finder_default_mode">Définit le mode de recherche actif par défaut à l'ouverture de l'onglet Recherche (Magnets, Liens DDL ou Tout).</small>
-                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Page 8 : Notifications Telegram -->
+          <!-- Page 9 : Notifications Telegram -->
           <div id="setpage-notifications" class="settings-page" style="display:none">
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">
                   <span class="settings-section-icon">🔔</span>
-                  <span data-i18n="sec_notifications">8. Notifications Telegram</span>
+                  <span data-i18n="sec_notifications">9. Notifications Telegram</span>
                 </h3>
               </div>
               <div class="field">
@@ -1170,13 +1261,13 @@
             </div>
           </div>
 
-          <!-- Page 9 : Performances & Système -->
+          <!-- Page 10 : Performances & Système -->
           <div id="setpage-system" class="settings-page" style="display:none">
             <div class="settings-section">
               <div class="settings-section-header">
                 <h3 class="settings-section-title">
-                  <span class="settings-section-icon">⚙️</span>
-                  <span data-i18n="sec_system">9. Performances &amp; Système</span>
+                  <span class="settings-section-icon">📊</span>
+                  <span data-i18n="sec_system">10. Performances &amp; Système</span>
                 </h3>
               </div>
               <div class="grid">
@@ -1870,14 +1961,14 @@
   window.OMNISYM_DEFAULT_SUBFOLDER_MODE = "__DEFAULT_SUBFOLDER_MODE__";
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
 </script>
-<script src="/static/js/i18n.js?v=2.19.7"></script>
-<script src="/static/js/queue.js?v=2.19.7"></script>
-<script src="/static/js/settings.js?v=2.19.7"></script>
-<script src="/static/js/onboarding.js?v=2.19.7"></script>
-<script src="/static/js/scanner.js?v=2.19.7"></script>
-<script src="/static/js/finder.js?v=2.19.7"></script>
-<script src="/static/js/wanted.js?v=2.19.7"></script>
-<script src="/static/js/speedtest.js?v=2.19.7"></script>
-<script src="/static/js/app.js?v=2.19.7"></script>
+<script src="/static/js/i18n.js?v=2.19.8"></script>
+<script src="/static/js/queue.js?v=2.19.8"></script>
+<script src="/static/js/settings.js?v=2.19.8"></script>
+<script src="/static/js/onboarding.js?v=2.19.8"></script>
+<script src="/static/js/scanner.js?v=2.19.8"></script>
+<script src="/static/js/finder.js?v=2.19.8"></script>
+<script src="/static/js/wanted.js?v=2.19.8"></script>
+<script src="/static/js/speedtest.js?v=2.19.8"></script>
+<script src="/static/js/app.js?v=2.19.8"></script>
 </body>
 </html>

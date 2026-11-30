@@ -9,6 +9,16 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.5] — 2026-11-30
+
+### Modifié & Amélioré
+- **Réorganisation des sous-menus de Paramètres & Nouvelle page dédiée Recherche & Finder** :
+  - **Sous-menu dédié "🔍 Recherche & Finder"** : Création d'une sous-page indépendante (`#setpage-finder` / `#snav-finder`) regroupant l'ensemble de la configuration du moteur de recherche unifié (mode de recherche par défaut, sélection des moteurs de recherche simultanés, domaine hébergeur `site:`, filtres SafeSearch et régionaux, quotas de résultats et timeout).
+  - **Relocalisation logique de l'onglet Wanted** : Déplacement de l'option d'instance par défaut Wanted (`wanted_default_instance`) depuis la page d'apparence vers la sous-page **Services (*arr)** où elle trouve naturellement sa place.
+  - **Clarification de la page Styles & Affichage** : Recentrage exclusif sur l'esthétique visuelle (Thème sombre/clair, sélection de la langue, masquage de confidentialité du dernier téléchargement et gestion de la visibilité des onglets de navigation).
+  - **Synchronisation dynamique bidirectionnelle** : Le mode de recherche par défaut est synchronisé en temps réel entre la barre de recherche du Finder, le menu des Paramètres, le stockage local (`localStorage`) et la configuration serveur.
+  - **Numérotation et navigation harmonisées** : Les 10 sous-sections de paramètres sont désormais ordonnées et numérotées de 1 à 10 de manière homogène en français et en anglais.
+
 ## [2.19.4] — 2026-11-30
 
 ### Ajouté

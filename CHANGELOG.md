@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.5] — 2026-11-30
+
+### Changed & Improved
+- **Settings Sub-menus Reorganization & Dedicated Search & Finder Page**:
+  - **Dedicated "🔍 Search & Finder" Sub-menu**: Added an independent settings sub-page (`#setpage-finder` / `#snav-finder`) housing all unified search settings (default search mode, multi-engine checkboxes, hoster domain `site:` filter, SafeSearch and region options, scrape quotas, and timeout).
+  - **Logical Relocation of Wanted Tab Settings**: Moved the default Wanted instance setting (`wanted_default_instance`) from Appearance to **Services (*arr)** where it naturally belongs.
+  - **Clean & Focused Appearance Page**: "Styles & Display" is now strictly dedicated to visual options (Dark/Light theme, language switcher, privacy toggle for last download name, and navigation tab visibility checkboxes).
+  - **Bidirectional Dynamic Sync**: Default search mode remains seamlessly synchronized across the Finder search bar, Settings page, browser `localStorage`, and server configuration.
+  - **Harmonized Navigation & Section Numbering**: All 10 settings sub-pages are now consistently sequenced and numbered from 1 to 10 in both French and English.
+
 ## [2.19.4] — 2026-11-30
 
 ### Added

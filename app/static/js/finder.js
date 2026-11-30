@@ -435,6 +435,10 @@ function onFinderSearchModeChange(val) {
   if (!val || !['torrent', 'hoster', 'both'].includes(val)) return;
   try {
     localStorage.setItem('omnisym_finder_search_mode', val);
+    const defModeSel = document.getElementById('finder_default_search_mode');
+    if (defModeSel && defModeSel.value !== val) {
+      defModeSel.value = val;
+    }
   } catch (e) {}
 
   fetch('/api/finder/config', {
@@ -449,8 +453,10 @@ document.addEventListener('DOMContentLoaded', () => {
   try {
     const localPref = localStorage.getItem('omnisym_finder_search_mode');
     const modeSel = document.getElementById('finder_search_mode');
-    if (modeSel && localPref && ['torrent', 'hoster', 'both'].includes(localPref)) {
-      modeSel.value = localPref;
+    const defModeSel = document.getElementById('finder_default_search_mode');
+    if (localPref && ['torrent', 'hoster', 'both'].includes(localPref)) {
+      if (modeSel) modeSel.value = localPref;
+      if (defModeSel) defModeSel.value = localPref;
     }
   } catch (e) {}
 });
