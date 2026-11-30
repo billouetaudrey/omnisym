@@ -15,7 +15,7 @@ def _get_default_state_file() -> Path:
 
 STATE_FILE = _get_default_state_file()
 
-APP_VERSION = "2.19.5"
+APP_VERSION = "2.19.6"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
@@ -108,6 +108,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "telegram_notify_progress": os.getenv("TELEGRAM_NOTIFY_PROGRESS", "true").lower() == "true",
     "telegram_notify_clean_dead": os.getenv("TELEGRAM_NOTIFY_CLEAN_DEAD", "true").lower() == "true",
     "telegram_notify_error": os.getenv("TELEGRAM_NOTIFY_ERROR", "true").lower() == "true",
+    "dead_links_check_interval": int(os.getenv("DEAD_LINKS_CHECK_INTERVAL", "6")),
+    "auto_research_dead_links": os.getenv("AUTO_RESEARCH_DEAD_LINKS", "false").lower() == "true",
     "default_subfolder_mode": os.getenv("DEFAULT_SUBFOLDER_MODE", "none").strip().lower(),
     "default_subfolder_custom": os.getenv("DEFAULT_SUBFOLDER_CUSTOM", "").strip(),
 }

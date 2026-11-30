@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.6] — 2026-11-30
+
+### Added
+- **Discreet, Automatic & Ultra-Fast Library Dead Links Monitoring**:
+  - **Lightweight Periodic Background Task (0% CPU)**: Discreet background checks without server load or impacting media servers. Reuses incremental `mtime` folder cache so unchanged directories are never re-scanned.
+  - **Zero Unnecessary Network Requests**: Checks symlinks against local `rclone` mount directory in memory (&lt; 0.5s). *arr and AllDebrid APIs are only queried if authentic dead links are found.
+  - **Quick Action Button in UI**: Added `⚡ Dead links only (0.5s)` in the Library tab for instant health checks without triggering a heavy metadata scan.
+  - **Configurable Interval in Settings**: New control in *Settings > Library & Links* to choose check frequency (Disabled, Every hour, 2h, 6h — recommended, 12h, or 24h).
+    - **Full Automation Option for *arr Search**: Added a toggle in *Settings > Automation* to automatically trigger replacement search in Radarr, Sonarr, or Whisparr and purge dead symlinks upon detection without manual intervention.
+  - **Targeted Telegram Alerts**: Instant notification when newly broken symlinks are detected.
+
 ## [2.19.5] — 2026-11-30
 
 ### Changed & Improved

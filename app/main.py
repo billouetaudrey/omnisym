@@ -2,6 +2,7 @@ import asyncio
 import base64
 import hashlib
 import secrets
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
@@ -14,6 +15,33 @@ from app.notifications import run_telegram_listener
 from app.routers import finder, qbittorrent, scanner, speedtest, wanted, web
 from app.state import load_state, settings_db
 from app.worker import background_worker
+
+
+async def run_periodic_dead_links_checker():
+    """Vérification automatique, discrète et ultra-légère des liens morts en arrière-plan."""
+    logger.info("Démarrage du vérificateur périodique discret des liens morts.")
+    await asyncio.sleep(60)
+    last_check_time = time.time()
+    while True:
+        try:
+            await asyncio.sleep(30)
+            from app.config import settings_db
+            from app.scanner import scanner_service
+
+            interval_hours = int(settings_db.get("dead_links_check_interval", 6))
+            if interval_hours > 0:
+                now = time.time()
+                if now - last_check_time >= interval_hours * 3600:
+                    last_check_time = now
+                    logger.debug(
+                        f"Scanner: vérification périodique discrète des liens morts (intervalle: {interval_hours}h)..."
+                    )
+                    await scanner_service.check_dead_links_fast()
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning(f"Scanner: erreur vérificateur périodique liens morts: {e}")
+            await asyncio.sleep(60)
 
 
 @asynccontextmanager
@@ -34,9 +62,12 @@ async def lifespan(app_instance: FastAPI):
     task.add_done_callback(_on_task_done)
     tg_task = asyncio.create_task(run_telegram_listener(), name="OmniSym-TelegramListener")
     tg_task.add_done_callback(_on_task_done)
+    scanner_task = asyncio.create_task(run_periodic_dead_links_checker(), name="OmniSym-PeriodicDeadLinksChecker")
+    scanner_task.add_done_callback(_on_task_done)
     yield
     task.cancel()
     tg_task.cancel()
+    scanner_task.cancel()
 
 
 app = FastAPI(title="OmniSym - Fast Multi-Debrid Symlink & Download Client", version=APP_VERSION, lifespan=lifespan)

@@ -39,6 +39,12 @@ async def stop_scanner():
     return JSONResponse(result)
 
 
+@router.post("/quick_check")
+async def quick_check_dead_links():
+    result = await scanner_service.check_dead_links_fast()
+    return JSONResponse(result)
+
+
 @router.get("/data")
 async def get_scanner_data():
     return JSONResponse(

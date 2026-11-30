@@ -967,6 +967,7 @@ async def update_settings(
     stalled_timeout: int = Form(900),
     magnet_timeout: int = Form(300),
     fail_uncached: Optional[str] = Form(None),
+    auto_research_dead_links: Optional[str] = Form(None),
     auto_clean_import: Optional[str] = Form(None),
     delete_on_provider: Optional[str] = Form(None),
     delete_on_dl_complete: Optional[str] = Form(None),
@@ -991,6 +992,7 @@ async def update_settings(
     finder_timeout: Optional[int] = Form(None),
     finder_verify_links: Optional[str] = Form(None),
     finder_engines: Optional[List[str]] = Form(None),
+    dead_links_check_interval: Optional[int] = Form(6),
     enable_scanner_tab: Optional[str] = Form(None),
     allowed_exts: str = Form(""),
     ignored_exts: str = Form(""),
@@ -1081,6 +1083,7 @@ async def update_settings(
         settings_db["stalled_timeout"] = max(0, int(stalled_timeout))
         settings_db["magnet_timeout"] = max(0, int(magnet_timeout))
         settings_db["fail_uncached"] = fail_uncached == "on"
+        settings_db["auto_research_dead_links"] = auto_research_dead_links == "on"
         settings_db["auto_clean_import"] = auto_clean_import == "on"
         settings_db["delete_on_provider"] = delete_on_provider == "on"
         settings_db["delete_on_dl_complete"] = delete_on_dl_complete == "on"
@@ -1171,6 +1174,10 @@ async def update_settings(
         except Exception as e_f:
             logger.debug(f"Web: erreur maj finder_config: {e_f}")
         settings_db["enable_scanner_tab"] = s_tab
+        try:
+            settings_db["dead_links_check_interval"] = max(0, int(dead_links_check_interval or 0))
+        except (ValueError, TypeError):
+            settings_db["dead_links_check_interval"] = 6
         settings_db["telegram_enabled"] = telegram_enabled == "on"
         settings_db["telegram_bot_token"] = telegram_bot_token.strip()
         settings_db["telegram_chat_id"] = telegram_chat_id.strip()
@@ -1337,6 +1344,20 @@ async def web_dashboard(saved: Optional[str] = None):
                 f'<label class="engine-chip"><input type="checkbox" name="finder_engines" value="{eng_id}" {chk}> <span>{eng_label}</span></label>'
             )
         finder_engines_html = "\n".join(engine_chips)
+
+        cur_dead_interval = int(s.get("dead_links_check_interval", 6))
+        dead_interval_labels = [
+            (0, "Désactivé (manuel / webhook uniquement)", "opt_dead_interval_0"),
+            (1, "Toutes les heures (1h)", "opt_dead_interval_1"),
+            (2, "Toutes les 2 heures (2h)", "opt_dead_interval_2"),
+            (6, "Toutes les 6 heures (6h — Recommandé)", "opt_dead_interval_6"),
+            (12, "Toutes les 12 heures (12h)", "opt_dead_interval_12"),
+            (24, "Une fois par jour (24h)", "opt_dead_interval_24"),
+        ]
+        dead_interval_options = []
+        for val, label, i18n_key in dead_interval_labels:
+            sel_str = "selected" if cur_dead_interval == val else ""
+            dead_interval_options.append(f'<option value="{val}" {sel_str} data-i18n="{i18n_key}">{label}</option>')
 
         def format_size_py(b: int) -> str:
             if b <= 0:
@@ -1600,6 +1621,8 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__FINDER_CFG_VERIFY_LINKS__", "checked" if f_cfg.get("verify_links", True) else "")
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
+        .replace("__DEAD_LINKS_CHECK_INTERVAL_OPTIONS__", "".join(dead_interval_options))
+        .replace("__CHECKED_AUTO_RESEARCH_DEAD__", "checked" if s.get("auto_research_dead_links", False) else "")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")
         .replace("__CHECKED_AUTO__", "checked" if s.get("auto_clean_import") else "")
         .replace("__CHECKED_DEL__", "checked" if s.get("delete_on_provider") else "")

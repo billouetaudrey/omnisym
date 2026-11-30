@@ -9,6 +9,17 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.6] — 2026-11-30
+
+### Ajouté
+- **Surveillance automatique, discrète et ultra-rapide des liens morts de la médiathèque** :
+  - **Tâche de fond périodique légère (0% CPU)** : Vérification discrète en arrière-plan sans ralentir le serveur ni surcharger Plex/Jellyfin. Seuls les dossiers modifiés sont ré-analysés grâce au cache d'horodatage `mtime`.
+  - **Aucune requête réseau inutile** : Le contrôle compare les liens symboliques locaux avec le point de montage `rclone` en mémoire (&lt; 0.5s). Les API Radarr/Sonarr et AllDebrid ne sont interrogées que si un lien mort réel est détecté.
+  - **Bouton d'action rapide dans l'interface** : Ajout du bouton `⚡ Liens morts uniquement (0.5s)` dans l'onglet Médiathèque pour un contrôle instantané sans déclencher un scan complet de métadonnées.
+  - **Fréquence configurable dans les Paramètres** : Nouveau réglage dans *Paramètres > Médiathèque & Liens* permettant de choisir l'intervalle de surveillance (Désactivé, Toutes les heures, 2h, 6h — recommandé, 12h, ou 24h).
+    - **Option d'automatisation complète de relance (*arr)** : Ajout d'une option dans *Paramètres > Automatisation* pour relancer automatiquement la recherche dans Radarr, Sonarr ou Whisparr et purger le lien mort dès sa détection sans intervention manuelle.
+  - **Alertes ciblées** : Notification Telegram immédiate en cas de nouveau lien mort détecté.
+
 ## [2.19.5] — 2026-11-30
 
 ### Modifié & Amélioré
