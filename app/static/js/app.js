@@ -132,6 +132,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  initMobileMenuSwipe();
+
   setInterval(refreshQueue, 2000);
   setInterval(() => {
     if (currentTab === 'scanner') {
@@ -152,4 +154,105 @@ if ('serviceWorker' in navigator) {
       });
   });
 }
+
+/**
+ * Gestion du geste tactile swipe-to-close sur le menu mobile
+ * En mode 'top' : glissement vers le haut pour fermer
+ * En mode 'side' : glissement vers la gauche pour fermer
+ */
+function initMobileMenuSwipe() {
+  const controls = document.getElementById('header-controls');
+  if (!controls) return;
+
+  let startX = 0;
+  let startY = 0;
+  let currentDeltaX = 0;
+  let currentDeltaY = 0;
+  let isSwiping = false;
+
+  controls.addEventListener('touchstart', (e) => {
+    if (!controls.classList.contains('mobile-open') || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+    currentDeltaX = 0;
+    currentDeltaY = 0;
+    isSwiping = false;
+  }, { passive: true });
+
+  controls.addEventListener('touchmove', (e) => {
+    if (!controls.classList.contains('mobile-open') || e.touches.length !== 1) return;
+    const touch = e.touches[0];
+    const deltaX = touch.clientX - startX;
+    const deltaY = touch.clientY - startY;
+    const layout = document.documentElement.getAttribute('data-menu-layout') || 'top';
+
+    if (layout === 'side') {
+      // Glissement vers la gauche pour fermer le tiroir latéral
+      if (deltaX < 0) {
+        if (Math.abs(deltaX) > Math.abs(deltaY) || isSwiping) {
+          isSwiping = true;
+          currentDeltaX = deltaX;
+          controls.style.transition = 'none';
+          controls.style.transform = `translateX(${deltaX}px)`;
+          if (e.cancelable) e.preventDefault();
+        }
+      }
+    } else {
+      // Glissement vers le haut pour fermer le menu déroulant haut
+      if (deltaY < 0 && controls.scrollTop <= 0) {
+        if (Math.abs(deltaY) > Math.abs(deltaX) || isSwiping) {
+          isSwiping = true;
+          currentDeltaY = deltaY;
+          controls.style.transition = 'none';
+          controls.style.transform = `translateY(${deltaY}px)`;
+          if (e.cancelable) e.preventDefault();
+        }
+      }
+    }
+  }, { passive: false });
+
+  controls.addEventListener('touchend', () => {
+    if (!isSwiping) return;
+    isSwiping = false;
+    const layout = document.documentElement.getAttribute('data-menu-layout') || 'top';
+
+    if (layout === 'side') {
+      if (currentDeltaX < -50) {
+        if (typeof closeMobileMenu === 'function') {
+          closeMobileMenu();
+        }
+      } else {
+        controls.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+        controls.style.transform = 'translateX(0)';
+        setTimeout(() => {
+          controls.style.transition = '';
+          controls.style.transform = '';
+        }, 200);
+      }
+    } else {
+      if (currentDeltaY < -50) {
+        if (typeof closeMobileMenu === 'function') {
+          closeMobileMenu();
+        }
+      } else {
+        controls.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
+        controls.style.transform = 'translateY(0)';
+        setTimeout(() => {
+          controls.style.transition = '';
+          controls.style.transform = '';
+        }, 200);
+      }
+    }
+  });
+
+  controls.addEventListener('touchcancel', () => {
+    if (isSwiping) {
+      isSwiping = false;
+      controls.style.transition = '';
+      controls.style.transform = '';
+    }
+  });
+}
+
 

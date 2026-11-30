@@ -377,6 +377,8 @@ const TRANSLATIONS = {
     hint_language: "Choisissez le français ou l'anglais pour l'affichage.",
     lbl_menu: "Menu",
     lbl_menu_layout: "Disposition du menu de navigation",
+    lbl_util_layout: "Disposition",
+    lbl_util_theme: "Thème",
     hint_menu_layout: "Choisissez la disposition du menu principal : en haut ou sur le côté. Sur smartphone, un bouton épuré permet d'afficher ou masquer le menu pour préserver l'espace d'écran.",
     opt_menu_top: "🔝 Menu en haut (Barre supérieure)",
     opt_menu_side: "📑 Menu sur le côté (Barre latérale)",
@@ -977,6 +979,8 @@ const TRANSLATIONS = {
     hint_language: "Choose French or English for display.",
     lbl_menu: "Menu",
     lbl_menu_layout: "Navigation Menu Layout",
+    lbl_util_layout: "Layout",
+    lbl_util_theme: "Theme",
     hint_menu_layout: "Choose the main menu layout: top bar or sidebar. On smartphones, a clean button toggles the menu to save screen space.",
     opt_menu_top: "🔝 Top Menu (Header bar)",
     opt_menu_side: "📑 Side Menu (Sidebar)",
@@ -1450,7 +1454,11 @@ function openMobileMenu() {
   const backdrop = document.getElementById('mobile-menu-backdrop');
   const btn = document.getElementById('mobile-menu-btn');
   const icon = document.getElementById('mobile-menu-icon');
-  if (controls) controls.classList.add('mobile-open');
+  if (controls) {
+    controls.style.transform = '';
+    controls.style.transition = '';
+    controls.classList.add('mobile-open');
+  }
   if (backdrop) backdrop.classList.add('active');
   if (btn) {
     btn.classList.add('active');
@@ -1465,7 +1473,11 @@ function closeMobileMenu() {
   const backdrop = document.getElementById('mobile-menu-backdrop');
   const btn = document.getElementById('mobile-menu-btn');
   const icon = document.getElementById('mobile-menu-icon');
-  if (controls) controls.classList.remove('mobile-open');
+  if (controls) {
+    controls.style.transform = '';
+    controls.style.transition = '';
+    controls.classList.remove('mobile-open');
+  }
   if (backdrop) backdrop.classList.remove('active');
   if (btn) {
     btn.classList.remove('active');

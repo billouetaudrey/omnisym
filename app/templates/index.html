@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.13">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.14">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
@@ -71,28 +71,32 @@
         <div class="mobile-drawer-brand">
           <span class="status-orb __ORB_CLS__"></span>
           <span class="mobile-drawer-title">OmniSym</span>
+          <span class="app-version-badge">v2.18.1</span>
         </div>
         <button type="button" class="mobile-drawer-close" onclick="closeMobileMenu()" aria-label="Fermer le menu" title="Fermer" data-i18n-title="tip_mobile_menu_close">✕</button>
       </div>
 
       <nav class="tabs" id="main-tabs" aria-label="Navigation principale">
-        <button id="btn-queue" class="tab-btn active" onclick="showTab('queue')" style="__QUEUE_TAB_DISPLAY__"><span class="tab-icon">📥</span> <span data-i18n="tab_queue">File d'attente</span></button>
-        <button id="btn-ddl" class="tab-btn" onclick="showTab('ddl')" style="__DDL_TAB_DISPLAY__"><span class="tab-icon">🔗</span> <span data-i18n="tab_ddl_nav">Liens DDL</span></button>
-        <button id="btn-finder" class="tab-btn" onclick="showTab('finder')" style="__FINDER_TAB_DISPLAY__"><span class="tab-icon">🔍</span> <span data-i18n="tab_finder_nav">Recherche</span></button>
-        <button id="btn-wanted" class="tab-btn" onclick="showTab('wanted')" style="__WANTED_TAB_DISPLAY__"><span class="tab-icon">🎯</span> <span data-i18n="tab_wanted">Wanted *arr</span></button>
-        <button id="btn-scanner" class="tab-btn" onclick="showTab('scanner')" style="__SCANNER_TAB_DISPLAY__"><span class="tab-icon">📁</span> <span data-i18n="tab_scanner">Médiathèque &amp; Liens</span></button>
-        <button id="btn-settings" class="tab-btn" onclick="showTab('settings')"><span class="tab-icon">⚙️</span> <span data-i18n="tab_settings">Paramètres</span></button>
+        <button id="btn-queue" class="tab-btn active" onclick="showTab('queue')" style="__QUEUE_TAB_DISPLAY__"><span class="tab-icon">📥</span> <span class="tab-label" data-i18n="tab_queue">File d'attente</span><span class="tab-arrow">›</span></button>
+        <button id="btn-ddl" class="tab-btn" onclick="showTab('ddl')" style="__DDL_TAB_DISPLAY__"><span class="tab-icon">🔗</span> <span class="tab-label" data-i18n="tab_ddl_nav">Liens DDL</span><span class="tab-arrow">›</span></button>
+        <button id="btn-finder" class="tab-btn" onclick="showTab('finder')" style="__FINDER_TAB_DISPLAY__"><span class="tab-icon">🔍</span> <span class="tab-label" data-i18n="tab_finder_nav">Recherche</span><span class="tab-arrow">›</span></button>
+        <button id="btn-wanted" class="tab-btn" onclick="showTab('wanted')" style="__WANTED_TAB_DISPLAY__"><span class="tab-icon">🎯</span> <span class="tab-label" data-i18n="tab_wanted">Wanted *arr</span><span class="tab-arrow">›</span></button>
+        <button id="btn-scanner" class="tab-btn" onclick="showTab('scanner')" style="__SCANNER_TAB_DISPLAY__"><span class="tab-icon">📁</span> <span class="tab-label" data-i18n="tab_scanner">Médiathèque &amp; Liens</span><span class="tab-arrow">›</span></button>
+        <div class="tabs-separator" role="separator"></div>
+        <button id="btn-settings" class="tab-btn" onclick="showTab('settings')"><span class="tab-icon">⚙️</span> <span class="tab-label" data-i18n="tab_settings">Paramètres</span><span class="tab-arrow">›</span></button>
       </nav>
 
       <div class="header-utils">
         <!-- Bouton Bascule Disposition Menu (Haut / Côté) -->
         <button type="button" id="menu-layout-btn" class="theme-btn" onclick="toggleMenuLayout()" title="Changer la disposition du menu (Haut / Côté)" data-i18n-title="tip_menu_layout_toggle">
           <span id="menu-layout-icon">🗂️</span>
+          <span class="util-label" data-i18n="lbl_util_layout">Disposition</span>
         </button>
 
         <!-- Bouton Thème (Clair / Nuit) -->
         <button type="button" id="theme-btn" class="theme-btn" onclick="toggleTheme()" title="Basculer le thème (Clair / Sombre)" data-i18n-title="tip_theme_toggle">
           <span id="theme-icon">☀️</span>
+          <span class="util-label" data-i18n="lbl_util_theme">Thème</span>
         </button>
         
         <!-- Sélecteur Multilingue -->
@@ -101,6 +105,9 @@
           <button type="button" class="lang-btn" data-lang="en" onclick="setLanguage('en')">🇬🇧 EN</button>
         </div>
       </div>
+
+      <!-- Poignée visuelle pour glisser/fermer sur mobile -->
+      <div class="mobile-drawer-handle" aria-hidden="true"></div>
     </div>
   </header>
 
@@ -2045,14 +2052,14 @@
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
 </script>
-<script src="/static/js/i18n.js?v=2.19.12"></script>
-<script src="/static/js/queue.js?v=2.19.12"></script>
-<script src="/static/js/settings.js?v=2.19.12"></script>
-<script src="/static/js/onboarding.js?v=2.19.12"></script>
-<script src="/static/js/scanner.js?v=2.19.12"></script>
-<script src="/static/js/finder.js?v=2.19.12"></script>
-<script src="/static/js/wanted.js?v=2.19.12"></script>
-<script src="/static/js/speedtest.js?v=2.19.12"></script>
-<script src="/static/js/app.js?v=2.19.12"></script>
+<script src="/static/js/i18n.js?v=2.19.14"></script>
+<script src="/static/js/queue.js?v=2.19.14"></script>
+<script src="/static/js/settings.js?v=2.19.14"></script>
+<script src="/static/js/onboarding.js?v=2.19.14"></script>
+<script src="/static/js/scanner.js?v=2.19.14"></script>
+<script src="/static/js/finder.js?v=2.19.14"></script>
+<script src="/static/js/wanted.js?v=2.19.14"></script>
+<script src="/static/js/speedtest.js?v=2.19.14"></script>
+<script src="/static/js/app.js?v=2.19.14"></script>
 </body>
 </html>
