@@ -1116,28 +1116,33 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 
   /* Footer utils dans le menu mobile */
   .header-utils {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 8px;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
     width: 100%;
     padding-top: 14px;
     border-top: 1px solid var(--border-muted);
     margin-top: auto;
-    align-items: center;
     box-sizing: border-box;
   }
   .header-utils .theme-btn {
-    width: 100%;
+    flex: 1;
     height: 40px;
     border-radius: 10px;
-    padding: 0 10px;
+    padding: 0 12px;
     font-size: 13px;
     font-weight: 600;
     box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
   }
   .header-utils .lang-switcher {
     height: 40px;
     border-radius: 10px;
+    flex-shrink: 0;
   }
   .util-label {
     display: inline-block;
@@ -1146,43 +1151,33 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     line-height: 1;
   }
 
-  /* Poignée visuelle centrée pour glisser/fermer sur mobile */
-  .mobile-drawer-handle {
-    display: block;
-    width: 38px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--text-muted);
-    opacity: 0.35;
-    margin: 4px auto 0;
-    flex-shrink: 0;
-  }
-
-  /* Comportement Menu Mobile selon Layout : Top ou Side */
-  
-  /* Comportement Menu Mobile universel par défaut (replié et masqué tant que le bouton n'a pas été cliqué) */
+  /* Menu Mobile : Toujours tiroir latéral gauche fluide (Side Drawer) */
   .header-controls {
     position: fixed;
     top: 0;
     left: 0;
-    right: 0;
+    bottom: 0;
+    right: auto;
+    width: min(320px, 86vw);
+    max-height: none;
     background: rgba(22, 27, 34, 0.94);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
-    border-bottom: 1px solid var(--border-muted);
-    z-index: 2001;
-    transform: translateY(-115%);
-    opacity: 0;
+    border-right: 1px solid var(--border-muted);
+    border-bottom: none;
+    border-radius: 0 20px 20px 0;
+    z-index: 2005;
+    transform: translateX(-105%);
+    opacity: 1;
     visibility: hidden;
     pointer-events: none;
-    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, visibility 0.28s;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.28s;
     padding: 16px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    max-height: 85vh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
@@ -1192,49 +1187,7 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     box-shadow: 0 20px 45px rgba(0, 0, 0, 0.18);
   }
   .header-controls.mobile-open {
-    transform: translateY(0);
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-  }
-
-  /* Mode Menu sur le côté (Side Drawer) sur mobile */
-  html[data-menu-layout="side"] .header-controls {
-    top: 0;
-    left: 0;
-    bottom: 0;
-    right: auto;
-    width: min(310px, 86vw);
-    max-height: none;
-    z-index: 2005;
-    transform: translateX(-105%);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s;
-    opacity: 1;
-    border-radius: 0 20px 20px 0;
-    border-bottom: none;
-    border-right: 1px solid var(--border-muted);
-  }
-  html[data-menu-layout="side"] .header-controls.mobile-open {
     transform: translateX(0);
-    visibility: visible;
-    pointer-events: auto;
-  }
-
-  /* Mode Menu en haut (Top Dropdown) sur mobile */
-  html[data-menu-layout="top"] .header-controls {
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: auto;
-    width: 100%;
-    border-radius: 0 0 20px 20px;
-    transform: translateY(-115%);
-    border-right: none;
-    border-bottom: 1px solid var(--border-muted);
-  }
-  html[data-menu-layout="top"] .header-controls.mobile-open {
-    transform: translateY(0);
-    opacity: 1;
     visibility: visible;
     pointer-events: auto;
   }
