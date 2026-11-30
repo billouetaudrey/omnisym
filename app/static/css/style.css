@@ -955,7 +955,7 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     font-size: 11px;
   }
 
-  /* Actions mobile d'en-tête (Thème + Hamburger) */
+  /* Actions mobile d'en-tête (Thème + Bouton Menu Hamburger) */
   .mobile-header-actions {
     display: flex !important;
     align-items: center;
@@ -1002,7 +1002,7 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     font-size: 13px;
   }
 
-  /* Voile backdrop mobile */
+  /* Voile d'arrière plan au clic pour fermer */
   .mobile-menu-backdrop {
     display: none;
     position: fixed;
@@ -1010,12 +1010,12 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.65);
+    background: rgba(0, 0, 0, 0.45);
     backdrop-filter: blur(2px);
     -webkit-backdrop-filter: blur(2px);
     z-index: 1500;
     opacity: 0;
-    transition: opacity 0.25s ease;
+    transition: opacity 0.2s ease;
   }
   .mobile-menu-backdrop.active {
     display: block;
@@ -1025,171 +1025,129 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     overflow: hidden !important;
   }
 
-  /* En-tête interne du panneau / tiroir mobile */
-  .mobile-drawer-header {
-    display: flex !important;
-    align-items: center;
-    justify-content: space-between;
+  /* Contrôles du menu mobile : masqué par défaut, s'affiche à la verticale au clic */
+  .header-controls {
+    display: none !important;
     width: 100%;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--border-muted);
-    margin-bottom: 6px;
-  }
-  .mobile-drawer-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 700;
-    font-size: 16px;
-    color: var(--text-bright);
-  }
-  .mobile-drawer-brand .app-version-badge {
-    font-size: 11px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: var(--bg-subpanel);
-    border: 1px solid var(--border-muted);
-    color: var(--text-muted);
-    font-weight: 600;
-  }
-  .mobile-drawer-close {
-    background: var(--bg-subpanel);
-    border: 1px solid var(--border-muted);
-    color: var(--text-muted);
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    font-size: 15px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .mobile-drawer-close:hover {
-    color: var(--text-bright);
-    border-color: var(--accent, #58a6ff);
-  }
-  .mobile-drawer-close:active {
-    transform: scale(0.92);
-  }
-
-  /* Onglets dans le menu mobile */
-  .tabs {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    width: 100%;
-    overflow: visible;
-  }
-  .tab-btn {
-    width: 100%;
-    box-sizing: border-box;
-    justify-content: flex-start;
-    text-align: left;
-    padding: 10px 14px;
-    font-size: 14.5px;
-    white-space: normal;
-    border-radius: 12px;
-    min-width: 0;
-  }
-  .tab-arrow {
-    display: inline-flex;
-    margin-left: auto;
-    font-size: 17px;
-    opacity: 0.45;
-    font-weight: 400;
-    transition: transform 0.2s, opacity 0.2s;
-  }
-  .tab-btn.active .tab-arrow {
-    opacity: 0.95;
-    color: #fff;
-    transform: translateX(2px);
-  }
-  .tabs-separator {
-    display: block;
-    width: 100%;
-    height: 1px;
-    background: var(--border-muted);
-    margin: 4px 0;
-  }
-
-  /* Footer utils dans le menu mobile */
-  .header-utils {
-    display: flex !important;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
+    margin-top: 14px;
     padding-top: 14px;
     border-top: 1px solid var(--border-muted);
-    margin-top: auto;
     box-sizing: border-box;
-  }
-  .header-utils .theme-btn {
-    flex: 1;
-    height: 40px;
-    border-radius: 10px;
-    padding: 0 12px;
-    font-size: 13px;
-    font-weight: 600;
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-  }
-  .header-utils .lang-switcher {
-    height: 40px;
-    border-radius: 10px;
-    flex-shrink: 0;
-  }
-  .util-label {
-    display: inline-block;
-    font-size: 12.5px;
-    font-weight: 600;
-    line-height: 1;
-  }
-
-  /* Menu Mobile : Toujours tiroir latéral gauche fluide (Side Drawer) */
-  .header-controls {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    right: auto;
-    width: min(320px, 86vw);
+    position: static;
+    transform: none;
     max-height: none;
-    background: rgba(22, 27, 34, 0.94);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
-    border-right: 1px solid var(--border-muted);
-    border-bottom: none;
-    border-radius: 0 20px 20px 0;
-    z-index: 2005;
-    transform: translateX(-105%);
-    opacity: 1;
-    visibility: hidden;
-    pointer-events: none;
-    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.28s;
-    padding: 16px;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
-  }
-  [data-theme="light"] .header-controls {
-    background: rgba(255, 255, 255, 0.95);
-    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.18);
+    background: transparent;
+    box-shadow: none;
   }
   .header-controls.mobile-open {
-    transform: translateX(0);
-    visibility: visible;
-    pointer-events: auto;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    animation: fadeInMenuVertical 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+
+  @keyframes fadeInMenuVertical {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Menu vertical sur smartphone : tous les onglets empilés les uns sous les autres */
+  .tabs {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+  .tab-btn {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: left !important;
+    padding: 11px 14px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
+    gap: 10px !important;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    transition: all 0.18s ease;
+  }
+  .tab-btn:hover {
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--text-bright);
+  }
+  .tab-btn:active {
+    transform: scale(0.985);
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #238636 0%, #2ea043 100%) !important;
+    color: #fff !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 14px rgba(35, 134, 54, 0.28) !important;
+  }
+  .tab-btn .tab-icon {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    border-radius: 8px !important;
+    background: rgba(128, 128, 128, 0.12) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 15px !important;
+  }
+  .tab-btn.active .tab-icon {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #fff !important;
+  }
+  .tabs-separator {
+    display: block !important;
+    width: 100% !important;
+    height: 1px !important;
+    background: var(--border-muted) !important;
+    margin: 4px 0 !important;
+  }
+
+  /* Outils (Thème + Langue) en bas du menu vertical */
+  .header-utils {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    width: 100% !important;
+    padding-top: 12px !important;
+    border-top: 1px solid var(--border-muted) !important;
+    margin-top: 4px !important;
+    box-sizing: border-box !important;
+  }
+  .header-utils .theme-btn {
+    flex: 1 !important;
+    height: 40px !important;
+    border-radius: 10px !important;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    box-sizing: border-box !important;
+  }
+  .header-utils .lang-switcher {
+    height: 40px !important;
+    border-radius: 10px !important;
+    flex-shrink: 0 !important;
+  }
+  .util-label {
+    display: inline-block !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
   }
   .settings-layout { grid-template-columns: 1fr; gap: 14px; width: 100%; min-width: 0; }
   .settings-sidebar {

@@ -132,8 +132,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  initMobileMenuSwipe();
-
   setInterval(refreshQueue, 2000);
   setInterval(() => {
     if (currentTab === 'scanner') {
@@ -155,71 +153,5 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/**
- * Gestion du geste tactile swipe-to-close sur le tiroir latéral mobile
- * Glissement vers la gauche pour fermer
- */
-function initMobileMenuSwipe() {
-  const controls = document.getElementById('header-controls');
-  if (!controls) return;
-
-  let startX = 0;
-  let startY = 0;
-  let currentDeltaX = 0;
-  let isSwiping = false;
-
-  controls.addEventListener('touchstart', (e) => {
-    if (!controls.classList.contains('mobile-open') || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    startX = touch.clientX;
-    startY = touch.clientY;
-    currentDeltaX = 0;
-    isSwiping = false;
-  }, { passive: true });
-
-  controls.addEventListener('touchmove', (e) => {
-    if (!controls.classList.contains('mobile-open') || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    const deltaX = touch.clientX - startX;
-    const deltaY = touch.clientY - startY;
-
-    // Glissement vers la gauche pour fermer le tiroir latéral
-    if (deltaX < 0) {
-      if (Math.abs(deltaX) > Math.abs(deltaY) || isSwiping) {
-        isSwiping = true;
-        currentDeltaX = deltaX;
-        controls.style.transition = 'none';
-        controls.style.transform = `translateX(${deltaX}px)`;
-        if (e.cancelable) e.preventDefault();
-      }
-    }
-  }, { passive: false });
-
-  controls.addEventListener('touchend', () => {
-    if (!isSwiping) return;
-    isSwiping = false;
-
-    if (currentDeltaX < -50) {
-      if (typeof closeMobileMenu === 'function') {
-        closeMobileMenu();
-      }
-    } else {
-      controls.style.transition = 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)';
-      controls.style.transform = 'translateX(0)';
-      setTimeout(() => {
-        controls.style.transition = '';
-        controls.style.transform = '';
-      }, 200);
-    }
-  });
-
-  controls.addEventListener('touchcancel', () => {
-    if (isSwiping) {
-      isSwiping = false;
-      controls.style.transition = '';
-      controls.style.transform = '';
-    }
-  });
-}
 
 
