@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.7] — 2026-11-30
+
+### Improved
+- **Dynamic *arr Services Listing in Dead Links Auto-Research Option**:
+  - The automation toggle in *Settings > Automation* now dynamically renders your configured *arr services between parentheses (e.g. `(Radarr, Sonarr, Whisparr)`).
+  - Real-time client-side synchronization: any instance added, renamed, or removed in the Services tab updates the label immediately without page refresh.
+  - Full localization support for both French and English.
+
 ## [2.19.6] — 2026-11-30
 
 ### Added

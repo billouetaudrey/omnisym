@@ -18,6 +18,21 @@ function onFinderDefaultSearchModeChange(val) {
 }
 window.onFinderDefaultSearchModeChange = onFinderDefaultSearchModeChange;
 
+function updateArrServicesLabel() {
+  const lbl = document.getElementById('lbl-auto-research-dead');
+  if (!lbl) return;
+  const nameInputs = document.querySelectorAll('#arr-instances-list input[name="arr_names"]');
+  const names = [];
+  nameInputs.forEach(inp => {
+    const v = (inp.value || '').trim();
+    if (v && !names.includes(v)) names.push(v);
+  });
+  const svcs = names.length > 0 ? names.join(', ') : (window.OMNISYM_ARR_SERVICES_STR || (currentLang === 'en' ? 'no configured services' : 'aucun service configuré'));
+  window.OMNISYM_ARR_SERVICES_STR = svcs;
+  lbl.textContent = t('lbl_auto_research_dead', { services: svcs });
+}
+window.updateArrServicesLabel = updateArrServicesLabel;
+
 function showSettingsPage(pageId) {
   const pages = ['alldebrid', 'storage', 'services', 'finder', 'scanner', 'automation', 'security', 'appearance', 'notifications', 'system'];
   if (!pages.includes(pageId)) pageId = 'alldebrid';
@@ -44,6 +59,8 @@ function showSettingsPage(pageId) {
 
   const langSel = document.getElementById('lang-select');
   if (langSel) langSel.value = currentLang;
+
+  updateArrServicesLabel();
 }
 
 function addServiceRow(svcName = '', svcMode = 'download', svcSubpath = '') {
@@ -105,10 +122,10 @@ function addArrInstanceRow(type = 'radarr', name = '', url = '', apiKey = '') {
       <option value="lidarr" ${curType === 'lidarr' ? 'selected' : ''}>🎵 Lidarr</option>
       <option value="readarr" ${curType === 'readarr' ? 'selected' : ''}>📚 Readarr</option>
     </select>
-    <input type="text" name="arr_names" value="${esc(curName)}" placeholder="${esc(t('th_arr_name'))}" required data-edited="1">
+    <input type="text" name="arr_names" value="${esc(curName)}" placeholder="${esc(t('th_arr_name'))}" required data-edited="1" oninput="updateArrServicesLabel()">
     <input type="text" name="arr_urls" value="${esc(curUrl)}" placeholder="${esc(t('th_arr_url'))}" required data-edited="1">
     <input type="password" name="arr_api_keys" value="${esc(apiKey)}" placeholder="${esc(t('th_arr_key'))}">
-    <button type="button" class="btn-del" onclick="this.parentElement.remove()" style="padding:7px 10px;" title="${esc(t('btn_remove'))}">✕</button>
+    <button type="button" class="btn-del" onclick="this.parentElement.remove(); updateArrServicesLabel();" style="padding:7px 10px;" title="${esc(t('btn_remove'))}">✕</button>
   `;
   container.appendChild(row);
 }

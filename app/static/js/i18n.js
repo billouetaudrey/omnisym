@@ -337,7 +337,7 @@ const TRANSLATIONS = {
     lbl_auto_clean: "Purger automatiquement la liste des téléchargements et les fichiers/symlinks locaux temporaires après import *arr",
     lbl_del_prov: "Supprimer aussi automatiquement le magnet chez le fournisseur lors de la purge après import (y compris pour les Symlinks)",
     lbl_fail_uncached: "Mettre immédiatement en erreur les torrents non disponibles en cache Debrid (Uncached)",
-    lbl_auto_research_dead: "Relancer automatiquement une recherche dans *arr (Radarr, Sonarr, Whisparr) et purger le lien mort dès sa détection",
+    lbl_auto_research_dead: "Relancer automatiquement une recherche dans *arr ({services}) et purger le lien mort dès sa détection",
     hint_auto_research_dead: "Lorsque le vérificateur détecte qu'un fichier a expiré du cloud Debrid, ordonne immédiatement à votre application *arr de rechercher une nouvelle release.",
     lbl_magnet_timeout: "Timeout métadonnées magnet (secondes)",
     hint_magnet_timeout: "Temps max pour résoudre le nom/fichiers d'un magnet sans seeder avant échec (défaut : 300s, 0 = désactivé).",
@@ -929,7 +929,7 @@ const TRANSLATIONS = {
     lbl_auto_clean: "Automatically purge downloads list and temporary local files/symlinks after *arr import",
     lbl_del_prov: "Also delete magnet on provider upon post-import purge (including for Symlinks)",
     lbl_fail_uncached: "Immediately fail torrents not available in Debrid cache (Uncached)",
-    lbl_auto_research_dead: "Automatically trigger *arr search (Radarr, Sonarr, Whisparr) and purge dead link upon detection",
+    lbl_auto_research_dead: "Automatically trigger *arr search ({services}) and purge dead link upon detection",
     hint_auto_research_dead: "When the dead links monitor detects an expired debrid cloud file, instantly orders your *arr app to search for a new release.",
     lbl_magnet_timeout: "Magnet metadata timeout (seconds)",
     hint_magnet_timeout: "Max wait time to resolve magnet metadata/name before error (default: 300s, 0 = disabled).",
@@ -1292,7 +1292,12 @@ function setLanguage(lang) {
   // Mise à jour de tous les éléments balisés avec data-i18n
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
-    el.textContent = t(key);
+    if (key === 'lbl_auto_research_dead') {
+      const svcs = window.OMNISYM_ARR_SERVICES_STR || (currentLang === 'en' ? 'no configured services' : 'aucun service configuré');
+      el.textContent = t(key, { services: svcs });
+    } else {
+      el.textContent = t(key);
+    }
   });
 
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {

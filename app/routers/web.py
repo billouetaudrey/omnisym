@@ -1304,10 +1304,18 @@ async def web_dashboard(saved: Optional[str] = None):
                 f'</div>'
             )
 
+        arr_inst_list = get_arr_instances()
+        arr_names_clean = []
+        for inst in arr_inst_list:
+            n = (inst.get("name") or inst.get("type", "arr")).strip()
+            if n and n not in arr_names_clean:
+                arr_names_clean.append(n)
+        arr_services_str = ", ".join(arr_names_clean) if arr_names_clean else "aucun service configuré"
+
         cur_wanted_def = s.get("wanted_default_instance", "all").strip().lower()
         sel_all = "selected" if cur_wanted_def in ("all", "*", "") else ""
         wanted_def_options = [f'<option value="all" {sel_all}>🌐 Toutes les instances</option>']
-        for inst in get_arr_instances():
+        for inst in arr_inst_list:
             iname = inst.get("name") or inst.get("type", "arr").capitalize()
             itype = inst.get("type", "arr").lower()
             icon = "🎬" if itype == "radarr" else ("📺" if itype == "sonarr" else ("🔞" if itype == "whisparr" else ("🎵" if itype == "lidarr" else "📚")))
@@ -1622,6 +1630,7 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
         .replace("__DEAD_LINKS_CHECK_INTERVAL_OPTIONS__", "".join(dead_interval_options))
+        .replace("__ARR_SERVICES_STR__", html.escape(arr_services_str))
         .replace("__CHECKED_AUTO_RESEARCH_DEAD__", "checked" if s.get("auto_research_dead_links", False) else "")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")
         .replace("__CHECKED_AUTO__", "checked" if s.get("auto_clean_import") else "")

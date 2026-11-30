@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.7] — 2026-11-30
+
+### Amélioré
+- **Affichage dynamique des services *arr dans l'option d'automatisation des liens morts** :
+  - Le libellé de l'option d'automatisation dans *Paramètres > Automatisation* affiche désormais dynamiquement entre parenthèses la liste exacte de vos services configurés (ex: `(Radarr, Sonarr, Whisparr)` ou `(Radarr 4K, Sonarr Anime)`).
+  - Synchronisation en temps réel : toute modification, ajout ou suppression d'une instance *arr dans l'onglet Services met à jour instantanément le libellé sans rechargement de page.
+  - Prise en charge multilingue complète (français et anglais).
+
 ## [2.19.6] — 2026-11-30
 
 ### Ajouté
