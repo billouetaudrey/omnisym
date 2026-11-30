@@ -6,6 +6,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const serverTheme = document.documentElement.getAttribute('data-theme') || localStorage.getItem('pyrdt_theme') || 'dark';
   applyTheme(serverTheme);
 
+  const serverMenuLayout = document.documentElement.getAttribute('data-menu-layout') || localStorage.getItem('omnisym_menu_layout') || 'top';
+  if (typeof applyMenuLayout === 'function') {
+    applyMenuLayout(serverMenuLayout);
+  }
+
   const urlParams = new URLSearchParams(window.location.search);
   const activeSubPage = sessionStorage.getItem('pyrdt_settings_page') || 'alldebrid';
   showSettingsPage(activeSubPage);
@@ -108,9 +113,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modalOpen) {
-      closeUploadModal();
-      closeDeleteModal();
+    if (e.key === 'Escape') {
+      if (typeof closeMobileMenu === 'function') closeMobileMenu();
+      if (modalOpen) {
+        closeUploadModal();
+        closeDeleteModal();
+      }
     }
   });
 

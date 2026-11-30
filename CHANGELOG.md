@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.9] — 2026-11-30
+
+### Added
+- **Customizable Navigation Menu Layout (Top bar or Sidebar)**:
+  - Added an option in *Settings > Styles & Display* to choose the main menu layout: **Top Menu** (classic header bar) or **Side Menu** (vertical sidebar).
+  - Added a quick-toggle button (`🗂️`) in header tools to switch instantaneously between top and side layouts without reloading.
+  - In sidebar mode on desktop, navigation displays as an ergonomic sticky sidebar with reinforced active states, logo & status on top, and bottom-pinned utilities (theme, language, layout toggle).
+  - Automatic persistence in `config.json` and instant client-side sync via `localStorage`.
+
+### Improved
+- **Clean Smartphone Experience with Mobile Hamburger Menu Button (☰)**:
+  - On smartphones and small screens (<= 820px), navigation tabs no longer clutter the viewport: header is compact with logo, status, theme button, and dedicated hamburger button (`☰ Menu`).
+  - Tapping the hamburger button reveals a clean navigation drawer/dropdown with blurred backdrop:
+    - In *Side Menu* mode: smooth slide-in drawer from the left.
+    - In *Top Menu* mode: smooth slide-down panel from the topbar.
+  - Automatic menu close upon tab selection, backdrop tap, Escape key, or close button `✕`.
+
 ## [2.19.8] — 2026-11-30
 
 ### Fixed

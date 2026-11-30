@@ -375,6 +375,14 @@ const TRANSLATIONS = {
     hint_theme_choice: "Bascule entre le mode sombre et le mode clair.",
     lbl_language: "Langue de l'interface",
     hint_language: "Choisissez le français ou l'anglais pour l'affichage.",
+    lbl_menu: "Menu",
+    lbl_menu_layout: "Disposition du menu de navigation",
+    hint_menu_layout: "Choisissez la disposition du menu principal : en haut ou sur le côté. Sur smartphone, un bouton épuré permet d'afficher ou masquer le menu pour préserver l'espace d'écran.",
+    opt_menu_top: "🔝 Menu en haut (Barre supérieure)",
+    opt_menu_side: "📑 Menu sur le côté (Barre latérale)",
+    tip_menu_layout_toggle: "Basculer la disposition du menu (Haut / Côté)",
+    tip_mobile_menu_open: "Afficher le menu de navigation",
+    tip_mobile_menu_close: "Fermer le menu",
     title_display_options: "Options d'affichage & Confidentialité :",
 
     btn_save_settings: "Enregistrer les paramètres",
@@ -967,6 +975,14 @@ const TRANSLATIONS = {
     hint_theme_choice: "Toggle between dark mode and light mode.",
     lbl_language: "Interface Language",
     hint_language: "Choose French or English for display.",
+    lbl_menu: "Menu",
+    lbl_menu_layout: "Navigation Menu Layout",
+    hint_menu_layout: "Choose the main menu layout: top bar or sidebar. On smartphones, a clean button toggles the menu to save screen space.",
+    opt_menu_top: "🔝 Top Menu (Header bar)",
+    opt_menu_side: "📑 Side Menu (Sidebar)",
+    tip_menu_layout_toggle: "Toggle menu layout (Top / Side)",
+    tip_mobile_menu_open: "Open navigation menu",
+    tip_mobile_menu_close: "Close menu",
     title_display_options: "Display & Privacy Options:",
 
     btn_save_settings: "Save settings",
@@ -1350,12 +1366,20 @@ function applyTheme(theme) {
     localStorage.setItem('pyrdt_theme', currentTheme);
   } catch (e) {}
   const icon = document.getElementById('theme-icon');
+  const mobIcon = document.querySelector('.mobile-theme-icon');
   const btn = document.getElementById('theme-btn');
+  const mobBtn = document.querySelector('.mobile-theme-btn');
   if (icon) {
     icon.textContent = currentTheme === 'light' ? '🌙' : '☀️';
   }
+  if (mobIcon) {
+    mobIcon.textContent = currentTheme === 'light' ? '🌙' : '☀️';
+  }
   if (btn) {
     btn.title = currentTheme === 'light' ? t('tip_switch_dark') : t('tip_switch_light');
+  }
+  if (mobBtn) {
+    mobBtn.title = currentTheme === 'light' ? t('tip_switch_dark') : t('tip_switch_light');
   }
   const sel = document.getElementById('theme-select');
   if (sel) {
@@ -1373,4 +1397,77 @@ function applyTheme(theme) {
 
 function toggleTheme() {
   applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+}
+
+let currentMenuLayout = document.documentElement.getAttribute('data-menu-layout') || localStorage.getItem('omnisym_menu_layout') || 'top';
+
+function applyMenuLayout(layout, saveToServer) {
+  currentMenuLayout = layout === 'side' ? 'side' : 'top';
+  document.documentElement.setAttribute('data-menu-layout', currentMenuLayout);
+  try {
+    localStorage.setItem('omnisym_menu_layout', currentMenuLayout);
+  } catch (e) {}
+
+  const sel = document.getElementById('menu-layout-select');
+  if (sel) sel.value = currentMenuLayout;
+
+  const hiddenInput = document.getElementById('ui_menu_layout');
+  if (hiddenInput) hiddenInput.value = currentMenuLayout;
+
+  const btn = document.getElementById('menu-layout-btn');
+  const icon = document.getElementById('menu-layout-icon');
+  if (icon) {
+    icon.textContent = currentMenuLayout === 'side' ? '🔝' : '📑';
+  }
+  if (btn) {
+    btn.title = currentMenuLayout === 'side' ? (t('opt_menu_top') || 'Passer au menu en haut') : (t('opt_menu_side') || 'Passer au menu sur le côté');
+  }
+
+  // Fermer le menu mobile s'il était ouvert
+  closeMobileMenu();
+}
+
+function toggleMenuLayout() {
+  const nextLayout = currentMenuLayout === 'side' ? 'top' : 'side';
+  applyMenuLayout(nextLayout, true);
+}
+
+function toggleMobileMenu() {
+  const controls = document.getElementById('header-controls');
+  if (!controls) return;
+  if (controls.classList.contains('mobile-open')) {
+    closeMobileMenu();
+  } else {
+    openMobileMenu();
+  }
+}
+
+function openMobileMenu() {
+  const controls = document.getElementById('header-controls');
+  const backdrop = document.getElementById('mobile-menu-backdrop');
+  const btn = document.getElementById('mobile-menu-btn');
+  const icon = document.getElementById('mobile-menu-icon');
+  if (controls) controls.classList.add('mobile-open');
+  if (backdrop) backdrop.classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  if (icon) icon.textContent = '✕';
+  document.body.classList.add('mobile-menu-lock');
+}
+
+function closeMobileMenu() {
+  const controls = document.getElementById('header-controls');
+  const backdrop = document.getElementById('mobile-menu-backdrop');
+  const btn = document.getElementById('mobile-menu-btn');
+  const icon = document.getElementById('mobile-menu-icon');
+  if (controls) controls.classList.remove('mobile-open');
+  if (backdrop) backdrop.classList.remove('active');
+  if (btn) {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  if (icon) icon.textContent = '☰';
+  document.body.classList.remove('mobile-menu-lock');
 }

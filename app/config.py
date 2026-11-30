@@ -15,7 +15,7 @@ def _get_default_state_file() -> Path:
 
 STATE_FILE = _get_default_state_file()
 
-APP_VERSION = "2.19.8"
+APP_VERSION = "2.19.9"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
@@ -76,6 +76,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "password": os.getenv("PYRDT_PASS", "").strip(),
     "ui_language": os.getenv("UI_LANGUAGE", "fr").strip().lower(),
     "ui_theme": os.getenv("UI_THEME", "dark").strip().lower(),
+    "ui_menu_layout": os.getenv("UI_MENU_LAYOUT", "top").strip().lower(),
     "onboarding_completed": os.getenv("ONBOARDING_COMPLETED", "false").lower() == "true",
     "provider": os.getenv("DEBRID_PROVIDER", "alldebrid").strip().lower(),
     "services": {k: dict(v) for k, v in DEFAULT_SERVICES.items()},

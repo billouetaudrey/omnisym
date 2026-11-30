@@ -9,6 +9,10 @@ function esc(str) {
 }
 
 function showTab(tab) {
+  if (typeof closeMobileMenu === 'function') {
+    closeMobileMenu();
+  }
+
   const btnTarget = document.getElementById('btn-' + tab);
   if (tab !== 'settings' && btnTarget && (btnTarget.style.display === 'none' || getComputedStyle(btnTarget).display === 'none')) {
     const candidateTabs = ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'];

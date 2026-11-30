@@ -9,6 +9,23 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.9] — 2026-11-30
+
+### Ajouté
+- **Disposition du menu de navigation au choix (En haut ou Sur le côté)** :
+  - Ajout d'une option dans *Paramètres > Styles & Affichage* permettant de choisir l'emplacement du menu principal : **Menu en haut** (barre supérieure classique) ou **Menu sur le côté** (barre latérale / sidebar).
+  - Ajout d'un bouton de bascule rapide (`🗂️`) directement accessible dans les outils de l'en-tête pour alterner instantanément entre la barre supérieure et la barre latérale sans recharger la page.
+  - En mode barre latérale sur grand écran (desktop), la navigation se présente sous forme de menu vertical fixe/sticky ergonomique avec état actif renforcé, logo et statut en haut, et utilitaires (thème, langue, disposition) épinglés en bas.
+  - Persistance automatique de la préférence dans `config.json` et synchronisation instantanée via le stockage local (`localStorage`).
+
+### Amélioré
+- **Expérience mobile épurée avec bouton d'ouverture du menu (Hamburger ☰)** :
+  - Sur smartphone et écrans étroits (<= 820px), l'en-tête ne sature plus l'espace : le menu est replié par défaut au profit d'une barre compacte contenant le logo, l'état de l'API, le bouton de thème et un bouton menu hamburger dédié (`☰ Menu`).
+  - L'activation du bouton menu ouvre un panneau de navigation fluide avec voile d'arrière-plan sombre :
+    - En mode *Menu sur le côté* : tiroir latéral coulissant (side drawer) depuis la gauche.
+    - En mode *Menu en haut* : menu déroulant fluide déployé depuis le haut.
+  - Fermeture automatique du menu mobile dès la sélection d'un onglet, par toucher sur le voile d'arrière-plan, ou par appui sur la touche Échap / bouton de fermeture `✕`.
+
 ## [2.19.8] — 2026-11-30
 
 ### Corrigé

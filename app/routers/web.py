@@ -1000,6 +1000,7 @@ async def update_settings(
     password: str = Form(""),
     ui_language: str = Form("fr"),
     ui_theme: str = Form("dark"),
+    ui_menu_layout: str = Form("top"),
     media_scan_paths: List[str] = Form(default=[]),
     radarr_url: str = Form(""),
     radarr_api_key: str = Form(""),
@@ -1067,6 +1068,10 @@ async def update_settings(
     if clean_theme not in ("dark", "light"):
         clean_theme = "dark"
 
+    clean_menu_layout = ui_menu_layout.strip().lower()
+    if clean_menu_layout not in ("top", "side"):
+        clean_menu_layout = "top"
+
     clean_prov = normalize_provider_name(provider)
     prov_obj = get_provider(clean_prov)
 
@@ -1100,6 +1105,7 @@ async def update_settings(
         settings_db["password"] = password.strip()
         settings_db["ui_language"] = clean_lang
         settings_db["ui_theme"] = clean_theme
+        settings_db["ui_menu_layout"] = clean_menu_layout
         parsed_paths = []
         for p in media_scan_paths:
             for sub in p.split(","):
@@ -1522,6 +1528,9 @@ async def web_dashboard(saved: Optional[str] = None):
     ui_theme = s.get("ui_theme") or "dark"
     if ui_theme not in ("dark", "light"):
         ui_theme = "dark"
+    ui_menu_layout = s.get("ui_menu_layout") or "top"
+    if ui_menu_layout not in ("top", "side"):
+        ui_menu_layout = "top"
     onboarding_auto = "false" if s.get("onboarding_completed", False) else "true"
     current_prov = normalize_provider_name(s.get("provider", "alldebrid"))
     prov_meta = SUPPORTED_PROVIDERS.get(current_prov, SUPPORTED_PROVIDERS["alldebrid"])
@@ -1582,9 +1591,12 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__PASSWORD__", html.escape(s["password"]))
         .replace("__UI_LANGUAGE__", html.escape(ui_lang))
         .replace("__UI_THEME__", html.escape(ui_theme))
+        .replace("__UI_MENU_LAYOUT__", html.escape(ui_menu_layout))
         .replace("__ONBOARDING_AUTO_OPEN__", onboarding_auto)
         .replace("__SELECTED_THEME_DARK__", "selected" if ui_theme == "dark" else "")
         .replace("__SELECTED_THEME_LIGHT__", "selected" if ui_theme == "light" else "")
+        .replace("__SELECTED_MENU_TOP__", "selected" if ui_menu_layout == "top" else "")
+        .replace("__SELECTED_MENU_SIDE__", "selected" if ui_menu_layout == "side" else "")
         .replace("__SELECTED_LANG_FR__", "selected" if ui_lang == "fr" else "")
         .replace("__SELECTED_LANG_EN__", "selected" if ui_lang == "en" else "")
         .replace("__ALLOWED_EXTS__", html.escape(s["allowed_exts"]))
