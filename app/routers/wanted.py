@@ -1,7 +1,7 @@
 import asyncio
 import os
 import urllib.parse
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 from fastapi import APIRouter, Body, HTTPException, Query, Response
@@ -125,27 +125,36 @@ async def get_wanted_items(
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         # Interrogation asynchrone en parallèle des instances cibles
-        async def fetch_from_instance(inst: Dict[str, str]):
+        async def fetch_from_instance(inst: Dict[str, str]) -> Tuple[List[Dict[str, Any]], int]:
             a_type = inst.get("type", "radarr").lower()
             a_name = inst.get("name") or a_type.capitalize()
             a_url = inst.get("url", "").rstrip("/")
             a_key = inst.get("api_key", "").strip()
 
             if not a_url or not a_key:
-                return []
+                return [], 0
 
             endpoint_type = "cutoff" if filter_type == "cutoff" else "missing"
             sub_records: List[Dict[str, Any]] = []
+            inst_total = 0
+
+            # Si une seule instance sans recherche textuelle, on pagine directement via l'API *arr
+            if len(target_instances) == 1 and not search:
+                fetch_page = page
+                fetch_page_size = page_size
+            else:
+                # Si multi-instances ou recherche textuelle, on récupère un bloc plus large pour filtrer/agréger
+                fetch_page = 1
+                fetch_page_size = max(page * page_size, 100)
 
             try:
                 if a_type in ("radarr",):
                     # Radarr v3: /api/v3/wanted/missing ou /api/v3/wanted/cutoff
-                    # On demande une page plus large si filtrage global pour agréger proprement
-                    fetch_page_size = page_size if len(target_instances) == 1 else max(page_size, 50)
-                    url = f"{a_url}/api/v3/wanted/{endpoint_type}?page={page}&pageSize={fetch_page_size}&sortKey=title&sortDir=ascending"
+                    url = f"{a_url}/api/v3/wanted/{endpoint_type}?page={fetch_page}&pageSize={fetch_page_size}&sortKey=title&sortDir=ascending"
                     r = await client.get(url, headers={"X-Api-Key": a_key})
                     if r.status_code == 200:
                         data = r.json()
+                        inst_total = int(data.get("totalRecords", 0))
                         raw_items = data.get("records", [])
                         for item in raw_items:
                             title = item.get("title", "")
@@ -193,11 +202,11 @@ async def get_wanted_items(
 
                 elif a_type in ("sonarr",):
                     # Sonarr v3: /api/v3/wanted/missing ou /api/v3/wanted/cutoff avec includeSeries=true
-                    fetch_page_size = page_size if len(target_instances) == 1 else max(page_size, 50)
-                    url = f"{a_url}/api/v3/wanted/{endpoint_type}?page={page}&pageSize={fetch_page_size}&sortKey=airDateUtc&sortDirection=descending&includeSeries=true"
+                    url = f"{a_url}/api/v3/wanted/{endpoint_type}?page={fetch_page}&pageSize={fetch_page_size}&sortKey=airDateUtc&sortDirection=descending&includeSeries=true"
                     r = await client.get(url, headers={"X-Api-Key": a_key})
                     if r.status_code == 200:
                         data = r.json()
+                        inst_total = int(data.get("totalRecords", 0))
                         raw_items = data.get("records", [])
                         for item in raw_items:
                             series = item.get("series") or {}
@@ -256,11 +265,11 @@ async def get_wanted_items(
 
                 elif a_type in ("whisparr",):
                     # Whisparr peut être soit movie-based soit series/scene-based (avec includeSeries=true)
-                    fetch_page_size = page_size if len(target_instances) == 1 else max(page_size, 50)
-                    url = f"{a_url}/api/v3/wanted/{endpoint_type}?page={page}&pageSize={fetch_page_size}&includeSeries=true"
+                    url = f"{a_url}/api/v3/wanted/{endpoint_type}?page={fetch_page}&pageSize={fetch_page_size}&includeSeries=true"
                     r = await client.get(url, headers={"X-Api-Key": a_key})
                     if r.status_code == 200:
                         data = r.json()
+                        inst_total = int(data.get("totalRecords", 0))
                         raw_items = data.get("records", [])
                         for item in raw_items:
                             m_id = item.get("id")
@@ -324,11 +333,11 @@ async def get_wanted_items(
 
                 elif a_type in ("lidarr",):
                     # Lidarr v1: /api/v1/wanted/missing?includeArtist=true
-                    fetch_page_size = page_size if len(target_instances) == 1 else max(page_size, 50)
-                    url = f"{a_url}/api/v1/wanted/{endpoint_type}?page={page}&pageSize={fetch_page_size}&includeArtist=true"
+                    url = f"{a_url}/api/v1/wanted/{endpoint_type}?page={fetch_page}&pageSize={fetch_page_size}&includeArtist=true"
                     r = await client.get(url, headers={"X-Api-Key": a_key})
                     if r.status_code == 200:
                         data = r.json()
+                        inst_total = int(data.get("totalRecords", 0))
                         raw_items = data.get("records", [])
                         for item in raw_items:
                             artist = item.get("artist") or {}
@@ -369,11 +378,11 @@ async def get_wanted_items(
 
                 elif a_type in ("readarr",):
                     # Readarr v1: /api/v1/wanted/missing?includeAuthor=true
-                    fetch_page_size = page_size if len(target_instances) == 1 else max(page_size, 50)
-                    url = f"{a_url}/api/v1/wanted/{endpoint_type}?page={page}&pageSize={fetch_page_size}&includeAuthor=true"
+                    url = f"{a_url}/api/v1/wanted/{endpoint_type}?page={fetch_page}&pageSize={fetch_page_size}&includeAuthor=true"
                     r = await client.get(url, headers={"X-Api-Key": a_key})
                     if r.status_code == 200:
                         data = r.json()
+                        inst_total = int(data.get("totalRecords", 0))
                         raw_items = data.get("records", [])
                         for item in raw_items:
                             author = item.get("author") or {}
@@ -415,27 +424,38 @@ async def get_wanted_items(
             except Exception as e:
                 logger.warning(f"Wanted: Erreur interrogation {a_name} ({a_url}): {e}")
 
-            return sub_records
+            if inst_total == 0 and sub_records:
+                inst_total = len(sub_records)
+            return sub_records, inst_total
 
         results = await asyncio.gather(*(fetch_from_instance(i) for i in target_instances))
-        for r_list in results:
+        total_from_arrs = 0
+        for r_list, inst_tot in results:
             records.extend(r_list)
+            total_from_arrs += inst_tot
 
-    # Filtrage textuel optionnel
+    # 1. Si recherche textuelle demandée par l'utilisateur
     if search and search.strip():
         q_lower = search.strip().lower()
-        records = [
+        filtered = [
             r for r in records
             if q_lower in r["title"].lower()
             or q_lower in r.get("sub_title", "").lower()
             or q_lower in r.get("overview", "").lower()
         ]
-
-    total_found = len(records)
-
-    # Si recherche globale combinée, découpage de la pagination
-    start = (page - 1) * page_size
-    paged_records = records[start : start + page_size]
+        total_found = len(filtered)
+        start = (page - 1) * page_size
+        paged_records = filtered[start : start + page_size]
+    elif len(target_instances) == 1:
+        # Instance unique sans recherche textuelle :
+        # records est déjà exactement la page demandée issue directement du service *arr
+        paged_records = records
+        total_found = total_from_arrs or len(records)
+    else:
+        # Multi-instances ("Toutes les instances") sans recherche textuelle :
+        total_found = total_from_arrs or len(records)
+        start = (page - 1) * page_size
+        paged_records = records[start : start + page_size]
 
     return JSONResponse({
         "records": paged_records,

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.3] — 2026-11-30
+
+### Fixed
+- **Wanted (*arr) Total Records Count & Pagination**:
+  - Fixed total records count in `/api/wanted/items` by extracting the authentic `totalRecords` field from *arr APIs (Whisparr, Radarr, Sonarr...) instead of capping to the current page size (`pageSize`).
+  - Whisparr now accurately reports all 264 missing episodes/scenes (instead of falsely displaying 30).
+  - Multi-page pagination navigation (Page 1, 2, 3...) is now fully working across all records.
+
 ## [2.19.2] — 2026-11-30
 
 ### Fixed

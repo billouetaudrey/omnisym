@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.3] — 2026-11-30
+
+### Corrigé
+- **Comptage total et pagination des médias Wanted (*arr)** :
+  - Correction du calcul du nombre total de médias manquants dans l'API `/api/wanted/items` : prise en compte du champ `totalRecords` réel retourné par chaque service (Whisparr, Radarr, Sonarr...) au lieu de la taille de la page courante (`pageSize`).
+  - Whisparr affiche désormais fidèlement ses 264 épisodes/scènes manquants (au lieu d'être tronqué à 30).
+  - Navigation par pagination (Page 1, 2, 3...) désormais fonctionnelle de bout en bout sur l'ensemble des pages.
+
 ## [2.19.2] — 2026-11-30
 
 ### Corrigé
