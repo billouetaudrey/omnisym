@@ -2,7 +2,11 @@
 // OMNISYM - MODULE WANTED (*ARR & DDL)
 // ==========================================
 
-const esc = window.esc || ((str) => String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+if (typeof window.esc !== 'function') {
+  window.esc = function(str) {
+    return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+}
 
 let wantedCurrentPage = 1;
 let wantedPageSize = 30;
@@ -12,6 +16,7 @@ let wantedInstancesLoaded = false;
 let wantedSearchDebounce = null;
 
 async function initWantedTab() {
+  console.debug("[Wanted] Initialisation de l'onglet Wanted...");
   if (!wantedInstancesLoaded) {
     await loadWantedInstances();
   }
@@ -44,17 +49,22 @@ async function loadWantedInstances() {
 
       // Détermine la valeur initiale : préférence mémorisée locale ou défaut serveur
       let targetVal = sel.value || 'all';
-      if (savedPref && (savedPref === 'all' || Array.from(sel.options).some(o => o.value.toLowerCase() === savedPref.toLowerCase()))) {
-        targetVal = savedPref;
-      } else if (serverDefault && serverDefault !== 'all') {
+      if (savedPref) {
+        if (savedPref.toLowerCase() === 'all') {
+          targetVal = 'all';
+        } else {
+          const match = Array.from(sel.options).find(o => o.value.toLowerCase() === savedPref.toLowerCase());
+          if (match) targetVal = match.value;
+        }
+      } else if (serverDefault && serverDefault.toLowerCase() !== 'all') {
         const match = Array.from(sel.options).find(o => o.value.toLowerCase() === serverDefault.toLowerCase());
         if (match) targetVal = match.value;
       }
-      sel.value = targetVal;
+      if (targetVal) sel.value = targetVal;
     }
     wantedInstancesLoaded = true;
   } catch (err) {
-    console.warn("Erreur chargement instances wanted:", err);
+    console.warn("[Wanted] Erreur chargement instances:", err);
   }
 }
 
@@ -83,6 +93,7 @@ async function loadWantedItems(resetPage = false) {
   });
   if (query) params.set('search', query);
 
+  console.debug("[Wanted] Chargement des médias manquants :", params.toString());
   try {
     const res = await fetch(`/api/wanted/items?${params.toString()}`);
     if (!res.ok) {
@@ -90,6 +101,7 @@ async function loadWantedItems(resetPage = false) {
     }
     const data = await res.json();
     wantedLastRecords = data.records || [];
+    console.debug("[Wanted] Données reçues :", wantedLastRecords.length, "médias sur un total de", data.total_records);
     const totalRecords = data.total_records || 0;
     const totalPages = Math.max(1, Math.ceil(totalRecords / wantedPageSize));
 
@@ -110,6 +122,7 @@ async function loadWantedItems(resetPage = false) {
       if (emptyBox) emptyBox.style.display = 'none';
     }
   } catch (err) {
+    console.error("[Wanted] Erreur chargement médias manquants:", err);
     if (loader) loader.style.display = 'none';
     if (container) {
       container.innerHTML = `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#f85149;">❌ Erreur lors du chargement des médias manquants : ${esc(err.message || err)}</div>`;
@@ -150,7 +163,7 @@ function renderWantedCards(records) {
     card.innerHTML = `
       <div class="wanted-card-header">
         <label class="wanted-select-label" title="${isFr ? 'Sélectionner' : 'Select'}">
-          <input type="checkbox" class="wanted-item-cb" ${isChecked ? 'checked' : ''} onchange="onWantedItemCheck(this, '${esc(item.instance_name)}', ${item.id})">
+          <input type="checkbox" class="wanted-item-cb" ${isChecked ? 'checked' : ''}>
         </label>
         <span class="badge-tag ${typeBadgeClass}">${typeIcon} ${esc(item.instance_name)}</span>
         <span class="wanted-status-tag ${item.status_type}">${statusLabel}</span>

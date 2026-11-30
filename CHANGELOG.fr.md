@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.2] — 2026-11-30
+
+### Corrigé
+- **Résolution critique de l'onglet Wanted (*arr)** :
+  - Élimination d'un conflit de portée de variable globale (`SyntaxError: Identifier 'esc' has already been declared`) qui bloquait l'exécution du script `wanted.js` côté navigateur dès son chargement.
+  - Nettoyage des gestionnaires d'événements et ajout de logs de débogage clairs dans la console du navigateur.
+  - Bumping du cache statique des scripts à `v=2.19.5` pour forcer le rafraîchissement immédiat de `wanted.js` chez tous les utilisateurs.
+
 ## [2.19.1] — 2026-11-30
 
 ### Corrigé

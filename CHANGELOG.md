@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.2] — 2026-11-30
+
+### Fixed
+- **Critical Wanted Tab Fix**:
+  - Removed global variable scope collision (`SyntaxError: Identifier 'esc' has already been declared`) that was causing browsers to silently abort `wanted.js` execution at startup.
+  - Streamlined event listeners and added verbose console debugging diagnostics in the browser.
+  - Bumped static assets cache strings to `v=2.19.5` forcing browsers to immediately fetch updated scripts.
+
 ## [2.19.1] — 2026-11-30
 
 ### Fixed
