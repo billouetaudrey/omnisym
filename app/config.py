@@ -15,7 +15,7 @@ def _get_default_state_file() -> Path:
 
 STATE_FILE = _get_default_state_file()
 
-APP_VERSION = "2.18.1"
+APP_VERSION = "2.19.0"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
@@ -87,6 +87,8 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "enable_queue_tab": os.getenv("ENABLE_QUEUE_TAB", "true").lower() == "true",
     "enable_ddl_tab": os.getenv("ENABLE_DDL_TAB", "false").lower() == "true",
     "enable_finder_tab": os.getenv("ENABLE_FINDER_TAB", "true").lower() == "true",
+    "enable_wanted_tab": os.getenv("ENABLE_WANTED_TAB", "true").lower() == "true",
+    "wanted_default_instance": os.getenv("WANTED_DEFAULT_INSTANCE", "all"),
     "enable_scanner_tab": os.getenv("ENABLE_SCANNER_TAB", "true").lower() == "true",
     "arr_instances": [dict(x) for x in DEFAULT_ARR_INSTANCES],
     "radarr_url": os.getenv("RADARR_URL", "http://127.0.0.1:7878"),

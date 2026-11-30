@@ -45,6 +45,7 @@
         <button id="btn-queue" class="tab-btn active" onclick="showTab('queue')" style="__QUEUE_TAB_DISPLAY__"><span class="tab-icon">📥</span> <span data-i18n="tab_queue">File d'attente</span></button>
         <button id="btn-ddl" class="tab-btn" onclick="showTab('ddl')" style="__DDL_TAB_DISPLAY__"><span class="tab-icon">🔗</span> <span data-i18n="tab_ddl_nav">Liens DDL</span></button>
         <button id="btn-finder" class="tab-btn" onclick="showTab('finder')" style="__FINDER_TAB_DISPLAY__"><span class="tab-icon">🔍</span> <span data-i18n="tab_finder_nav">Recherche</span></button>
+        <button id="btn-wanted" class="tab-btn" onclick="showTab('wanted')" style="__WANTED_TAB_DISPLAY__"><span class="tab-icon">🎯</span> <span data-i18n="tab_wanted">Wanted *arr</span></button>
         <button id="btn-scanner" class="tab-btn" onclick="showTab('scanner')" style="__SCANNER_TAB_DISPLAY__"><span class="tab-icon">📁</span> <span data-i18n="tab_scanner">Médiathèque &amp; Liens</span></button>
         <button id="btn-settings" class="tab-btn" onclick="showTab('settings')"><span class="tab-icon">⚙️</span> <span data-i18n="tab_settings">Paramètres</span></button>
       </div>
@@ -444,6 +445,67 @@
         <div id="finder-rejected-list" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
     </div>
+  </div>
+
+  <!-- Onglet Wanted (*arr & DDL) -->
+  <div id="tab-wanted" class="card" style="display:none">
+    <div class="wanted-header-bar">
+      <div class="wanted-title-area">
+        <h3 style="margin:0;font-size:16px;" data-i18n="title_wanted">🎯 Médias Manquants &amp; Wanted (*arr)</h3>
+        <span style="font-size:12px;color:var(--text-muted);" data-i18n="desc_wanted">Consultez la liste des médias manquants ou dont la qualité n'est pas atteinte dans Radarr, Sonarr, Whisparr... et lancez la recherche automatique en un clic ou cherchez en DDL.</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn-main" id="btn-wanted-refresh" onclick="loadWantedItems(false)">
+          <span id="wanted-refresh-spinner" style="display:none;">⏳ </span><span data-i18n="wanted_btn_refresh">🔄 Rafraîchir</span>
+        </button>
+        <button type="button" class="btn-main" id="btn-wanted-resync" onclick="resyncWantedArr()" title="Demande à vos services *arr de réactualiser l'état des téléchargements et fichiers" data-i18n-title="tip_wanted_resync" style="background:var(--bg-input);border:1px solid var(--border-main);color:var(--text-main);">
+          <span id="wanted-resync-spinner" style="display:none;">⏳ </span><span data-i18n="wanted_btn_resync">⚡ Resynchroniser *arr</span>
+        </button>
+        <button type="button" class="btn-main" id="btn-wanted-batch-search" onclick="triggerWantedBatchSearch()" style="display:none;background:rgba(46, 160, 67, 0.2);color:#3fb950;border:1px solid rgba(46, 160, 67, 0.4);">
+          <span>⚡ </span><span data-i18n="wanted_btn_batch_search">Tout rechercher</span> (<span id="wanted-selected-count">0</span>)
+        </button>
+      </div>
+    </div>
+
+    <!-- Barre de filtres et recherche -->
+    <div class="wanted-filters-bar">
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="wanted-master-cb" class="wanted-item-cb" onchange="toggleWantedSelectAll(this)">
+        <span data-i18n="wanted_select_all">Tout cocher</span>
+      </label>
+
+      <select id="wanted-instance-filter" class="wanted-select" onchange="onWantedFilterChange()">
+        <option value="all" data-i18n="wanted_opt_all_instances">🌐 Toutes les instances</option>
+      </select>
+
+      <select id="wanted-status-filter" class="wanted-select" onchange="onWantedFilterChange()">
+        <option value="missing" data-i18n="wanted_opt_missing">❌ Manquants (Missing)</option>
+        <option value="cutoff" data-i18n="wanted_opt_cutoff">⚠️ Qualité non atteinte (Cutoff Unmet)</option>
+      </select>
+
+      <div class="wanted-search-box">
+        <input type="text" id="wanted-search-input" class="wanted-search-input" placeholder="Filtrer par titre ou mot-clé..." data-i18n-ph="wanted_ph_search" oninput="onWantedSearchInput()">
+      </div>
+
+      <div id="wanted-stats-bar" style="font-size:12px;color:var(--text-muted);white-space:nowrap;"></div>
+    </div>
+
+    <!-- Loader -->
+    <div id="wanted-loader" style="display:none;justify-content:center;align-items:center;padding:40px;gap:10px;color:var(--text-muted);">
+      <span style="font-size:20px;">⏳</span> <span data-i18n="wanted_loading">Chargement des éléments manquants...</span>
+    </div>
+
+    <!-- État vide -->
+    <div id="wanted-empty" style="display:none;text-align:center;padding:50px 20px;">
+      <div style="font-size:40px;margin-bottom:10px;">🎉</div>
+      <div style="font-weight:600;font-size:15px;color:var(--text-main);" data-i18n="wanted_no_items">Aucun média manquant trouvé pour ces critères.</div>
+    </div>
+
+    <!-- Grille des cartes wanted -->
+    <div id="wanted-grid" class="wanted-grid"></div>
+
+    <!-- Pagination -->
+    <div id="wanted-pagination" class="wanted-pagination-bar"></div>
   </div>
 
   <!-- Onglet 4 : Médiathèque, Liens Morts & Magnets (Scanner) -->
@@ -986,6 +1048,17 @@
                       </div>
                     </div>
 
+                    <!-- Onglet Wanted *arr -->
+                    <div class="chk-line" style="background:var(--bg-card);padding:12px 14px;border-radius:8px;border:1px solid var(--border-muted);display:flex;align-items:flex-start;gap:10px;">
+                      <input type="checkbox" id="chk_enable_wanted" name="enable_wanted_tab" __CHECKED_WANTED_TAB__ style="cursor:pointer;margin-top:3px;">
+                      <div>
+                        <label for="chk_enable_wanted" style="font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;">
+                          <span>🎯</span> <span data-i18n="lbl_enable_wanted_tab">Onglet Wanted *arr</span>
+                        </label>
+                        <small class="hint" style="display:block;margin-top:3px;" data-i18n="hint_enable_wanted_tab">Exploration et recherche directe des médias manquants (Radarr, Sonarr, Whisparr...).</small>
+                      </div>
+                    </div>
+
                     <!-- Onglet Médiathèque & Liens -->
                     <div class="chk-line" style="background:var(--bg-card);padding:12px 14px;border-radius:8px;border:1px solid var(--border-muted);display:flex;align-items:flex-start;gap:10px;">
                       <input type="checkbox" id="chk_enable_scanner" name="enable_scanner_tab" __CHECKED_SCANNER_TAB__ style="cursor:pointer;margin-top:3px;">
@@ -996,6 +1069,17 @@
                         <small class="hint" style="display:block;margin-top:3px;" data-i18n="hint_enable_scanner_tab">Exploration et surveillance des liens et fichiers médias.</small>
                       </div>
                     </div>
+                  </div>
+
+                  <!-- Service par défaut pour l'onglet Wanted -->
+                  <div class="field" style="margin-top:16px;background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);">
+                    <label for="wanted_default_instance" style="font-weight:600;display:flex;align-items:center;gap:6px;">
+                      <span>🎯</span> <span data-i18n="lbl_wanted_default_instance">Service / Instance par défaut dans l'onglet Wanted :</span>
+                    </label>
+                    <select id="wanted_default_instance" name="wanted_default_instance" style="margin-top:8px;max-width:340px;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
+                      __WANTED_DEFAULT_INSTANCE_OPTIONS__
+                    </select>
+                    <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_wanted_default_instance">Définit quel service (ou toutes les instances) s'affiche en premier à l'ouverture de l'onglet Wanted.</small>
                   </div>
                 </div>
               </div>
@@ -1525,6 +1609,11 @@
             <label for="ob_hide_last_download_name" style="font-weight:600;cursor:pointer;" data-i18n="lbl_hide_last_dl_name">Masquer par défaut le nom du dernier téléchargement</label>
             <small class="hint" style="display:block;margin-top:4px;" data-i18n="hint_hide_last_dl_name">Conserve toujours la vitesse affichée, mais masque le titre du média jusqu'à ce que vous appuyiez dessus.</small>
           </div>
+          <div class="chk-line" style="margin-bottom:12px;background:var(--bg-card);padding:12px 14px;border-radius:8px;border:1px solid var(--border-muted);">
+            <input type="checkbox" id="ob_enable_wanted" style="cursor:pointer;">
+            <label for="ob_enable_wanted" style="font-weight:600;cursor:pointer;" data-i18n="lbl_enable_wanted_tab">Afficher l'onglet Wanted *arr dans la barre de navigation</label>
+            <small class="hint" style="display:block;margin-top:4px;" data-i18n="hint_enable_wanted_tab">Exploration et recherche directe des médias manquants (Radarr, Sonarr, Whisparr...).</small>
+          </div>
           <div class="chk-line" style="background:var(--bg-card);padding:12px 14px;border-radius:8px;border:1px solid var(--border-muted);">
             <input type="checkbox" id="ob_enable_scanner" style="cursor:pointer;">
             <label for="ob_enable_scanner" style="font-weight:600;cursor:pointer;" data-i18n="lbl_enable_scanner_tab">Afficher l'onglet Médiathèque &amp; Liens dans la barre de navigation</label>
@@ -1775,6 +1864,7 @@
 <script src="/static/js/onboarding.js?v=2.18.1"></script>
 <script src="/static/js/scanner.js?v=2.18.1"></script>
 <script src="/static/js/finder.js?v=2.18.1"></script>
+<script src="/static/js/wanted.js?v=2.19.1"></script>
 <script src="/static/js/speedtest.js?v=2.18.1"></script>
 <script src="/static/js/app.js?v=2.18.1"></script>
 </body>

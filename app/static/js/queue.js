@@ -11,7 +11,7 @@ function esc(str) {
 function showTab(tab) {
   const btnTarget = document.getElementById('btn-' + tab);
   if (tab !== 'settings' && btnTarget && (btnTarget.style.display === 'none' || getComputedStyle(btnTarget).display === 'none')) {
-    const candidateTabs = ['queue', 'ddl', 'finder', 'scanner', 'settings'];
+    const candidateTabs = ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'];
     for (const c of candidateTabs) {
       const b = document.getElementById('btn-' + c);
       if (b && b.style.display !== 'none' && getComputedStyle(b).display !== 'none') {
@@ -28,6 +28,8 @@ function showTab(tab) {
   if (tabDdl) tabDdl.style.display = tab === 'ddl' ? 'block' : 'none';
   const tabFinder = document.getElementById('tab-finder');
   if (tabFinder) tabFinder.style.display = tab === 'finder' ? 'block' : 'none';
+  const tabWanted = document.getElementById('tab-wanted');
+  if (tabWanted) tabWanted.style.display = tab === 'wanted' ? 'block' : 'none';
   const tabScanner = document.getElementById('tab-scanner');
   if (tabScanner) tabScanner.style.display = tab === 'scanner' ? 'block' : 'none';
   const tabSettings = document.getElementById('tab-settings');
@@ -39,6 +41,8 @@ function showTab(tab) {
   if (btnDdl) btnDdl.classList.toggle('active', tab === 'ddl');
   const btnFinder = document.getElementById('btn-finder');
   if (btnFinder) btnFinder.classList.toggle('active', tab === 'finder');
+  const btnWanted = document.getElementById('btn-wanted');
+  if (btnWanted) btnWanted.classList.toggle('active', tab === 'wanted');
   const btnScanner = document.getElementById('btn-scanner');
   if (btnScanner) btnScanner.classList.toggle('active', tab === 'scanner');
   const btnSettings = document.getElementById('btn-settings');
@@ -52,6 +56,9 @@ function showTab(tab) {
 
   if (tab === 'queue' || tab === 'ddl') refreshQueue();
   if (tab === 'finder') loadFinderSettings();
+  if (tab === 'wanted') {
+    if (typeof initWantedTab === 'function') initWantedTab();
+  }
   if (tab === 'scanner') {
     loadScannerData();
     checkScannerStatusOnLoad();

@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.0] — 2026-11-30
+
+### Added
+- **New Unified "Wanted *arr" Tab (`🎯 Wanted *arr`) with Direct & DDL Searches**:
+  - **Multi-Instance Centralized View**: Displays missing media (`Missing`) or cutoff unmet items (`Cutoff Unmet`) across all configured instances (Radarr, Sonarr, Whisparr, Lidarr, Readarr).
+  - **Direct *arr Search Trigger**: 🔍 **"Search *arr"** button on each media card to instantly trigger automatic indexer searches (`MoviesSearch`, `EpisodeSearch`, etc.) on the target instance with live visual feedback.
+  - **Batch Search**: Multi-selection checkboxes with a single-click "Search Selected" button to launch searches across multiple missing items at once.
+  - **1-Click Integrated DDL Search**: 🌐 **"Search DDL"** button on each card instantly switches to the Finder tab with the title, year, or season/episode prefilled in DDL mode, running an instant search across direct download hosters (1fichier, Rapidgator, etc.) ready for AllDebrid unmasking.
+  - **Integrated Poster Proxy (`/api/wanted/poster`)**: Automatic fallback to local streaming proxy for cover art when direct TMDb / TVDb / ThePornDB links are not directly reachable from client browsers.
+  - **Filters & Responsive Pagination**: Instant instance switcher (*All* or specific), status filter (*Missing* / *Cutoff Unmet*), live search filter input, and smooth pagination.
+  - **Default Service Selection & State Retention**: Configurable dropdown in *Settings > Appearance* allowing users to define which service is displayed by default when opening Wanted (*All instances*, *Radarr*, *Sonarr*, *Whisparr*...), combined with automated retention of the last active filter.
+  - **Live Refresh & *arr Queue Resync**: 🔄 **"Refresh"** button with animated status indicator, along with an ⚡ **"Resync *arr"** action dispatching `RefreshMonitoredDownloads` commands to *arr services to instantly recalculate downloaded and missing media states.
+  - **Customizable Navigation Visibility**: Enable or disable the Wanted tab from *Settings > Interface & Appearance*.
+
 ## [2.18.1] — 2026-11-30
 
 ### Added

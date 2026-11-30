@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app.config import APP_VERSION, logger
 from app.notifications import run_telegram_listener
-from app.routers import finder, qbittorrent, scanner, speedtest, web
+from app.routers import finder, qbittorrent, scanner, speedtest, wanted, web
 from app.state import load_state, settings_db
 from app.worker import background_worker
 
@@ -90,6 +90,7 @@ app.include_router(web.router)
 app.include_router(scanner.router)
 app.include_router(finder.router)
 app.include_router(speedtest.router)
+app.include_router(wanted.router)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

@@ -979,6 +979,8 @@ async def update_settings(
     enable_queue_tab: Optional[str] = Form(None),
     enable_ddl_tab: Optional[str] = Form(None),
     enable_finder_tab: Optional[str] = Form(None),
+    enable_wanted_tab: Optional[str] = Form(None),
+    wanted_default_instance: Optional[str] = Form("all"),
     enable_scanner_tab: Optional[str] = Form(None),
     allowed_exts: str = Form(""),
     ignored_exts: str = Form(""),
@@ -1121,12 +1123,15 @@ async def update_settings(
         q_tab = enable_queue_tab == "on"
         d_tab = enable_ddl_tab == "on"
         f_tab = enable_finder_tab == "on"
+        w_tab = enable_wanted_tab == "on"
         s_tab = enable_scanner_tab == "on"
-        if not (q_tab or d_tab or f_tab or s_tab):
+        if not (q_tab or d_tab or f_tab or w_tab or s_tab):
             q_tab = True
         settings_db["enable_queue_tab"] = q_tab
         settings_db["enable_ddl_tab"] = d_tab
         settings_db["enable_finder_tab"] = f_tab
+        settings_db["enable_wanted_tab"] = w_tab
+        settings_db["wanted_default_instance"] = (wanted_default_instance or "all").strip()
         settings_db["enable_scanner_tab"] = s_tab
         settings_db["telegram_enabled"] = telegram_enabled == "on"
         settings_db["telegram_bot_token"] = telegram_bot_token.strip()
@@ -1253,6 +1258,16 @@ async def web_dashboard(saved: Optional[str] = None):
                 f'<button type="button" class="btn-del" onclick="this.parentElement.remove()" style="padding:7px 10px;" title="Retirer">✕</button>'
                 f'</div>'
             )
+
+        cur_wanted_def = s.get("wanted_default_instance", "all").strip().lower()
+        sel_all = "selected" if cur_wanted_def in ("all", "*", "") else ""
+        wanted_def_options = [f'<option value="all" {sel_all}>🌐 Toutes les instances</option>']
+        for inst in get_arr_instances():
+            iname = inst.get("name") or inst.get("type", "arr").capitalize()
+            itype = inst.get("type", "arr").lower()
+            icon = "🎬" if itype == "radarr" else ("📺" if itype == "sonarr" else ("🔞" if itype == "whisparr" else ("🎵" if itype == "lidarr" else "📚")))
+            is_sel = "selected" if cur_wanted_def == iname.strip().lower() or cur_wanted_def == itype else ""
+            wanted_def_options.append(f'<option value="{html.escape(iname)}" {is_sel}>{icon} {html.escape(iname)} ({itype})</option>')
 
         def format_size_py(b: int) -> str:
             if b <= 0:
@@ -1496,6 +1511,9 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__DDL_TAB_DISPLAY__", "" if s.get("enable_ddl_tab", False) else "display:none;")
         .replace("__CHECKED_FINDER_TAB__", "checked" if s.get("enable_finder_tab", True) else "")
         .replace("__FINDER_TAB_DISPLAY__", "" if s.get("enable_finder_tab", True) else "display:none;")
+        .replace("__CHECKED_WANTED_TAB__", "checked" if s.get("enable_wanted_tab", True) else "")
+        .replace("__WANTED_TAB_DISPLAY__", "" if s.get("enable_wanted_tab", True) else "display:none;")
+        .replace("__WANTED_DEFAULT_INSTANCE_OPTIONS__", "".join(wanted_def_options))
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")

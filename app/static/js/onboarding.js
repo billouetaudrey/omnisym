@@ -75,6 +75,8 @@ function openOnboarding(force = false) {
   if (obLang) obLang.value = currentLang;
   const obHideDl = document.getElementById('ob_hide_last_download_name');
   if (obHideDl) obHideDl.checked = getChk('hide_last_download_name');
+  const obWanted = document.getElementById('ob_enable_wanted');
+  if (obWanted) obWanted.checked = getChk('chk_enable_wanted');
   const obScanner = document.getElementById('ob_enable_scanner');
   if (obScanner) obScanner.checked = getChk('chk_enable_scanner');
 
@@ -429,6 +431,7 @@ function finishOnboarding() {
   applyTheme(document.getElementById('ob_theme').value);
   setLanguage(document.getElementById('ob_lang').value);
   setChk('hide_last_download_name', document.getElementById('ob_hide_last_download_name').checked);
+  setChk('chk_enable_wanted', document.getElementById('ob_enable_wanted').checked);
   setChk('chk_enable_scanner', document.getElementById('ob_enable_scanner').checked);
 
   const provSelect = document.getElementById('provider-select');

@@ -9,6 +9,20 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.0] — 2026-11-30
+
+### Ajouté
+- **Nouvel onglet unifié "Wanted *arr" (`🎯 Wanted *arr`) avec recherche directe & DDL** :
+  - **Vue centralisée multi-instances** : Affiche les médias manquants (`Missing`) ou de profil qualité non atteint (`Cutoff Unmet`) depuis toutes vos instances configurées (Radarr, Sonarr, Whisparr, Lidarr, Readarr).
+  - **Déclenchement direct de recherche dans les services *arr** : Bouton 🔍 **"Chercher *arr"** sur chaque fiche de média pour lancer immédiatement l'ordre de recherche automatique dans l'instance cible (`MoviesSearch`, `EpisodeSearch`, etc.) avec retour visuel immédiat (spinner puis validation).
+  - **Recherche par lot (Batch Search)** : Case à cocher par élément ou sélection groupée ("Tout cocher") pour lancer la recherche simultanée sur plusieurs médias en un clic.
+  - **Recherche DDL intégrée en 1 clic** : Bouton 🌐 **"Chercher DDL"** sur chaque média manquant basculant instantanément dans l'onglet Recherche / Finder avec le nom et la saison/épisode préremplis, activant le mode DDL et lançant immédiatement la recherche sur les hébergeurs (1fichier, Rapidgator, etc.) débridables via AllDebrid.
+  - **Proxy d'affiches intégré (`/api/wanted/poster`)** : Résolution automatique des jaquettes distantes (TMDb, TheTVDB, ThePornDB) avec relais local sécurisé pour garantir l'affichage sans faille des affiches même sur réseau distant ou Docker interne.
+  - **Filtres et pagination réactive** : Filtrage instantané par instance (*Toutes* ou spécifique), par statut (*Manquants* / *Qualité non atteinte*), champ de recherche textuelle à la volée et pagination fluide.
+  - **Sélection du service par défaut & mémorisation** : Menu déroulant dans *Paramètres > Style et Affichage* permettant de définir le service affiché par défaut à l'ouverture de l'onglet Wanted (*Toutes les instances*, *Radarr*, *Sonarr*, *Whisparr*...), complété par une mémorisation automatique du dernier service consulté dans le navigateur.
+  - **Rafraîchissement & Resynchronisation forcée des *arr** : Bouton 🔄 **"Rafraîchir"** pour recharger instantanément les données avec indicateur animé, et bouton ⚡ **"Resynchroniser *arr"** déclenchant l'ordre `RefreshMonitoredDownloads` sur vos services afin qu'ils réévaluent immédiatement l'état de leurs téléchargements et médias manquants.
+  - **Contrôle d'affichage dans les Paramètres** : Possibilité d'activer ou masquer l'onglet Wanted dans *Paramètres > Interface & Apparence*.
+
 ## [2.18.1] — 2026-11-30
 
 ### Ajouté
