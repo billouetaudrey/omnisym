@@ -1514,6 +1514,7 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__CHECKED_WANTED_TAB__", "checked" if s.get("enable_wanted_tab", True) else "")
         .replace("__WANTED_TAB_DISPLAY__", "" if s.get("enable_wanted_tab", True) else "display:none;")
         .replace("__WANTED_DEFAULT_INSTANCE_OPTIONS__", "".join(wanted_def_options))
+        .replace("__WANTED_INSTANCE_FILTER_OPTIONS__", "".join(wanted_def_options))
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")

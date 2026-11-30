@@ -17,6 +17,9 @@ async function initWantedTab() {
 }
 
 async function loadWantedInstances() {
+  const sel = document.getElementById('wanted-instance-filter');
+  const savedPref = localStorage.getItem('omnisym_wanted_preferred_instance');
+
   try {
     const res = await fetch('/api/wanted/instances');
     if (!res.ok) return;
@@ -24,25 +27,26 @@ async function loadWantedInstances() {
     const instances = data.instances || [];
     const serverDefault = data.default_instance || 'all';
 
-    const sel = document.getElementById('wanted-instance-filter');
     if (sel) {
-      const savedPref = localStorage.getItem('omnisym_wanted_preferred_instance');
-      sel.innerHTML = `<option value="all" data-i18n="wanted_opt_all_instances">🌐 Toutes les instances</option>`;
-      instances.forEach(inst => {
-        const icon = inst.type === 'radarr' ? '🎬' : (inst.type === 'sonarr' ? '📺' : (inst.type === 'whisparr' ? '🔞' : (inst.type === 'lidarr' ? '🎵' : '📚')));
-        const opt = document.createElement('option');
-        opt.value = inst.name;
-        opt.textContent = `${icon} ${inst.name} (${inst.type})`;
-        sel.appendChild(opt);
-      });
+      // Si le select n'avait pas encore d'options pré-rendues, on les construit
+      if (sel.options.length <= 1) {
+        sel.innerHTML = `<option value="all" data-i18n="wanted_opt_all_instances">🌐 Toutes les instances</option>`;
+        instances.forEach(inst => {
+          const icon = inst.type === 'radarr' ? '🎬' : (inst.type === 'sonarr' ? '📺' : (inst.type === 'whisparr' ? '🔞' : (inst.type === 'lidarr' ? '🎵' : '📚')));
+          const opt = document.createElement('option');
+          opt.value = inst.name;
+          opt.textContent = `${icon} ${inst.name} (${inst.type})`;
+          sel.appendChild(opt);
+        });
+      }
 
       // Détermine la valeur initiale : préférence mémorisée locale ou défaut serveur
-      let targetVal = 'all';
-      if (savedPref && (savedPref === 'all' || instances.some(i => i.name.toLowerCase() === savedPref.toLowerCase() || i.type === savedPref.toLowerCase()))) {
+      let targetVal = sel.value || 'all';
+      if (savedPref && (savedPref === 'all' || Array.from(sel.options).some(o => o.value.toLowerCase() === savedPref.toLowerCase()))) {
         targetVal = savedPref;
       } else if (serverDefault && serverDefault !== 'all') {
-        const match = instances.find(i => i.name.toLowerCase() === serverDefault.toLowerCase() || i.type === serverDefault.toLowerCase());
-        if (match) targetVal = match.name;
+        const match = Array.from(sel.options).find(o => o.value.toLowerCase() === serverDefault.toLowerCase());
+        if (match) targetVal = match.value;
       }
       sel.value = targetVal;
     }
@@ -451,3 +455,11 @@ function searchWantedInDDL(title, ddlQuery) {
     runFinderSearch();
   }
 }
+
+// Initialisation automatique au chargement
+document.addEventListener('DOMContentLoaded', () => {
+  const tabWanted = document.getElementById('tab-wanted');
+  if (tabWanted && tabWanted.style.display !== 'none') {
+    initWantedTab();
+  }
+});
