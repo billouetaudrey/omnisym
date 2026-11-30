@@ -1426,6 +1426,8 @@ async def web_dashboard(saved: Optional[str] = None):
         raw_template.replace("__BANNER__", banner)
         .replace("__APP_VERSION__", APP_VERSION)
         .replace("__GITHUB_URL__", GITHUB_URL)
+        .replace("https://github.com/billouetaudrey/omnisym", GITHUB_URL)
+        .replace("v2.18.1", f"v{APP_VERSION}")
         .replace("__ORB_CLS__", orb_cls)
         .replace("__API_LABEL__", html.escape(api_label))
         .replace("__API_DETAIL__", api_detail)
