@@ -981,6 +981,7 @@ async def update_settings(
     enable_finder_tab: Optional[str] = Form(None),
     enable_wanted_tab: Optional[str] = Form(None),
     wanted_default_instance: Optional[str] = Form("all"),
+    finder_default_search_mode: Optional[str] = Form("torrent"),
     enable_scanner_tab: Optional[str] = Form(None),
     allowed_exts: str = Form(""),
     ignored_exts: str = Form(""),
@@ -1132,6 +1133,17 @@ async def update_settings(
         settings_db["enable_finder_tab"] = f_tab
         settings_db["enable_wanted_tab"] = w_tab
         settings_db["wanted_default_instance"] = (wanted_default_instance or "all").strip()
+        f_mode = (finder_default_search_mode or "torrent").strip().lower()
+        if f_mode not in ("torrent", "hoster", "both"):
+            f_mode = "torrent"
+        settings_db["finder_default_search_mode"] = f_mode
+        try:
+            from app.finder import load_finder_config, save_finder_config
+            f_cfg = load_finder_config()
+            f_cfg["search_mode"] = f_mode
+            save_finder_config(f_cfg)
+        except Exception as e_f:
+            logger.debug(f"Web: erreur maj finder_config search_mode: {e_f}")
         settings_db["enable_scanner_tab"] = s_tab
         settings_db["telegram_enabled"] = telegram_enabled == "on"
         settings_db["telegram_bot_token"] = telegram_bot_token.strip()
@@ -1268,6 +1280,28 @@ async def web_dashboard(saved: Optional[str] = None):
             icon = "🎬" if itype == "radarr" else ("📺" if itype == "sonarr" else ("🔞" if itype == "whisparr" else ("🎵" if itype == "lidarr" else "📚")))
             is_sel = "selected" if cur_wanted_def == iname.strip().lower() or cur_wanted_def == itype else ""
             wanted_def_options.append(f'<option value="{html.escape(iname)}" {is_sel}>{icon} {html.escape(iname)} ({itype})</option>')
+
+        cur_finder_mode = s.get("finder_default_search_mode")
+        if not cur_finder_mode:
+            try:
+                from app.finder import load_finder_config
+                cur_finder_mode = load_finder_config().get("search_mode", "torrent")
+            except Exception:
+                cur_finder_mode = "torrent"
+        if cur_finder_mode not in ("torrent", "hoster", "both"):
+            cur_finder_mode = "torrent"
+
+        finder_mode_labels = [
+            ("torrent", "🧲 Magnets &amp; Torrents (Deep)", "opt_finder_mode_torrent"),
+            ("hoster", "🔗 Liens DDL (site:)", "opt_finder_mode_hoster"),
+            ("both", "⚡ Tout (Torrent + DDL)", "opt_finder_mode_both"),
+        ]
+        finder_mode_options = []
+        for val, label, i18n_key in finder_mode_labels:
+            sel_str = "selected" if cur_finder_mode == val else ""
+            finder_mode_options.append(
+                f'<option value="{val}" {sel_str} data-i18n="{i18n_key}">{label}</option>'
+            )
 
         def format_size_py(b: int) -> str:
             if b <= 0:
@@ -1515,6 +1549,8 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__WANTED_TAB_DISPLAY__", "" if s.get("enable_wanted_tab", True) else "display:none;")
         .replace("__WANTED_DEFAULT_INSTANCE_OPTIONS__", "".join(wanted_def_options))
         .replace("__WANTED_INSTANCE_FILTER_OPTIONS__", "".join(wanted_def_options))
+        .replace("__FINDER_SEARCH_MODE_OPTIONS__", "".join(finder_mode_options))
+        .replace("__FINDER_DEFAULT_SEARCH_MODE_OPTIONS__", "".join(finder_mode_options))
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")

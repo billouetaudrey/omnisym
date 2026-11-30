@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.4] — 2026-11-30
+
+### Added
+- **Default Search Mode Retention in Finder**:
+  - **Automatic Instant Persistence**: Selecting any mode in the Finder search bar (🧲 Magnets & Torrents, 🔗 DDL Links, or ⚡ All) is instantly remembered locally (`localStorage`) and saved to the backend (`/api/finder/config`).
+  - **Configurable in Settings**: Added a selector in *Settings > Appearance & Navigation Tabs* to pick the permanent default mode.
+  - **Non-destructive Contextual DDL Search**: Triggering "Search DDL" from the Wanted tab performs a targeted hoster search without altering your permanent default preference.
+
 ## [2.19.3] — 2026-11-30
 
 ### Fixed

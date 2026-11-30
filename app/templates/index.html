@@ -318,10 +318,8 @@
     <!-- Barre de recherche principale -->
     <div style="background:var(--bg-subpanel); border:1px solid var(--border-muted); border-radius:8px; padding:16px; margin-bottom:16px;">
       <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-        <select id="finder_search_mode" style="padding:10px 12px; font-size:13px; border-radius:6px; min-width:180px;">
-          <option value="torrent" selected data-i18n="opt_finder_mode_torrent">🧲 Magnets &amp; Torrents (Deep)</option>
-          <option value="hoster" data-i18n="opt_finder_mode_hoster">🔗 Liens DDL (site:)</option>
-          <option value="both" data-i18n="opt_finder_mode_both">⚡ Tout (Torrent + DDL)</option>
+        <select id="finder_search_mode" onchange="onFinderSearchModeChange(this.value)" style="padding:10px 12px; font-size:13px; border-radius:6px; min-width:180px;">
+          __FINDER_SEARCH_MODE_OPTIONS__
         </select>
         <input type="text" id="finder_query" placeholder="Ex: Dune Part Two 2024 MULTI 1080p..." style="flex:1; min-width:260px; padding:10px 14px; font-size:13px; border-radius:6px; background:var(--bg-card); color:var(--text-bright); border:1px solid var(--border-muted);" data-i18n-placeholder="ph_finder_query">
         <button type="button" id="btn-finder-search" class="btn-main" onclick="runFinderSearch()" style="padding:10px 20px; font-size:13px; display:inline-flex; align-items:center; gap:6px;">
@@ -1083,6 +1081,17 @@
                       __WANTED_DEFAULT_INSTANCE_OPTIONS__
                     </select>
                     <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_wanted_default_instance">Définit quel service (ou toutes les instances) s'affiche en premier à l'ouverture de l'onglet Wanted.</small>
+                  </div>
+
+                  <!-- Mode de recherche par défaut pour le Finder -->
+                  <div class="field" style="margin-top:16px;background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);">
+                    <label for="finder_default_search_mode" style="font-weight:600;display:flex;align-items:center;gap:6px;">
+                      <span>🔍</span> <span data-i18n="lbl_finder_default_mode">Mode de recherche par défaut dans l'onglet Recherche :</span>
+                    </label>
+                    <select id="finder_default_search_mode" name="finder_default_search_mode" style="margin-top:8px;max-width:340px;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
+                      __FINDER_DEFAULT_SEARCH_MODE_OPTIONS__
+                    </select>
+                    <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_finder_default_mode">Définit le mode de recherche actif par défaut à l'ouverture de l'onglet Recherche (Magnets, Liens DDL ou Tout).</small>
                   </div>
                 </div>
               </div>
@@ -1861,14 +1870,14 @@
   window.OMNISYM_DEFAULT_SUBFOLDER_MODE = "__DEFAULT_SUBFOLDER_MODE__";
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
 </script>
-<script src="/static/js/i18n.js?v=2.19.6"></script>
-<script src="/static/js/queue.js?v=2.19.6"></script>
-<script src="/static/js/settings.js?v=2.19.6"></script>
-<script src="/static/js/onboarding.js?v=2.19.6"></script>
-<script src="/static/js/scanner.js?v=2.19.6"></script>
-<script src="/static/js/finder.js?v=2.19.6"></script>
-<script src="/static/js/wanted.js?v=2.19.6"></script>
-<script src="/static/js/speedtest.js?v=2.19.6"></script>
-<script src="/static/js/app.js?v=2.19.6"></script>
+<script src="/static/js/i18n.js?v=2.19.7"></script>
+<script src="/static/js/queue.js?v=2.19.7"></script>
+<script src="/static/js/settings.js?v=2.19.7"></script>
+<script src="/static/js/onboarding.js?v=2.19.7"></script>
+<script src="/static/js/scanner.js?v=2.19.7"></script>
+<script src="/static/js/finder.js?v=2.19.7"></script>
+<script src="/static/js/wanted.js?v=2.19.7"></script>
+<script src="/static/js/speedtest.js?v=2.19.7"></script>
+<script src="/static/js/app.js?v=2.19.7"></script>
 </body>
 </html>

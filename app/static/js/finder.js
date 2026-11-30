@@ -17,7 +17,14 @@ async function loadFinderSettings() {
     });
 
     const modeSel = document.getElementById('finder_search_mode');
-    if (modeSel && cfg.search_mode) modeSel.value = cfg.search_mode;
+    const localPref = localStorage.getItem('omnisym_finder_search_mode');
+    if (modeSel) {
+      if (localPref && ['torrent', 'hoster', 'both'].includes(localPref)) {
+        modeSel.value = localPref;
+      } else if (cfg.search_mode && ['torrent', 'hoster', 'both'].includes(cfg.search_mode)) {
+        modeSel.value = cfg.search_mode;
+      }
+    }
 
     const siteInput = document.getElementById('finder_site_filter');
     if (siteInput && cfg.site_filter) siteInput.value = cfg.site_filter;
@@ -418,4 +425,33 @@ async function downloadFinderSelected() {
     }
   }
 }
+
+function onFinderSearchModeChange(val) {
+  const modeSel = document.getElementById('finder_search_mode');
+  if (modeSel && modeSel.dataset.oneTime === 'true') {
+    delete modeSel.dataset.oneTime;
+    return;
+  }
+  if (!val || !['torrent', 'hoster', 'both'].includes(val)) return;
+  try {
+    localStorage.setItem('omnisym_finder_search_mode', val);
+  } catch (e) {}
+
+  fetch('/api/finder/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ search_mode: val })
+  }).catch(err => console.debug("[Finder] Erreur persistance search_mode:", err));
+}
+window.onFinderSearchModeChange = onFinderSearchModeChange;
+
+document.addEventListener('DOMContentLoaded', () => {
+  try {
+    const localPref = localStorage.getItem('omnisym_finder_search_mode');
+    const modeSel = document.getElementById('finder_search_mode');
+    if (modeSel && localPref && ['torrent', 'hoster', 'both'].includes(localPref)) {
+      modeSel.value = localPref;
+    }
+  } catch (e) {}
+});
 

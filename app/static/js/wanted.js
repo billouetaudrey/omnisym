@@ -423,9 +423,10 @@ function searchWantedInDDL(title, ddlQuery) {
     showTab('finder');
   }
 
-  // 2. Définir le mode de recherche sur Liens DDL ("hoster")
+  // 2. Définir le mode de recherche sur Liens DDL ("hoster") sans écraser la préférence par défaut permanente
   const modeSelect = document.getElementById('finder_search_mode');
   if (modeSelect) {
+    modeSelect.dataset.oneTime = 'true';
     modeSelect.value = 'hoster';
     modeSelect.dispatchEvent(new Event('change'));
   }

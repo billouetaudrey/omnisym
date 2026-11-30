@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.4] — 2026-11-30
+
+### Ajouté
+- **Mémorisation du mode de recherche par défaut dans le Finder (Recherche)** :
+  - **Mémorisation automatique et instantanée** : Tout changement de mode dans la barre de recherche (🧲 Magnets & Torrents, 🔗 Liens DDL ou ⚡ Tout) est automatiquement mémorisé dans le navigateur (`localStorage`) et sauvegardé sur le serveur (`/api/finder/config`).
+  - **Configuration dans les Paramètres** : Ajout d'une option dédiée dans *Paramètres > Style et Affichage > Gestion des onglets* permettant de définir le mode de recherche actif par défaut.
+  - **Recherche DDL contextuelle non intrusive** : Le clic sur "Chercher DDL" depuis l'onglet Wanted bascule temporairement sur les hébergeurs sans écraser votre préférence de recherche par défaut permanente.
+
 ## [2.19.3] — 2026-11-30
 
 ### Corrigé
