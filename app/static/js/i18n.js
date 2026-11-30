@@ -1400,6 +1400,9 @@ function toggleTheme() {
 }
 
 let currentMenuLayout = document.documentElement.getAttribute('data-menu-layout') || localStorage.getItem('omnisym_menu_layout') || 'top';
+if (!currentMenuLayout || currentMenuLayout.indexOf('__') !== -1 || (currentMenuLayout !== 'top' && currentMenuLayout !== 'side')) {
+  currentMenuLayout = 'top';
+}
 
 function applyMenuLayout(layout, saveToServer) {
   currentMenuLayout = layout === 'side' ? 'side' : 'top';

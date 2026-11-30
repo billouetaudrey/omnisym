@@ -16,15 +16,21 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.11">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.12">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
       document.documentElement.setAttribute('data-theme', serverTheme);
       try { localStorage.setItem('omnisym_theme', serverTheme); } catch(e) {}
 
-      const serverMenuLayout = document.documentElement.getAttribute('data-menu-layout') || '__UI_MENU_LAYOUT__' || 'top';
-      const savedMenuLayout = localStorage.getItem('omnisym_menu_layout') || serverMenuLayout;
+      let serverMenuLayout = document.documentElement.getAttribute('data-menu-layout') || 'top';
+      if (!serverMenuLayout || serverMenuLayout.indexOf('__') !== -1 || (serverMenuLayout !== 'top' && serverMenuLayout !== 'side')) {
+        serverMenuLayout = 'top';
+      }
+      let savedMenuLayout = localStorage.getItem('omnisym_menu_layout') || serverMenuLayout;
+      if (!savedMenuLayout || savedMenuLayout.indexOf('__') !== -1 || (savedMenuLayout !== 'top' && savedMenuLayout !== 'side')) {
+        savedMenuLayout = serverMenuLayout;
+      }
       document.documentElement.setAttribute('data-menu-layout', savedMenuLayout);
       try { localStorage.setItem('omnisym_menu_layout', savedMenuLayout); } catch(e) {}
     })();
@@ -2039,14 +2045,14 @@
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
 </script>
-<script src="/static/js/i18n.js?v=2.19.10"></script>
-<script src="/static/js/queue.js?v=2.19.10"></script>
-<script src="/static/js/settings.js?v=2.19.10"></script>
-<script src="/static/js/onboarding.js?v=2.19.10"></script>
-<script src="/static/js/scanner.js?v=2.19.10"></script>
-<script src="/static/js/finder.js?v=2.19.10"></script>
-<script src="/static/js/wanted.js?v=2.19.10"></script>
-<script src="/static/js/speedtest.js?v=2.19.10"></script>
-<script src="/static/js/app.js?v=2.19.10"></script>
+<script src="/static/js/i18n.js?v=2.19.12"></script>
+<script src="/static/js/queue.js?v=2.19.12"></script>
+<script src="/static/js/settings.js?v=2.19.12"></script>
+<script src="/static/js/onboarding.js?v=2.19.12"></script>
+<script src="/static/js/scanner.js?v=2.19.12"></script>
+<script src="/static/js/finder.js?v=2.19.12"></script>
+<script src="/static/js/wanted.js?v=2.19.12"></script>
+<script src="/static/js/speedtest.js?v=2.19.12"></script>
+<script src="/static/js/app.js?v=2.19.12"></script>
 </body>
 </html>

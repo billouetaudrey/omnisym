@@ -1016,58 +1016,73 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 
   /* Comportement Menu Mobile selon Layout : Top ou Side */
   
-  /* Mode Menu sur le côté (Side Drawer) sur mobile */
-  html[data-menu-layout="side"] .header-controls {
+  /* Comportement Menu Mobile universel par défaut (replié et masqué tant que le bouton n'a pas été cliqué) */
+  .header-controls {
     position: fixed;
     top: 0;
     left: 0;
-    bottom: 0;
-    width: min(310px, 86vw);
+    right: 0;
     background: var(--bg-card);
-    box-shadow: 4px 0 25px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+    border-bottom: 2px solid var(--border-main);
     z-index: 2000;
-    transform: translateX(-105%);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    padding: 18px 16px;
+    transform: translateY(-115%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.28s ease, opacity 0.22s ease, visibility 0.28s;
+    padding: 16px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 14px;
+    max-height: 85vh;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
+  .header-controls.mobile-open {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* Mode Menu sur le côté (Side Drawer) sur mobile */
+  html[data-menu-layout="side"] .header-controls {
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: auto;
+    width: min(310px, 86vw);
+    max-height: none;
+    transform: translateX(-105%);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s;
+    opacity: 1;
+    border-bottom: none;
+    border-right: 1px solid var(--border-muted);
+  }
   html[data-menu-layout="side"] .header-controls.mobile-open {
     transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
   }
 
   /* Mode Menu en haut (Top Dropdown) sur mobile */
   html[data-menu-layout="top"] .header-controls {
-    position: fixed;
-    top: 56px;
+    top: 0;
     left: 0;
     right: 0;
-    background: var(--bg-card);
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
-    border-bottom: 1px solid var(--border-main);
-    z-index: 2000;
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
-    pointer-events: none;
-    transition: max-height 0.28s ease, opacity 0.22s ease, padding 0.22s ease;
-    padding: 0 16px;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    bottom: auto;
+    width: 100%;
+    transform: translateY(-115%);
+    border-right: none;
+    border-bottom: 2px solid var(--border-main);
   }
   html[data-menu-layout="top"] .header-controls.mobile-open {
-    max-height: 84vh;
+    transform: translateY(0);
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 16px;
   }
   .settings-layout { grid-template-columns: 1fr; gap: 14px; width: 100%; min-width: 0; }
   .settings-sidebar {
