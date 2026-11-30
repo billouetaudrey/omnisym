@@ -279,7 +279,7 @@ let currentQueueSortField = 'added';
 let currentQueueSortOrder = 'desc';
 let currentQueueSearchQuery = '';
 
-const VALID_FILTERS = new Set(['all', 'downloading', 'debriding', 'failed', 'completed', 'paused']);
+const VALID_FILTERS = new Set(['all', 'copying', 'queued', 'downloading', 'debriding', 'failed', 'completed', 'paused']);
 const VALID_GROUPINGS = new Set(['status', 'category', 'mode', 'none']);
 const VALID_SORT_FIELDS = new Set(['id', 'name', 'category', 'speed', 'status', 'added']);
 
@@ -319,7 +319,7 @@ function setQueueSort(field) {
     currentQueueSortOrder = currentQueueSortOrder === 'asc' ? 'desc' : 'asc';
   } else {
     currentQueueSortField = field;
-    currentQueueSortOrder = (field === 'speed' || field === 'status' || field === 'id') ? 'desc' : 'asc';
+    currentQueueSortOrder = (field === 'speed' || field === 'id') ? 'desc' : 'asc';
   }
   try {
     localStorage.setItem('omnisym_queue_sort_field', currentQueueSortField);
@@ -453,7 +453,7 @@ function sortQueueItemList(itemsList) {
       return (Number(a.progress || 0) - Number(b.progress || 0)) * mult;
     }
     if (currentQueueSortField === 'status') {
-      const grpOrder = { 'failed': 1, 'downloading': 2, 'debriding': 3, 'paused': 4, 'completed': 5, 'other': 6 };
+      const grpOrder = { 'copying': 1, 'queued': 2, 'debriding': 3, 'failed': 4, 'paused': 5, 'completed': 6, 'other': 7 };
       const ga = grpOrder[getItemTypeGroup(a)] || 9;
       const gb = grpOrder[getItemTypeGroup(b)] || 9;
       if (ga !== gb) return (ga - gb) * mult;
@@ -510,6 +510,9 @@ function matchesQueueFilter(item, filter) {
   if (filter === 'completed') {
     return isCompleted;
   }
+  if (filter === 'queued') {
+    return !isCompleted && !isError && !isPaused && state === 'queued';
+  }
 
   const isDebrided = isItemDebrided(item);
 
@@ -517,8 +520,12 @@ function matchesQueueFilter(item, filter) {
     // Débridage en cours : pas terminé, pas erreur, pas pause, et PAS ENCORE DÉBRIDÉ
     return !isCompleted && !isError && !isPaused && !isDebrided;
   }
+  if (filter === 'copying') {
+    // Copie locale active : débridé, pas en attente, pas terminé, pas erreur, pas pause
+    return !isCompleted && !isError && !isPaused && isDebrided && state !== 'queued';
+  }
   if (filter === 'downloading') {
-    // DL en cours : OBLIGATOIREMENT DÉJÀ DÉBRIDÉ, pas terminé, pas erreur, pas pause
+    // Tous transferts débridés (copie ou queued)
     return !isCompleted && !isError && !isPaused && isDebrided;
   }
   return true;
@@ -538,6 +545,9 @@ function getItemTypeGroup(item) {
   if (isPaused) {
     return 'paused';
   }
+  if (state === 'queued') {
+    return 'queued';
+  }
 
   const isDebrided = isItemDebrided(item);
 
@@ -546,8 +556,8 @@ function getItemTypeGroup(item) {
     return 'debriding';
   }
 
-  // Si déjà débridé => Téléchargements / Transferts en cours
-  return 'downloading';
+  // Si déjà débridé => Copie locale en cours
+  return 'copying';
 }
 
 function setQueueFilter(filter) {
@@ -935,6 +945,8 @@ function renderQueue(items) {
   const allItems = items || [];
   const counts = {
     all: allItems.length,
+    copying: allItems.filter(it => matchesQueueFilter(it, 'copying')).length,
+    queued: allItems.filter(it => matchesQueueFilter(it, 'queued')).length,
     downloading: allItems.filter(it => matchesQueueFilter(it, 'downloading')).length,
     debriding: allItems.filter(it => matchesQueueFilter(it, 'debriding')).length,
     failed: allItems.filter(it => matchesQueueFilter(it, 'failed')).length,
@@ -953,7 +965,9 @@ function renderQueue(items) {
 
   // Mise à jour des options du menu déroulant avec les compteurs
   updateOptionText('opt-filter-all', `${t('q_filter_all') || 'Tous'} (${counts.all})`);
-  updateOptionText('opt-filter-downloading', `📥 ${t('q_filter_downloading') || 'DL en cours'} (${counts.downloading})`);
+  updateOptionText('opt-filter-copying', `📥 ${t('q_filter_copying') || 'Copie locale'} (${counts.copying})`);
+  updateOptionText('opt-filter-queued', `⏳ ${t('q_filter_queued') || 'En attente'} (${counts.queued})`);
+  updateOptionText('opt-filter-downloading', `⚡ ${t('q_filter_downloading') || 'Tous transferts'} (${counts.downloading})`);
   updateOptionText('opt-filter-debriding', `☁️ ${t('q_filter_debriding') || 'Débridage cloud'} (${counts.debriding})`);
   updateOptionText('opt-filter-failed', `❌ ${t('q_filter_failed') || 'En échec'} (${counts.failed})`);
   updateOptionText('opt-filter-completed', `✅ ${t('q_filter_completed') || 'Terminés'} (${counts.completed})`);
@@ -1037,10 +1051,11 @@ function renderQueue(items) {
   } else {
     // Mode par défaut : Par Statut / Type
     const statusGroupsDef = [
-      { id: 'downloading', icon: '📥', labelKey: 'q_grp_downloading', badgeCls: 'run', defaultLabel: 'Téléchargements / Transferts en cours' },
+      { id: 'copying', icon: '📥', labelKey: 'q_grp_copying', badgeCls: 'run', defaultLabel: 'Copie locale en cours' },
+      { id: 'queued', icon: '⏳', labelKey: 'q_grp_queued', badgeCls: 'pause', defaultLabel: 'En attente de slot' },
       { id: 'debriding', icon: '☁️', labelKey: 'q_grp_debriding', badgeCls: 'run', defaultLabel: 'Débridage cloud en cours' },
       { id: 'failed', icon: '❌', labelKey: 'q_grp_failed', badgeCls: 'err', defaultLabel: 'En échec / Erreurs' },
-      { id: 'paused', icon: '⏸️', labelKey: 'q_grp_paused', badgeCls: 'pause', defaultLabel: 'En pause / En attente' },
+      { id: 'paused', icon: '⏸️', labelKey: 'q_grp_paused', badgeCls: 'pause', defaultLabel: 'En pause' },
       { id: 'completed', icon: '✅', labelKey: 'q_grp_completed', badgeCls: 'ok', defaultLabel: 'Terminés' },
       { id: 'other', icon: '📦', labelKey: 'q_grp_other', badgeCls: 'pause', defaultLabel: 'Autres' },
     ];

@@ -9,6 +9,19 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.1] — 2026-11-30
+
+### Corrigé
+- **Onglet Wanted** : Résolution d'une erreur de syntaxe dans `wanted.js` qui bloquait le chargement de l'onglet Wanted et rendait inactifs les boutons de rafraîchissement et de synchronisation des instances *arr.
+
+### Ajouté
+- **File d'attente (Index) — Organisation et tri avancé par état** :
+  - **Séparation distincte des états** : Distinction nette entre la copie locale active (`📥 Copie locale`), l'attente d'un slot disponible (`⏳ En attente`), le débridage cloud (`☁️ Débridage cloud`), les échecs et les transferts terminés.
+  - **Filtres dédiés** : Ajout des filtres `Copie locale` et `En attente` dans le menu déroulant de la file avec compteurs dynamiques en temps réel.
+  - **Regroupement et tri par statut optimisés** : Organisation fluide des sections par statut (Copie locale → En attente → Débridage cloud → En échec → En pause → Terminés).
+  - **Tri explicite par statut** : Options de tri ascendant (`⚡ Statut (Copie → Attente → Cloud)`) et descendant dans les contrôles de la file.
+  - **Rafraîchissement des caches statiques** : Bumping des versions des scripts statiques (`v2.19.4`) pour une mise à jour immédiate côté client.
+
 ## [2.19.0] — 2026-11-30
 
 ### Ajouté

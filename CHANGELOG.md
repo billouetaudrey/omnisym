@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.1] — 2026-11-30
+
+### Fixed
+- **Wanted Tab**: Fixed a JavaScript syntax issue in `wanted.js` that was preventing the script from parsing, restoring full functionality to the Wanted tab, refresh, and resync actions.
+
+### Added
+- **Queue (Index) — State Grouping & Sorting**:
+  - **Distinct Status Segregation**: Clear separation between active local transfer (`📥 Local copy`), queued downloads waiting for slots (`⏳ Queued`), cloud debriding (`☁️ Cloud debriding`), errors, and completed transfers.
+  - **Dedicated Queue Filters**: Added `Local copy` and `Queued` filters with real-time live counts in the queue dropdown.
+  - **Streamlined Status Grouping**: Polished section hierarchy (Local copy → Queued → Cloud debriding → Failed → Paused → Completed).
+  - **Explicit Status Sorting**: Added ascending (`⚡ Status (Copying → Queued → Cloud)`) and descending options to the sort selector.
+  - **Cache Busting**: Bumped asset cache versions (`v2.19.4`) ensuring immediate browser adoption.
+
 ## [2.19.0] — 2026-11-30
 
 ### Added

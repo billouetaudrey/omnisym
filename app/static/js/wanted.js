@@ -2,6 +2,8 @@
 // OMNISYM - MODULE WANTED (*ARR & DDL)
 // ==========================================
 
+const esc = window.esc || ((str) => String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'));
+
 let wantedCurrentPage = 1;
 let wantedPageSize = 30;
 let wantedLastRecords = [];
@@ -116,36 +118,6 @@ async function loadWantedItems(resetPage = false) {
     if (refreshSpinner) refreshSpinner.style.display = 'none';
   }
 }
-      throw new Error(`HTTP ${res.status}`);
-    }
-    const data = await res.json();
-    wantedLastRecords = data.records || [];
-    const totalRecords = data.total_records || 0;
-    const totalPages = Math.max(1, Math.ceil(totalRecords / wantedPageSize));
-
-    if (loader) loader.style.display = 'none';
-
-    renderWantedCards(wantedLastRecords);
-    updateWantedPagination(wantedCurrentPage, totalPages, totalRecords);
-
-    if (statsBox) {
-      const isFr = (typeof currentLang === 'undefined' || currentLang === 'fr');
-      const countLabel = isFr ? `${totalRecords} média(s) trouvé(s)` : `${totalRecords} media item(s) found`;
-      statsBox.innerHTML = `<span><strong>${countLabel}</strong></span>`;
-    }
-
-    if (wantedLastRecords.length === 0) {
-      if (emptyBox) emptyBox.style.display = 'block';
-    } else {
-      if (emptyBox) emptyBox.style.display = 'none';
-    }
-  } catch (err) {
-    if (loader) loader.style.display = 'none';
-    if (container) {
-      container.innerHTML = `<div style="grid-column:1/-1;padding:30px;text-align:center;color:#f85149;">❌ Erreur lors du chargement des médias manquants : ${esc(err.message || err)}</div>`;
-    }
-  }
-}
 
 function renderWantedCards(records) {
   const container = document.getElementById('wanted-grid');
@@ -155,23 +127,25 @@ function renderWantedCards(records) {
   const isFr = (typeof currentLang === 'undefined' || currentLang === 'fr');
 
   records.forEach(item => {
-    const card = document.createElement('div');
-    card.className = 'wanted-card';
-    card.dataset.itemId = item.id;
-    card.dataset.instName = item.instance_name;
+    try {
+      const card = document.createElement('div');
+      card.className = 'wanted-card';
+      card.dataset.itemId = item.id;
+      card.dataset.instName = item.instance_name;
 
-    const posterSrc = item.poster_url || '/static/icons/icon-192.png';
-    const fallbackPoster = '/static/icons/icon-192.png';
+      const posterSrc = item.poster_url || '/static/icons/icon-192.png';
+      const fallbackPoster = '/static/icons/icon-192.png';
 
-    const typeBadgeClass = (item.instance_type || 'radarr').toLowerCase();
-    const typeIcon = typeBadgeClass === 'radarr' ? '🎬' : (typeBadgeClass === 'sonarr' ? '📺' : (typeBadgeClass === 'whisparr' ? '🔞' : (typeBadgeClass === 'lidarr' ? '🎵' : '📚')));
+      const typeBadgeClass = (item.instance_type || 'radarr').toLowerCase();
+      const typeIcon = typeBadgeClass === 'radarr' ? '🎬' : (typeBadgeClass === 'sonarr' ? '📺' : (typeBadgeClass === 'whisparr' ? '🔞' : (typeBadgeClass === 'lidarr' ? '🎵' : '📚')));
 
-    const isChecked = wantedSelectedIds.has(`${item.instance_name}_${item.id}`);
+      const isChecked = wantedSelectedIds.has(`${item.instance_name}_${item.id}`);
 
-    const airDateStr = item.air_date ? `<span class="wanted-date">📅 ${esc(item.air_date.substring(0, 10))}</span>` : '';
-    const statusLabel = item.status_type === 'cutoff'
-      ? (isFr ? '⚠️ Qualité non atteinte' : '⚠️ Cutoff Unmet')
-      : (isFr ? '❌ Manquant' : '❌ Missing');
+      const rawAirDate = item.air_date ? String(item.air_date) : '';
+      const airDateStr = rawAirDate ? `<span class="wanted-date">📅 ${esc(rawAirDate.substring(0, 10))}</span>` : '';
+      const statusLabel = item.status_type === 'cutoff'
+        ? (isFr ? '⚠️ Qualité non atteinte' : '⚠️ Cutoff Unmet')
+        : (isFr ? '❌ Manquant' : '❌ Missing');
 
     card.innerHTML = `
       <div class="wanted-card-header">
@@ -231,6 +205,9 @@ function renderWantedCards(records) {
     }
 
     container.appendChild(card);
+    } catch (err) {
+      console.warn("Erreur affichage carte wanted:", err, item);
+    }
   });
 }
 
