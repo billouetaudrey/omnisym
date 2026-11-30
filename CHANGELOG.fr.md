@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.8] — 2026-11-30
+
+### Corrigé
+- **Redirection fiche Whisparr dans l'onglet Wanted** :
+  - Correction de l'URL cible lors de l'ouverture de la fiche d'un média dans Whisparr (`arr_web_url`) : redirection désormais vers `/site/*` au lieu de `/series/*`.
+
 ## [2.19.7] — 2026-11-30
 
 ### Amélioré

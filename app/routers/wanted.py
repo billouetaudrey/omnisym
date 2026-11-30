@@ -303,7 +303,8 @@ async def get_wanted_items(
                             sub_info = actors_str or (f"Sortie : {item.get('releaseDate', '')}")
                             ddl_query = f"{series_title} {title}".strip() if series_title else title
                             series_id = item.get("seriesId") or series.get("id")
-                            web_url = f"{a_url}/series/{series.get('titleSlug') or series_id}" if series_id else a_url
+                            site_slug = series.get("titleSlug") or series_id or item.get("titleSlug") or m_id
+                            web_url = f"{a_url}/site/{site_slug}" if site_slug else a_url
 
                             sub_records.append({
                                 "id": m_id,

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.8] — 2026-11-30
+
+### Fixed
+- **Whisparr Media Page Link in Wanted Tab**:
+  - Corrected media card URL target for Whisparr instances (`arr_web_url`): now redirects to `/site/*` instead of `/series/*`.
+
 ## [2.19.7] — 2026-11-30
 
 ### Improved
