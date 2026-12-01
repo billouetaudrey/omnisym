@@ -609,6 +609,34 @@ const TRANSLATIONS = {
     scan_finished_success: "Scan terminé avec succès !",
     scan_interrupted_user: "Scan interrompu par l'utilisateur.",
     ph_chat_id: "Ex: 123456789 ou -100123456789",
+    tip_update_available: "Mise à jour disponible",
+    btn_check_updates: "Vérifier les mises à jour",
+    btn_open_update_modal: "Voir la mise à jour",
+    upd_modal_title: "Nouvelle mise à jour disponible !",
+    upd_up_to_date: "Vous utilisez la dernière version",
+    upd_avail_short: "MAJ v{ver} disponible",
+    upd_checking: "Vérification...",
+    upd_check_failed: "Impossible de vérifier GitHub",
+    upd_view_github: "Voir le changelog complet ↗",
+    upd_whats_new: "✨ Nouveautés de cette version :",
+    upd_env_prefix: "Environnement détecté :",
+    upd_env_docker_rw: "Docker (mise à jour en 1 clic activée)",
+    upd_env_docker_ro: "Docker (montage lecture seule :ro)",
+    upd_env_bare_git: "Bare-Metal / Git (mise à jour en 1 clic)",
+    upd_env_bare_zip: "Bare-Metal / Archive (mise à jour en 1 clic)",
+    upd_env_readonly: "Système en lecture seule",
+    upd_docker_ro_desc: "Votre conteneur Docker est actuellement monté en lecture seule (:ro). Exécutez cette commande sur votre serveur hôte pour mettre à jour :",
+    upd_docker_ro_tip: "Astuce : retirez \":ro\" sur ./app, ./app.py et ./requirements.txt dans docker-compose.yml pour activer la mise à jour en 1 clic depuis l'interface.",
+    btn_copy: "📋 Copier",
+    btn_copied: "✅ Copié !",
+    upd_btn_ignore: "Ignorer cette version",
+    upd_btn_later: "Plus tard",
+    upd_btn_install: "Mettre à jour et redémarrer",
+    upd_installing: "Téléchargement et installation de la mise à jour en cours...",
+    upd_install_failed: "Échec de la mise à jour.",
+    upd_restarting: "Mise à jour v{ver} installée ! Redémarrage d'OmniSym et reconnexion automatique...",
+    upd_done_reloading: "OmniSym v{ver} est en ligne ! Rechargement de l'interface...",
+    upd_restart_timeout: "Le serveur met plus de temps que prévu à redémarrer. Rechargez la page manuellement.",
   },
   en: {
     // Brand & Header
@@ -1219,6 +1247,34 @@ const TRANSLATIONS = {
     scan_finished_success: "Scan completed successfully!",
     scan_interrupted_user: "Scan interrupted by user.",
     ph_chat_id: "Ex: 123456789 or -100123456789",
+    tip_update_available: "Update available",
+    btn_check_updates: "Check for updates",
+    btn_open_update_modal: "View update",
+    upd_modal_title: "New update available!",
+    upd_up_to_date: "You are on the latest version",
+    upd_avail_short: "v{ver} update available",
+    upd_checking: "Checking...",
+    upd_check_failed: "Unable to check GitHub",
+    upd_view_github: "View full changelog ↗",
+    upd_whats_new: "✨ What's new in this version:",
+    upd_env_prefix: "Detected environment:",
+    upd_env_docker_rw: "Docker (1-click update enabled)",
+    upd_env_docker_ro: "Docker (read-only :ro mount)",
+    upd_env_bare_git: "Bare-Metal / Git (1-click update)",
+    upd_env_bare_zip: "Bare-Metal / Archive (1-click update)",
+    upd_env_readonly: "Read-only filesystem",
+    upd_docker_ro_desc: "Your Docker container is currently mounted read-only (:ro). Run this command on your host server to update:",
+    upd_docker_ro_tip: "Tip: remove \":ro\" on ./app, ./app.py and ./requirements.txt in docker-compose.yml to enable 1-click updates directly from the UI.",
+    btn_copy: "📋 Copy",
+    btn_copied: "✅ Copied!",
+    upd_btn_ignore: "Ignore this version",
+    upd_btn_later: "Later",
+    upd_btn_install: "Update and restart",
+    upd_installing: "Downloading and installing the update...",
+    upd_install_failed: "Update failed.",
+    upd_restarting: "Updated to v{ver}! Restarting OmniSym and reconnecting automatically...",
+    upd_done_reloading: "OmniSym v{ver} is back online! Reloading interface...",
+    upd_restart_timeout: "Server is taking longer than expected to restart. Please reload the page manually.",
   }
 };
 
@@ -1370,6 +1426,9 @@ function setLanguage(lang) {
   }
   if (typeof updateObRecap === 'function') {
     updateObRecap();
+  }
+  if (typeof refreshUpdateIndicators === 'function') {
+    refreshUpdateIndicators();
   }
 
   updateSelection();

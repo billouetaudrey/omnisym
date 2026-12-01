@@ -22,6 +22,7 @@ from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_byte
 from app.config import APP_VERSION, DEFAULT_SERVICES, DEFAULT_SETTINGS, GITHUB_URL, logger
 from app.providers import SUPPORTED_PROVIDERS, get_provider, normalize_provider_name
 from app.storage import get_auto_cpu_threshold
+from app.updater import check_for_updates, perform_update
 from app.state import (
     api_health,
     get_arr_instances,
@@ -39,6 +40,22 @@ router = APIRouter()
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
 TEMPLATES_DIR = BASE_DIR / "templates"
+
+
+@router.get("/api/version/check")
+async def api_version_check(force: bool = False, lang: Optional[str] = None):
+    ui_lang = (lang or settings_db.get("ui_language") or "fr").strip().lower()
+    if ui_lang not in ("fr", "en"):
+        ui_lang = "fr"
+    res = await check_for_updates(force=force, lang=ui_lang)
+    return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/version/update")
+async def api_version_update():
+    res = await perform_update()
+    status_code = 200 if res.get("ok") else (409 if res.get("code") == "read_only" else 400)
+    return JSONResponse(res, status_code=status_code, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/debug/tasks")

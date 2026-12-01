@@ -106,9 +106,9 @@ services:
       - MEDIA_SCAN_PATHS=/mnt/virtual/Medias/Films,/mnt/virtual/Medias/Series
       - POLL_INTERVAL=3.0
     volumes:
-      - ./app:/app/app:ro
-      - ./app.py:/app/app.py:ro
-      - ./requirements.txt:/app/requirements.txt:ro
+      - ./app:/app/app
+      - ./app.py:/app/app.py
+      - ./requirements.txt:/app/requirements.txt
       - ./data:/data
       - /mnt/virtual/Medias:/mnt/virtual/Medias
       - /mnt/alldebrid:/mnt/alldebrid:rshared
@@ -171,6 +171,26 @@ source venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 6505
 ```
+
+### 🔄 Mise à jour d'OmniSym
+
+OmniSym vérifie automatiquement les nouvelles versions sur GitHub et affiche une **popup de notification** avec les notes de version :
+
+* **En 1 clic depuis l'interface (Bare-Metal & Docker sans `:ro`)** :
+  Cliquez sur **« Mettre à jour et redémarrer »** dans la popup (ou via *Paramètres > Système > À propos & Version*). OmniSym télécharge la mise à jour, met à jour les dépendances Python et redémarre automatiquement (`systemd`, Docker `restart: unless-stopped`, ou `start.sh`).
+* **Manuellement sous Docker** (notamment si votre `docker-compose.yml` monte encore `./app` en `:ro`) :
+  ```bash
+  cd omnisym
+  git pull
+  docker compose restart
+  ```
+* **Manuellement en Bare-Metal (Linux / Windows / macOS)** :
+  ```bash
+  cd omnisym
+  git pull
+  ./venv/bin/pip install -r requirements.txt   # ou venv\Scripts\pip sous Windows
+  sudo systemctl restart omnisym               # si installé en service systemd
+  ```
 
 ---
 

@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.19">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.20">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
@@ -47,6 +47,9 @@
           <div class="brand-title-row">
             <h2>OmniSym</h2>
             <a href="https://github.com/billouetaudrey/omnisym" target="_blank" rel="noopener noreferrer" class="app-version-badge" onclick="event.stopPropagation()" title="GitHub OmniSym (v2.18.1)">v2.18.1</a>
+            <button type="button" id="header-update-badge" class="update-avail-badge" onclick="event.stopPropagation(); openUpdateModal();" style="display:none;" title="Mise à jour disponible" data-i18n-title="tip_update_available">
+              <span>🚀</span> <span id="header-update-ver">MAJ</span>
+            </button>
           </div>
           <div class="api-sub __ORB_CLS__" id="api-sub" title="__API_DETAIL__">__API_LABEL__</div>
         </div>
@@ -1498,16 +1501,25 @@
                 </h4>
                 <div style="background:var(--bg-card);padding:14px;border-radius:8px;border:1px solid var(--border-muted);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                   <div>
-                    <div style="font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;">
+                    <div style="font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                       <span>OmniSym</span>
                       <a href="https://github.com/billouetaudrey/omnisym" target="_blank" rel="noopener noreferrer" class="app-version-badge" title="GitHub OmniSym (v2.18.1)">v2.18.1</a>
+                      <span id="about-update-status" style="font-size:12px;font-weight:600;"></span>
                     </div>
                     <small class="hint" style="margin:2px 0 0;" data-i18n="hint_about_app">Fast Multi-Debrid Symlink &amp; Download Client pour la suite *arr.</small>
                   </div>
-                  <a href="https://github.com/billouetaudrey/omnisym" target="_blank" rel="noopener noreferrer" class="btn-main" style="padding:6px 14px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
-                    <svg height="14" width="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg>
-                    <span>Voir sur GitHub ↗</span>
-                  </a>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btn-check-updates" class="btn-sec" onclick="checkAppUpdates(true, true)" style="padding:6px 12px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
+                      <span>🔄</span> <span data-i18n="btn_check_updates">Vérifier les mises à jour</span>
+                    </button>
+                    <button type="button" id="btn-open-update-from-about" class="btn-save" onclick="openUpdateModal()" style="display:none;padding:6px 12px;font-size:12px;align-items:center;gap:6px;">
+                      <span>🚀</span> <span data-i18n="btn_open_update_modal">Voir la mise à jour</span>
+                    </button>
+                    <a href="https://github.com/billouetaudrey/omnisym" target="_blank" rel="noopener noreferrer" class="btn-main" style="padding:6px 14px;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+                      <svg height="14" width="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"></path></svg>
+                      <span>Voir sur GitHub ↗</span>
+                    </a>
+                  </div>
                 </div>
               </div>
 
@@ -2032,12 +2044,70 @@
   </div>
 </div>
 
+<!-- Modal Notification / Installation Mise à jour -->
+<div id="update-modal" class="modal-bg" style="display:none; z-index: 1050;">
+  <div class="modal update-modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:17px; display:flex; align-items:center; gap:8px;">
+        <span id="update-modal-icon">🚀</span>
+        <span id="update-modal-title" data-i18n="upd_modal_title">Nouvelle mise à jour disponible !</span>
+      </h3>
+      <button type="button" class="btn-del" onclick="closeUpdateModal()" style="padding:4px 9px; font-size:13px; border-radius:6px; cursor:pointer;" title="Fermer" data-i18n-title="tip_close">✕</button>
+    </div>
+
+    <div class="update-version-banner">
+      <div class="update-version-pills">
+        <span class="update-ver-tag current" id="upd-current-ver">v__APP_VERSION__</span>
+        <span class="update-ver-arrow">→</span>
+        <span class="update-ver-tag latest" id="upd-latest-ver">v__APP_VERSION__</span>
+      </div>
+      <a id="upd-changelog-link" href="https://github.com/billouetaudrey/omnisym" target="_blank" rel="noopener noreferrer" class="update-ext-link" data-i18n="upd_view_github">
+        Voir le changelog complet ↗
+      </a>
+    </div>
+
+    <div id="upd-env-badge" class="update-env-info"></div>
+
+    <div id="upd-changelog-wrap" class="update-changelog-wrap" style="display:none;">
+      <div class="update-changelog-title" data-i18n="upd_whats_new">✨ Nouveautés de cette version :</div>
+      <div id="upd-changelog-box" class="update-changelog-box"></div>
+    </div>
+
+    <!-- Instructions Docker lecture seule (:ro) -->
+    <div id="upd-docker-ro-box" class="update-ro-box" style="display:none;">
+      <div class="update-ro-desc" data-i18n="upd_docker_ro_desc">
+        Votre conteneur Docker est actuellement monté en lecture seule (:ro). Exécutez cette commande sur votre serveur hôte pour mettre à jour :
+      </div>
+      <div class="update-cmd-row">
+        <code id="upd-docker-cmd">git pull && docker compose restart</code>
+        <button type="button" class="btn-sec" id="btn-copy-upd-cmd" onclick="copyUpdateCommand()" style="padding:5px 10px; font-size:12px;" data-i18n="btn_copy">📋 Copier</button>
+      </div>
+      <small class="hint" style="display:block; margin-top:8px;" data-i18n="upd_docker_ro_tip">
+        Astuce : retirez ":ro" sur ./app, ./app.py et ./requirements.txt dans docker-compose.yml pour activer la mise à jour en 1 clic depuis l'interface.
+      </small>
+    </div>
+
+    <!-- Statut / Progression mise à jour en direct -->
+    <div id="upd-progress-box" class="update-progress-box" style="display:none;"></div>
+
+    <div class="update-modal-footer">
+      <button type="button" id="btn-dismiss-update" class="btn-sec" onclick="dismissUpdateVersion()" data-i18n="upd_btn_ignore">Ignorer cette version</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btn-later-update" class="btn-sec" onclick="closeUpdateModal()" data-i18n="upd_btn_later">Plus tard</button>
+        <button type="button" id="btn-install-update" class="btn-save" onclick="startSelfUpdate()" style="display:none; background:#238636; border-color:#2ea043; align-items:center; gap:6px;">
+          <span>🚀</span> <span id="btn-install-update-label" data-i18n="upd_btn_install">Mettre à jour et redémarrer</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   window.OMNISYM_DEFAULT_SUBFOLDER_MODE = "__DEFAULT_SUBFOLDER_MODE__";
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
 </script>
-<script src="/static/js/i18n.js?v=2.19.19"></script>
+<script src="/static/js/i18n.js?v=2.19.20"></script>
 <script src="/static/js/queue.js?v=2.19.18"></script>
 <script src="/static/js/settings.js?v=2.19.18"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
@@ -2045,6 +2115,7 @@
 <script src="/static/js/finder.js?v=2.19.18"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
-<script src="/static/js/app.js?v=2.19.18"></script>
+<script src="/static/js/updater.js?v=2.19.20"></script>
+<script src="/static/js/app.js?v=2.19.20"></script>
 </body>
 </html>

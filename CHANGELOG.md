@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.11] — 2026-12-01
+
+### Added
+- **Update Notification Popup & In-App Self-Updater (`app/updater.py`)**:
+  - Automatic GitHub version check (1h cache + manual *"Check for updates"* button in *Settings > System > About & Version*) with a clickable header badge when a new release is detected.
+  - Dedicated update popup modal displaying current vs. available version, detected install environment, and changelog notes extracted from `CHANGELOG(.fr).md`, with *"Ignore this version"* and *"Later"* options.
+  - **1-Click Update ("Update and restart")** supporting all setups:
+    - **Bare-Metal (Linux `systemd` / `start.sh`, Windows, macOS)**: updates via `git pull --ff-only` (or pure-Python GitHub `main.zip` archive extraction when installed without `.git`), installs updated `requirements.txt` dependencies, and triggers a clean self-restart with automatic UI reload.
+    - **Docker**: supports 1-click self-update + automatic container restart when app mounts are writable, and cleanly detects read-only (`:ro`) containers to offer a copy-ready host command (`git pull && docker compose restart`).
+- **Docker Compose & Update Guide**:
+  - Removed `:ro` mount flags in [docker-compose.yml](docker-compose.yml) (and [README.md](README.md) / [README.fr.md](README.fr.md)) and added an *Updating OmniSym* section covering both Docker and Bare-Metal setups.
+
 ## [2.19.10] — 2026-12-01
 
 ### Added

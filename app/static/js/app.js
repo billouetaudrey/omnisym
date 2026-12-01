@@ -115,6 +115,9 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (typeof closeMobileMenu === 'function') closeMobileMenu();
+      if (typeof updateModalOpen !== 'undefined' && updateModalOpen && typeof closeUpdateModal === 'function') {
+        closeUpdateModal();
+      }
       if (modalOpen) {
         closeUploadModal();
         closeDeleteModal();
@@ -138,6 +141,12 @@ document.addEventListener('DOMContentLoaded', () => {
       checkScannerStatusOnLoad();
     }
   }, 4000);
+
+  // Vérification automatique des mises à jour au démarrage puis toutes les heures
+  if (typeof checkAppUpdates === 'function') {
+    setTimeout(() => checkAppUpdates(false, false), 2500);
+    setInterval(() => checkAppUpdates(false, false), 3600000);
+  }
 });
 
 // Enregistrement du Service Worker PWA

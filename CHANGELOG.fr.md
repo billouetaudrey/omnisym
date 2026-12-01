@@ -9,6 +9,18 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.11] — 2026-12-01
+
+### Ajouté
+- **Notification (Popup) & Mise à jour intégrée depuis OmniSym (`app/updater.py`)** :
+  - Vérification automatique sur GitHub (avec cache 1h et bouton manuel *« Vérifier les mises à jour »* dans *Paramètres > Système > À propos & Version*) + pastille verte cliquable dans l'en-tête dès qu'une nouvelle version est disponible.
+  - Popup modale dédiée affichant la version actuelle vs disponible, l'environnement détecté et les nouveautés extraites du `CHANGELOG`, avec options *"Ignorer cette version"* et *"Plus tard"*.
+  - **Mise à jour en 1 clic (« Mettre à jour et redémarrer »)** compatible partout :
+    - **Bare-Metal (Linux `systemd` / `start.sh`, Windows, macOS)** : mise à jour via `git pull --ff-only` (ou téléchargement de l'archive GitHub `main.zip` en Python pur si installé sans `.git`), mise à jour des dépendances `requirements.txt`, puis redémarrage automatique et rechargement de l'interface.
+    - **Docker** : prise en charge de la mise à jour en 1 clic + redémarrage automatique lorsque le montage est en écriture, et détection intelligente des conteneurs montés en lecture seule (`:ro`) avec commande prête à copier (`git pull && docker compose restart`).
+- **Documentation & Docker Compose** :
+  - Retrait de `:ro` dans [docker-compose.yml](docker-compose.yml) (et dans les guides [README.fr.md](README.fr.md) / [README.md](README.md)) et ajout de la section dédiée à la mise à jour pour Docker et Bare-Metal.
+
 ## [2.19.10] — 2026-12-01
 
 ### Ajouté

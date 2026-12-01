@@ -16,9 +16,9 @@ services:
       - DOWNLOAD_BASE_DIR=/mnt/virtual/Medias/DL
       - POLL_INTERVAL=3.0
     volumes:
-      - ./app.py:/app/app.py:ro
-      - ./app:/app/app:ro
-      - ./requirements.txt:/app/requirements.txt:ro
+      - ./app.py:/app/app.py
+      - ./app:/app/app
+      - ./requirements.txt:/app/requirements.txt
       - ./data:/data
       - /mnt/virtual/Medias:/mnt/virtual/Medias
       - /mnt/alldebrid:/mnt/alldebrid:rshared
