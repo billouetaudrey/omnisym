@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.13] — 2026-12-01
+
+### Amélioré
+- **Logo de mise à jour disponible dans l'en-tête** :
+  - Ajout d'un logo SVG dédié (icône de mise à jour circulaire + point lumineux vert) à côté d'OmniSym et du badge de version lorsque qu'une nouvelle version est détectée, avec adaptation au thème clair/sombre et au menu latéral.
+
 ## [2.19.12] — 2026-12-01
 
 ### Ajouté

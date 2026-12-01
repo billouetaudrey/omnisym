@@ -1843,7 +1843,8 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 .brand-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .app-version-badge {
   font-size: 11px;
@@ -2139,7 +2140,7 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 .update-avail-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
@@ -2155,6 +2156,30 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 .update-avail-badge:hover {
   background: rgba(46, 160, 67, 0.32);
   transform: translateY(-1px);
+}
+.update-avail-icon {
+  flex-shrink: 0;
+  display: block;
+}
+.update-avail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3fb950;
+  box-shadow: 0 0 6px rgba(63, 185, 80, 0.85);
+  flex-shrink: 0;
+}
+[data-theme="light"] .update-avail-badge {
+  background: rgba(26, 127, 55, 0.12);
+  color: #1a7f37;
+  border-color: rgba(26, 127, 55, 0.45);
+}
+[data-theme="light"] .update-avail-badge:hover {
+  background: rgba(26, 127, 55, 0.22);
+}
+[data-theme="light"] .update-avail-dot {
+  background: #1a7f37;
+  box-shadow: 0 0 6px rgba(26, 127, 55, 0.65);
 }
 @keyframes updatePulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.35); }

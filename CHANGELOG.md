@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.13] — 2026-12-01
+
+### Improved
+- **Update Available Logo Next to OmniSym**:
+  - Added a dedicated SVG update logo (circular upgrade arrow icon + glowing indicator dot) next to OmniSym and the version badge whenever a newer release is available, with light/dark theme and sidebar layout support.
+
 ## [2.19.12] — 2026-12-01
 
 ### Added
