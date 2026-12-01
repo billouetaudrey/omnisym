@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.18">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.19">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
@@ -608,6 +608,9 @@
       <div class="scanner-section-head">
         <h4 style="margin:0;font-size:15px;color:var(--text-bright);"><span data-i18n="sc_dead_head">⚠️ Liens Morts dans votre Médiathèque</span> (<span id="dead-links-badge-count">0</span>)</h4>
         <div class="sc-btn-group">
+          <button type="button" id="btn-select-all-dead" class="btn-sec" style="display:none;" onclick="toggleSelectAllDeadLinks()" data-i18n="btn_select_all_dead">☑ Tout cocher</button>
+          <button type="button" id="btn-research-selected" class="btn-main" style="background:#238636;display:none;" onclick="researchSelectedDeadLinks()">⚡ <span data-i18n="btn_research_selected">Relancer sélection dans *arr &amp; Purger</span> (<span id="dead-selected-arr-count">0</span>)</button>
+          <button type="button" id="btn-clean-selected-dead" class="btn-del" style="display:none;" onclick="cleanSelectedDeadSymlinks()">🗑️ <span data-i18n="btn_clean_selected_dead">Purger la sélection</span> (<span id="dead-selected-count">0</span>)</button>
           <button type="button" id="btn-research-all" class="btn-main" style="background:#238636;display:none;" onclick="researchAllDeadLinks()" data-i18n="btn_research_all">⚡ Relancer dans Radarr / Sonarr &amp; Purger</button>
           <button type="button" id="btn-clean-all-dead" class="btn-del" style="display:none;" onclick="cleanAllDeadSymlinks()" data-i18n="btn_clean_all_dead">🗑️ Supprimer tous les liens morts</button>
         </div>
@@ -618,6 +621,7 @@
           <table id="dead-links-table" style="display:none;width:100%;">
             <thead>
               <tr>
+                <th style="width:36px;text-align:center;"><input type="checkbox" id="dead-chk-all" onclick="toggleAllDeadLinks(this)" title="Tout cocher / décocher" data-i18n-title="tip_select_all_dead"></th>
                 <th style="width:240px;" data-i18n="th_sc_media">Média Radarr / Sonarr</th>
                 <th data-i18n="th_sc_deadpath">Lien symbolique mort</th>
                 <th data-i18n="th_sc_target">Cible manquante (Rclone / AD)</th>
@@ -2033,11 +2037,11 @@
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
 </script>
-<script src="/static/js/i18n.js?v=2.19.18"></script>
+<script src="/static/js/i18n.js?v=2.19.19"></script>
 <script src="/static/js/queue.js?v=2.19.18"></script>
 <script src="/static/js/settings.js?v=2.19.18"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
-<script src="/static/js/scanner.js?v=2.19.18"></script>
+<script src="/static/js/scanner.js?v=2.19.19"></script>
 <script src="/static/js/finder.js?v=2.19.18"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>

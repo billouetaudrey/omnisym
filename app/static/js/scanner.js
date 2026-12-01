@@ -6,6 +6,7 @@ let currentMagnetsFilter = 'all';
 let isScanning = false;
 let allMagnetsExpanded = false;
 let scannerPollTimer = null;
+let selectedDeadPaths = new Set();
 
 function setScanButtonScanning(scanning, percent = 0, stage = '') {
   const btn = document.getElementById('btn-start-scan');
@@ -258,27 +259,130 @@ function buildMediaLinksHtml(item, { isSmall = false, stopPropagation = false } 
   return links.join(' ');
 }
 
+function isDeadItemArrMatched(item) {
+  return Boolean(item && item.media_id && (item.media_type === 'radarr' || item.media_type === 'sonarr' || item.media_type === 'whisparr'));
+}
+
+function updateDeadLinksSelectionUI() {
+  const deadList = (scannerData && scannerData.dead_symlinks) || [];
+  const total = deadList.length;
+  const selectedItems = deadList.filter(d => selectedDeadPaths.has(d.path));
+  const selectedCount = selectedItems.length;
+  const matchedArrCount = selectedItems.filter(isDeadItemArrMatched).length;
+
+  const chkAll = document.getElementById('dead-chk-all');
+  if (chkAll) {
+    chkAll.checked = total > 0 && selectedCount === total;
+    chkAll.indeterminate = selectedCount > 0 && selectedCount < total;
+  }
+
+  const btnSelectAll = document.getElementById('btn-select-all-dead');
+  if (btnSelectAll) {
+    btnSelectAll.style.display = total > 0 ? 'inline-block' : 'none';
+    btnSelectAll.textContent = (total > 0 && selectedCount === total)
+      ? t('btn_uncheck_all')
+      : t('btn_select_all_dead');
+  }
+
+  const arrCountEl = document.getElementById('dead-selected-arr-count');
+  if (arrCountEl) arrCountEl.textContent = matchedArrCount;
+
+  const selCountEl = document.getElementById('dead-selected-count');
+  if (selCountEl) selCountEl.textContent = selectedCount;
+
+  const btnResearchSel = document.getElementById('btn-research-selected');
+  const btnCleanSel = document.getElementById('btn-clean-selected-dead');
+  const btnResearchAll = document.getElementById('btn-research-all');
+  const btnCleanAll = document.getElementById('btn-clean-all-dead');
+
+  if (total === 0) {
+    if (btnResearchSel) btnResearchSel.style.display = 'none';
+    if (btnCleanSel) btnCleanSel.style.display = 'none';
+    if (btnResearchAll) btnResearchAll.style.display = 'none';
+    if (btnCleanAll) btnCleanAll.style.display = 'none';
+  } else if (selectedCount > 0) {
+    if (btnResearchSel) btnResearchSel.style.display = 'inline-block';
+    if (btnCleanSel) btnCleanSel.style.display = 'inline-block';
+    if (btnResearchAll) btnResearchAll.style.display = 'none';
+    if (btnCleanAll) btnCleanAll.style.display = 'none';
+  } else {
+    if (btnResearchSel) btnResearchSel.style.display = 'none';
+    if (btnCleanSel) btnCleanSel.style.display = 'none';
+    if (btnResearchAll) btnResearchAll.style.display = 'inline-block';
+    if (btnCleanAll) btnCleanAll.style.display = 'inline-block';
+  }
+}
+
+function onDeadLinkCheckChange(chk, idx) {
+  const item = ((scannerData && scannerData.dead_symlinks) || [])[idx];
+  if (!item) return;
+  if (chk.checked) {
+    selectedDeadPaths.add(item.path);
+  } else {
+    selectedDeadPaths.delete(item.path);
+  }
+  const row = chk.closest('tr');
+  if (row) row.classList.toggle('dead-row-selected', chk.checked);
+  updateDeadLinksSelectionUI();
+}
+
+function syncDeadCheckboxesUI(deadList) {
+  document.querySelectorAll('.sc-dead-chk').forEach(chk => {
+    const idx = parseInt(chk.dataset.idx, 10);
+    const item = deadList[idx];
+    const isChecked = Boolean(item && selectedDeadPaths.has(item.path));
+    chk.checked = isChecked;
+    const row = chk.closest('tr');
+    if (row) row.classList.toggle('dead-row-selected', isChecked);
+  });
+  updateDeadLinksSelectionUI();
+}
+
+function toggleAllDeadLinks(masterChk) {
+  const deadList = (scannerData && scannerData.dead_symlinks) || [];
+  if (masterChk && masterChk.checked) {
+    deadList.forEach(d => selectedDeadPaths.add(d.path));
+  } else {
+    selectedDeadPaths.clear();
+  }
+  syncDeadCheckboxesUI(deadList);
+}
+
+function toggleSelectAllDeadLinks() {
+  const deadList = (scannerData && scannerData.dead_symlinks) || [];
+  if (deadList.length === 0) return;
+  const allChecked = deadList.every(d => selectedDeadPaths.has(d.path));
+  if (allChecked) {
+    selectedDeadPaths.clear();
+  } else {
+    deadList.forEach(d => selectedDeadPaths.add(d.path));
+  }
+  syncDeadCheckboxesUI(deadList);
+}
+
 function renderDeadLinks(deadList) {
   const table = document.getElementById('dead-links-table');
   const tbody = document.getElementById('dead-links-tbody');
   const emptyMsg = document.getElementById('no-dead-links-msg');
-  const btnResearchAll = document.getElementById('btn-research-all');
-  const btnCleanAll = document.getElementById('btn-clean-all-dead');
+
+  const validPaths = new Set((deadList || []).map(d => d.path));
+  for (const p of Array.from(selectedDeadPaths)) {
+    if (!validPaths.has(p)) selectedDeadPaths.delete(p);
+  }
 
   if (!deadList || deadList.length === 0) {
+    selectedDeadPaths.clear();
     if (table) table.style.display = 'none';
     if (emptyMsg) emptyMsg.style.display = 'block';
-    if (btnResearchAll) btnResearchAll.style.display = 'none';
-    if (btnCleanAll) btnCleanAll.style.display = 'none';
+    updateDeadLinksSelectionUI();
     return;
   }
 
   if (table) table.style.display = 'table';
   if (emptyMsg) emptyMsg.style.display = 'none';
-  if (btnResearchAll) btnResearchAll.style.display = 'inline-block';
-  if (btnCleanAll) btnCleanAll.style.display = 'inline-block';
 
   tbody.innerHTML = deadList.map((item, idx) => {
+    const isChecked = selectedDeadPaths.has(item.path);
     let mediaBadge = `<span class="badge-tag unlinked">${esc(t('media_unknown'))}</span>`;
     let researchBtn = '';
     const mediaLinks = buildMediaLinksHtml(item);
@@ -324,7 +428,8 @@ function renderDeadLinks(deadList) {
       researchBtn = `<button type="button" class="btn-sec" style="color:#58a6ff;border-color:#58a6ff;font-size:11px;padding:4px 8px;display:inline-flex;align-items:center;gap:4px;" onclick="onSearchDeadLinkAlternative(${idx})" title="${esc(t('tip_search_alternative'))}"><span>🔍</span> <span>${esc(t('btn_search'))}</span></button>`;
     }
 
-    return `<tr>
+    return `<tr class="${isChecked ? 'dead-row-selected' : ''}">
+      <td style="text-align:center;vertical-align:middle;"><input type="checkbox" class="sc-dead-chk" data-idx="${idx}" ${isChecked ? 'checked' : ''} onchange="onDeadLinkCheckChange(this, ${idx})"></td>
       <td>${mediaBadge}</td>
       <td style="font-family:monospace;font-size:12px;word-break:break-all;">${esc(item.path)}</td>
       <td style="font-family:monospace;font-size:11px;color:#f85149;word-break:break-all;">${esc(item.target || t('missing_target'))}</td>
@@ -334,6 +439,8 @@ function renderDeadLinks(deadList) {
       </td>
     </tr>`;
   }).join('');
+
+  updateDeadLinksSelectionUI();
 }
 
 function onResearchDeadLinkClick(idx) {
@@ -456,44 +563,64 @@ async function cleanDeadSymlink(path) {
   }
 }
 
-async function researchAllDeadLinks() {
-  const matched = (scannerData.dead_symlinks || []).filter(d => d.media_type === 'radarr' || d.media_type === 'sonarr' || d.media_type === 'whisparr');
-  if (matched.length === 0) return alert(t('no_dead_arr'));
-  if (!confirm(t('confirm_research_all_dead', { n: matched.length }))) return;
-
-  const btn = document.getElementById('btn-research-all');
-  if (btn) { btn.disabled = true; btn.textContent = currentLang === 'en' ? 'Processing...' : 'Traitement en cours...'; }
+async function executeBatchResearchDeadLinks(paths, btnId) {
+  const btn = document.getElementById(btnId);
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = currentLang === 'en' ? 'Processing...' : 'Traitement en cours...';
+  }
 
   try {
-    const res = await fetch('/api/scanner/research_all_dead', { method: 'POST' });
+    const fetchOpts = paths
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths }) }
+      : { method: 'POST' };
+    const res = await fetch('/api/scanner/research_all_dead', fetchOpts);
     const data = await res.json();
+    if (paths) {
+      paths.forEach(p => selectedDeadPaths.delete(p));
+    } else {
+      selectedDeadPaths.clear();
+    }
     alert(data.message || (currentLang === 'en' ? `${data.count} search(es) retriggered!` : `${data.count} recherche(s) relancée(s) !`));
-    loadScannerData();
+    await loadScannerData();
   } catch (e) {
     alert((currentLang === 'en' ? 'Error: ' : 'Erreur : ') + e);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = t('btn_research_all'); }
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+    updateDeadLinksSelectionUI();
   }
 }
 
-async function cleanAllDeadSymlinks() {
-  const total = (scannerData.dead_symlinks || []).length;
-  if (total === 0) return alert(t('no_dead_to_delete'));
-  if (!confirm(t('confirm_clean_all_dead', { n: total }))) return;
-
-  const arrItems = (scannerData.dead_symlinks || []).filter(d => d.media_type === 'radarr' || d.media_type === 'sonarr');
+async function executeBatchCleanDeadSymlinks(paths, arrItemsCount, btnId) {
   let deleteFromArr = false;
-  if (arrItems.length > 0) {
-    deleteFromArr = confirm(t('confirm_delete_from_arr', { n: arrItems.length }));
+  if (arrItemsCount > 0) {
+    deleteFromArr = confirm(t('confirm_delete_from_arr', { n: arrItemsCount }));
+  }
+
+  const btn = document.getElementById(btnId);
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = currentLang === 'en' ? 'Purging...' : 'Purge en cours...';
   }
 
   try {
+    const body = paths ? { paths, delete_from_arr: deleteFromArr } : { delete_from_arr: deleteFromArr };
     const res = await fetch('/api/scanner/clean_dead_symlinks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ delete_from_arr: deleteFromArr })
+      body: JSON.stringify(body)
     });
     const data = await res.json();
+    if (paths) {
+      paths.forEach(p => selectedDeadPaths.delete(p));
+    } else {
+      selectedDeadPaths.clear();
+    }
     let msg = currentLang === 'en' ? `${data.deleted} dead link(s) purged on disk!` : `${data.deleted} lien(s) mort(s) purgé(s) sur le disque !`;
     if (data.deleted_ad > 0) {
       msg += currentLang === 'en' ? `\n${data.deleted_ad} orphaned magnet(s) purged on provider.` : `\n${data.deleted_ad} magnet(s) orphelin(s) purgé(s) sur le fournisseur.`;
@@ -502,10 +629,55 @@ async function cleanAllDeadSymlinks() {
       msg += currentLang === 'en' ? `\n${data.deleted_arr} media deleted in Radarr / Sonarr.` : `\n${data.deleted_arr} média(s) supprimé(s) dans Radarr / Sonarr.`;
     }
     alert(msg);
-    loadScannerData();
+    await loadScannerData();
   } catch (e) {
     alert((currentLang === 'en' ? 'Error: ' : 'Erreur : ') + e);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+    updateDeadLinksSelectionUI();
   }
+}
+
+async function researchSelectedDeadLinks() {
+  const deadList = (scannerData && scannerData.dead_symlinks) || [];
+  const selectedItems = deadList.filter(d => selectedDeadPaths.has(d.path));
+  if (selectedItems.length === 0) return alert(t('no_dead_selected'));
+
+  const matched = selectedItems.filter(isDeadItemArrMatched);
+  if (matched.length === 0) return alert(t('no_selected_dead_arr'));
+  if (!confirm(t('confirm_research_selected_dead', { n: matched.length }))) return;
+
+  await executeBatchResearchDeadLinks(matched.map(d => d.path), 'btn-research-selected');
+}
+
+async function cleanSelectedDeadSymlinks() {
+  const deadList = (scannerData && scannerData.dead_symlinks) || [];
+  const selectedItems = deadList.filter(d => selectedDeadPaths.has(d.path));
+  if (selectedItems.length === 0) return alert(t('no_dead_selected'));
+  if (!confirm(t('confirm_clean_selected_dead', { n: selectedItems.length }))) return;
+
+  const arrItemsCount = selectedItems.filter(isDeadItemArrMatched).length;
+  await executeBatchCleanDeadSymlinks(selectedItems.map(d => d.path), arrItemsCount, 'btn-clean-selected-dead');
+}
+
+async function researchAllDeadLinks() {
+  const matched = (scannerData.dead_symlinks || []).filter(isDeadItemArrMatched);
+  if (matched.length === 0) return alert(t('no_dead_arr'));
+  if (!confirm(t('confirm_research_all_dead', { n: matched.length }))) return;
+
+  await executeBatchResearchDeadLinks(null, 'btn-research-all');
+}
+
+async function cleanAllDeadSymlinks() {
+  const deadList = scannerData.dead_symlinks || [];
+  if (deadList.length === 0) return alert(t('no_dead_to_delete'));
+  if (!confirm(t('confirm_clean_all_dead', { n: deadList.length }))) return;
+
+  const arrItemsCount = deadList.filter(isDeadItemArrMatched).length;
+  await executeBatchCleanDeadSymlinks(null, arrItemsCount, 'btn-clean-all-dead');
 }
 
 

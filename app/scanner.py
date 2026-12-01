@@ -1006,7 +1006,7 @@ class ScannerService:
         target_paths: Optional[List[str]] = None,
         delete_from_arr: bool = False
     ) -> Dict[str, Any]:
-        paths_to_clean = target_paths if target_paths else [d["path"] for d in self.dead_symlinks]
+        paths_to_clean = target_paths if target_paths is not None else [d["path"] for d in self.dead_symlinks]
         dead_map = {d["path"]: d for d in self.dead_symlinks}
         deleted_local = 0
 

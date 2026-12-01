@@ -9,6 +9,19 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.10] — 2026-12-01
+
+### Ajouté
+- **Sélection par cases à cocher des liens morts (Médiathèque & Liens)** :
+  - Ajout d'une colonne de cases à cocher dans le tableau des liens morts locaux (`#dead-links-table`) avec case maître en en-tête (`#dead-chk-all`) et bouton `☑ Tout cocher` / `☐ Tout décocher` (`#btn-select-all-dead`).
+  - Ajout des actions ciblées sur les éléments sélectionnés : **Purger la sélection (N)** (avec option de suppression associée dans Radarr / Sonarr / Whisparr et purge des magnets orphelins) et **Relancer sélection dans *arr & Purger (N)**.
+  - Support complet du ciblage par chemins (`paths`) sur l'endpoint `POST /api/scanner/research_all_dead` et protection de `clean_dead_symlinks` contre les listes vides.
+  - Surlignage visuel des lignes sélectionnées et conservation de la sélection lors des rafraîchissements, avec traductions complètes FR/EN.
+
+### Amélioré
+- **Menu de navigation mobile en liste verticale** :
+  - Simplification et modernisation de la barre de navigation sur smartphone (`<= 820px`) : au clic sur `☰ Menu`, les onglets se déploient proprement en liste verticale directement sous la barre supérieure, sans panneau latéral défilant ni bouton de disposition mobile superflu (la disposition *En haut* / *Sur le côté* reste dédiée aux grands écrans).
+
 ## [2.19.9] — 2026-11-30
 
 ### Ajouté

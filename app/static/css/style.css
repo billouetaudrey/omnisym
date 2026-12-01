@@ -1356,6 +1356,9 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 }
 
 .table-responsive { width: 100%; overflow-x: auto; }
+#dead-links-table tbody tr.dead-row-selected {
+  background: rgba(88, 166, 255, 0.08);
+}
 
 /* Accordion Magnets List */
 .magnets-accordion-list { display: flex; flex-direction: column; gap: 8px; }

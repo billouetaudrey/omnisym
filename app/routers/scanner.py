@@ -93,8 +93,15 @@ async def trigger_research(payload: Dict[str, Any] = Body(...)):
 
 
 @router.post("/research_all_dead")
-async def research_all_dead():
-    matched_dead = [d for d in scanner_service.dead_symlinks if d.get("media_id")]
+async def research_all_dead(payload: Dict[str, Any] = Body(default={})):
+    target_paths = payload.get("paths")
+    if target_paths is not None:
+        path_set = set(target_paths)
+        candidates = [d for d in scanner_service.dead_symlinks if d.get("path") in path_set]
+    else:
+        candidates = scanner_service.dead_symlinks
+
+    matched_dead = [d for d in candidates if d.get("media_id")]
     if not matched_dead:
         return JSONResponse({"status": "warning", "message": "Aucun lien mort associé à une instance *arr"})
 

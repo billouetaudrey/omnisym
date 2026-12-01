@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.10] — 2026-12-01
+
+### Added
+- **Dead Links Checkbox Selection & Batch Actions (Library & Links)**:
+  - Added individual row checkboxes and a select-all header checkbox (`#dead-chk-all`) in `#dead-links-table`, along with a `☑ Select all` / `☐ Uncheck all` toggle button (`#btn-select-all-dead`).
+  - Added targeted batch actions for checked dead links: **Purge selected (N)** (with optional removal in Radarr / Sonarr / Whisparr and orphaned provider magnets cleanup) and **Retrigger selected in *arr & Purge (N)**.
+  - Added optional `paths` filtering on `POST /api/scanner/research_all_dead` and guarded `clean_dead_symlinks` against accidental full wipe on empty path lists.
+  - Added visual row highlighting (`.dead-row-selected`), selection preservation across refreshes, and full EN/FR translations.
+
+### Improved
+- **Clean Vertical Mobile Navigation Menu**:
+  - Streamlined smartphone navigation (`<= 820px`): tapping `☰ Menu` expands navigation tabs cleanly in a vertical list directly beneath the topbar without sliding drawers or redundant mobile layout switches (desktop Top/Side layout setting remains dedicated to larger screens).
+
 ## [2.19.9] — 2026-11-30
 
 ### Added
