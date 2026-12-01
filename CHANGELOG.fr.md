@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.16] — 2026-12-01
+
+### Amélioré
+- **Surveillance disque étendue aux dossiers de Médiathèque et Services `*arr`** :
+  - [`get_disk_usage_info()`](app/storage.py) inspecte désormais aussi les disques utilisés par `media_scan_paths` et les sous-chemins absolus configurés dans *Services* (dédupliqués par système de fichiers `st_dev`).
+  - Exclusion automatique des montages cloud `rclone` (`fuse.rclone` / `rclone_mount_dir`) via `_is_rclone_mount()` pour éviter de fausser les mesures et alertes.
+
 ## [2.19.15] — 2026-12-01
 
 ### Ajouté

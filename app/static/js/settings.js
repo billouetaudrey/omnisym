@@ -434,7 +434,9 @@ function renderSystemDiskSpace(diskData, useInputThreshold = true) {
     const totalStr = typeof formatSize === 'function' ? formatSize(v.total_bytes || 0) : `${v.total_gb} ${unitGb}`;
     const freeBadgeTxt = typeof t === 'function' ? t('disk_free_label', { size: freeStr }) : `${freeStr} libre`;
     const usedTotTxt = typeof t === 'function' ? t('disk_used_total_label', { used: usedStr, total: totalStr }) : `Utilisé : ${usedStr} / ${totalStr}`;
-    const pathsStr = Array.isArray(v.paths) && v.paths.length > 0 ? v.paths.join(' • ') : (v.path || '');
+    const allPaths = Array.isArray(v.paths) && v.paths.length > 0 ? v.paths : [v.path || ''];
+    const pathsStr = allPaths.length > 2 ? `${allPaths.slice(0, 2).join(' • ')} (+${allPaths.length - 2})` : allPaths.join(' • ');
+    const pathsTitle = allPaths.join('\n');
     const pct = Math.max(0, Math.min(100, Number(v.used_pct || 0)));
 
     return `
@@ -442,7 +444,7 @@ function renderSystemDiskSpace(diskData, useInputThreshold = true) {
         <div class="disk-vol-top">
           <div>
             <div class="disk-vol-title">${esc(getDiskRoleLabel(v))}</div>
-            <div class="disk-vol-paths">${esc(pathsStr)}</div>
+            <div class="disk-vol-paths" title="${esc(pathsTitle)}">${esc(pathsStr)}</div>
           </div>
           <span class="disk-vol-badge ${statusCls}">${isLow ? '⚠️ ' : ''}${esc(freeBadgeTxt)}</span>
         </div>

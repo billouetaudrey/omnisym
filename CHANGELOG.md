@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.16] — 2026-12-01
+
+### Improved
+- **Extended Disk Monitoring to Media Library & `*arr` Service Paths**:
+  - `get_disk_usage_info()` now also monitors distinct storage volumes used by `media_scan_paths` and absolute *Services* subpaths (deduplicated per filesystem `st_dev`).
+  - Automatically skips `rclone` cloud mounts (`fuse.rclone` / `rclone_mount_dir`) via `_is_rclone_mount()` to prevent false readings and alerts.
+
 ## [2.19.15] — 2026-12-01
 
 ### Added

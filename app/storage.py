@@ -614,10 +614,58 @@ def _resolve_existing_path(raw_path: str) -> Optional[Path]:
         return None
 
 
+def _is_rclone_mount(resolved: Path, rclone_mount_dir: str) -> bool:
+    """Vérifie si un chemin correspond à un montage rclone/cloud (à exclure de la surveillance disque)."""
+    try:
+        resolved_real = resolved.resolve()
+    except Exception:
+        resolved_real = resolved
+
+    if rclone_mount_dir:
+        try:
+            rclone_resolved = _resolve_existing_path(rclone_mount_dir)
+            if rclone_resolved is not None:
+                rclone_real = rclone_resolved.resolve()
+                if resolved_real == rclone_real or rclone_real in resolved_real.parents:
+                    return True
+                if os.stat(resolved_real).st_dev == os.stat(rclone_real).st_dev:
+                    # Même st_dev que le montage rclone uniquement si différent de '/'
+                    if resolved_real != Path("/"):
+                        return True
+        except Exception:
+            pass
+
+    proc_mounts = Path("/proc/mounts")
+    if proc_mounts.is_file():
+        try:
+            target_str = str(resolved_real)
+            best_len = -1
+            best_fstype = ""
+            with proc_mounts.open("r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) < 3:
+                        continue
+                    mnt_point = parts[1].replace("\\040", " ")
+                    fstype = parts[2].lower()
+                    if target_str == mnt_point or (
+                        mnt_point == "/" or target_str.startswith(mnt_point.rstrip("/") + "/")
+                    ):
+                        if len(mnt_point) > best_len:
+                            best_len = len(mnt_point)
+                            best_fstype = fstype
+            if best_fstype in ("fuse.rclone", "rclone"):
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def get_disk_usage_info(threshold_gb: Optional[float] = None) -> Dict[str, Any]:
     """
     Mesure l'espace disque libre et utilisé sur les volumes de stockage utilisés par OmniSym
-    (dossier DL principal, dossier DDL et dossier de données/état), dédupliqués par système de fichiers.
+    (dossier DL principal, dossier DDL, données/état, services à chemin absolu et dossiers de médiathèque),
+    dédupliqués par système de fichiers et en excluant les montages rclone/cloud.
     """
     if threshold_gb is None:
         raw_thresh = settings_db.get("disk_free_threshold_gb", 20.0)
@@ -631,12 +679,27 @@ def get_disk_usage_info(threshold_gb: Optional[float] = None) -> Dict[str, Any]:
     dl_dir = str(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL").strip()
     ddl_dir = str(settings_db.get("ddl_download_dir") or "/mnt/virtual/Medias/DL/DDL").strip()
     data_dir = str(STATE_FILE.parent)
+    rclone_dir = str(settings_db.get("rclone_mount_dir") or "").strip()
 
-    candidates = [
+    candidates: List[Tuple[str, str, str]] = [
         ("download_base", "Dossier Téléchargements (DL)", dl_dir),
         ("ddl_dir", "Dossier DDL", ddl_dir),
         ("data_dir", "Données & Cache OmniSym", data_dir),
     ]
+
+    services_cfg = settings_db.get("services") or {}
+    if isinstance(services_cfg, dict):
+        for svc_cfg in services_cfg.values():
+            if isinstance(svc_cfg, dict):
+                subp = str(svc_cfg.get("subpath") or "").strip()
+                if subp.startswith("/"):
+                    candidates.append(("service_path", "Dossier Service (*arr)", subp))
+
+    media_paths_raw = str(settings_db.get("media_scan_paths") or "")
+    for mp in media_paths_raw.split(","):
+        mp_clean = mp.strip()
+        if mp_clean:
+            candidates.append(("media_path", "Médiathèque", mp_clean))
 
     volumes: List[Dict[str, Any]] = []
     seen_devs: Dict[int, Dict[str, Any]] = {}
@@ -648,15 +711,19 @@ def get_disk_usage_info(threshold_gb: Optional[float] = None) -> Dict[str, Any]:
         resolved = _resolve_existing_path(raw_p)
         if resolved is None:
             continue
+        if _is_rclone_mount(resolved, rclone_dir):
+            continue
         try:
             st = os.stat(resolved)
             dev_id = int(st.st_dev)
             if dev_id in seen_devs:
                 existing = seen_devs[dev_id]
-                if raw_p not in existing["paths"]:
-                    existing["paths"].append(raw_p)
                 if role not in existing["roles"]:
                     existing["roles"].append(role)
+                # Conserver une liste concise de chemins pour éviter le bruit sur un pool partagé
+                if role != "media_path" or "media_path" in existing["roles"][:1]:
+                    if raw_p not in existing["paths"]:
+                        existing["paths"].append(raw_p)
                 continue
 
             usage = shutil.disk_usage(resolved)

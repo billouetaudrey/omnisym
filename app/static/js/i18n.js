@@ -514,6 +514,8 @@ const TRANSLATIONS = {
     disk_role_download_base: "Dossier Téléchargements (DL)",
     disk_role_ddl_dir: "Dossier DDL",
     disk_role_data_dir: "Données & Cache OmniSym",
+    disk_role_service_path: "Dossier Service (*arr)",
+    disk_role_media_path: "Médiathèque",
     tg_test_ok: "Notification de test reçue avec succès !",
     tg_test_err: "Échec de l'envoi vers Telegram.",
 
@@ -1159,6 +1161,8 @@ const TRANSLATIONS = {
     disk_role_download_base: "Downloads Folder (DL)",
     disk_role_ddl_dir: "DDL Folder",
     disk_role_data_dir: "OmniSym Data & Cache",
+    disk_role_service_path: "*arr Service Folder",
+    disk_role_media_path: "Media Library",
     tg_test_ok: "Test notification received successfully!",
     tg_test_err: "Telegram sending failed.",
 
