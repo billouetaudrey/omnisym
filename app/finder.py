@@ -2,20 +2,24 @@ import asyncio
 import base64
 import html
 import json
+import math
 import os
 import re
+import threading
 import time
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
-from urllib.parse import parse_qs, quote_plus, unquote, urljoin, urlparse
+from urllib.parse import parse_qs, quote_plus, unquote, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 from bs4 import BeautifulSoup
 from ddgs import DDGS
 
 from app.config import logger
+
 
 def _get_finder_config_file() -> Path:
     env_val = os.getenv("STATE_FILE")
@@ -27,6 +31,7 @@ def _get_finder_config_file() -> Path:
 
 
 CONFIG_FILE = _get_finder_config_file()
+_TRAWL_SEMAPHORE = threading.Semaphore(2)
 
 AVAILABLE_ENGINES: List[Tuple[str, str]] = [
     ("duckduckgo", "DuckDuckGo"),
@@ -54,6 +59,8 @@ DEFAULT_TRACKERS: List[str] = [
 DEFAULT_FINDER_CONFIG: Dict[str, Any] = {
     "search_mode": "torrent",
     "site_filter": "rapidgator.net",
+    "rss_feeds": "",
+    "trawl_url": os.getenv("TRAWL_URL", "http://127.0.0.1:8191/v1"),
     "engines": ["lite", "yahoo", "yandex", "brave"],
     "safesearch": "off",
     "region": "fr-fr",
@@ -75,6 +82,97 @@ NOISE_WORDS: Set[str] = {
     "1080p", "720p", "2160p", "4k", "xxx", "ktr", "torrent", "magnet",
     "free", "online", "watch", "full", "hd"
 }
+
+DIRECT_HOSTER_DOMAINS: Set[str] = {
+    "rapidgator.net",
+    "rg.to",
+    "1fichier.com",
+    "turbobit.net",
+    "nitroflare.com",
+    "ddownload.com",
+    "katfile.com",
+    "uploadgig.com",
+    "fikper.com",
+    "filejoker.net",
+    "mega.nz",
+    "mediafire.com",
+    "mexashare.com",
+    "hitfile.net",
+    "keep2share.cc",
+    "k2s.cc",
+    "tezfiles.com",
+}
+
+_HOSTER_URL_PATTERN = re.compile(
+    r"https?://(?:[\w-]+\.)*(?:"
+    + "|".join(re.escape(d) for d in sorted(DIRECT_HOSTER_DOMAINS, key=len, reverse=True))
+    + r")/[^\s\"'<>]+",
+    flags=re.I,
+)
+
+
+def parse_site_domains(site_filter: str) -> List[str]:
+    """Découpe une liste de domaines séparés par virgules/espaces en noms d'hôtes normalisés."""
+    domains: List[str] = []
+    for part in re.split(r"[,;\s]+", site_filter or ""):
+        dom = part.strip().lower()
+        if not dom:
+            continue
+        if dom.startswith("site:"):
+            dom = dom[5:].strip()
+        if "://" in dom:
+            dom = urlparse(dom).netloc.lower()
+        else:
+            dom = dom.split("/", 1)[0]
+        dom = dom.lstrip(".")
+        if dom.startswith("www."):
+            dom = dom[4:]
+        if dom and dom not in domains:
+            domains.append(dom)
+    return domains
+
+
+def _url_matches_domain(url: str, domain: str) -> bool:
+    dom = domain.lower().lstrip(".")
+    if dom.startswith("www."):
+        dom = dom[4:]
+    try:
+        host = urlparse(url).netloc.lower()
+        if ":" in host:
+            host = host.split(":", 1)[0]
+    except Exception:
+        host = ""
+    if not host:
+        return dom in url.lower()
+    if host == dom or host.endswith("." + dom):
+        return True
+    if dom == "rapidgator.net" and (host == "rg.to" or host.endswith(".rg.to")):
+        return True
+    return False
+
+
+def _is_direct_hoster_url(url: str) -> bool:
+    if re.search(r"^https?://(?:www\.)?(?:k2s\.cc|keep2share\.cc)/preview/", url, flags=re.I):
+        return False
+    return any(_url_matches_domain(url, hd) for hd in DIRECT_HOSTER_DOMAINS)
+
+
+def extract_direct_links_from_text(text: str) -> Tuple[List[str], List[str]]:
+    """Extrait d'un texte brut (extrait moteur ou HTML) les URL d'hébergeurs directs et magnets complets."""
+    if not text:
+        return [], []
+    clean_text = html.unescape(text)
+    hosters: List[str] = []
+    for raw_u in _HOSTER_URL_PATTERN.findall(clean_text):
+        u = raw_u.rstrip(".,;:)]\"'<>")
+        if u and u not in hosters:
+            hosters.append(u)
+    magnets: List[str] = []
+    for raw_m in re.findall(r"""magnet:\?xt=urn:btih:[a-zA-Z0-9]{32,40}[^\s"'<>]*""", clean_text, flags=re.I):
+        m = enrich_magnet_trackers(raw_m.rstrip(".,;:)]\"'<>"))
+        if m and m not in magnets:
+            magnets.append(m)
+    return hosters, magnets
 
 
 def load_finder_config() -> Dict[str, Any]:
@@ -149,7 +247,7 @@ def canonical_url_key(url: str) -> str:
         btih = extract_btih_from_magnet(url)
         if btih:
             return f"btih:{btih}"
-    m = re.search(r"rapidgator\.net/file/([a-f0-9]{16,64})", url, flags=re.I)
+    m = re.search(r"(?:rapidgator\.net|rg\.to)/file/([a-f0-9]{16,64})", url, flags=re.I)
     if m:
         return f"rg:{m.group(1).lower()}"
     return url.strip().rstrip("/").lower()
@@ -256,7 +354,6 @@ def run_parallel_engine_queries(
 
     tasks = [(backend, q) for backend in active_engines for q in queries]
 
-    # Limité à 3 workers simultanés pour éviter les blocages / connection reset
     with ThreadPoolExecutor(max_workers=min(3, max(1, len(tasks)))) as executor:
         futures = [
             executor.submit(query_single_engine, backend, q, safesearch, safe_region, max_results)
@@ -419,6 +516,11 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
 
 
 def check_link(item: Dict[str, Any], timeout: int, user_agent: str) -> Dict[str, Any]:
+    if item.get("kind") == "source_page":
+        item["alive"] = True
+        item["verified"] = True
+        return item
+
     url = item["url"]
     if url.lower().startswith("magnet:?"):
         item["alive"] = True
@@ -497,16 +599,548 @@ def check_link(item: Dict[str, Any], timeout: int, user_agent: str) -> Dict[str,
         return item
 
 
+def _detect_cloudflare_or_block(status_code: int, html_text: str = "") -> Optional[str]:
+    lower = (html_text or "").lower()
+    cf_markers = (
+        "just a moment...",
+        "attention required! | cloudflare",
+        "challenges.cloudflare.com",
+        "cf-browser-verification",
+        "/cdn-cgi/styles/cf.errors.css",
+    )
+    is_cf = any(m in lower for m in cf_markers)
+    if is_cf:
+        return f"Protégé Cloudflare (HTTP {status_code})" if status_code >= 400 else "Protégé Cloudflare"
+    if status_code in (403, 429, 503):
+        return f"Accès protégé (HTTP {status_code})"
+    if status_code >= 400:
+        return f"HTTP {status_code}"
+    return None
+
+
+def _fetch_html_via_trawl(page_url: str, trawl_url: str, max_timeout_sec: int = 45) -> Tuple[Optional[str], Optional[str]]:
+    """Récupère le HTML rendu d'une page via l'instance locale Trawl."""
+    if not trawl_url:
+        return None, None
+    payload = {
+        "cmd": "request.get",
+        "url": page_url,
+        "maxTimeout": max_timeout_sec * 1000,
+    }
+    try:
+        with _TRAWL_SEMAPHORE:
+            resp = requests.post(trawl_url, json=payload, timeout=max_timeout_sec + 10)
+        if resp.status_code >= 400:
+            return None, f"Trawl HTTP {resp.status_code}"
+        data = resp.json()
+        if data.get("status") != "ok":
+            return None, data.get("message") or "Échec Trawl"
+        sol = data.get("solution") or {}
+        sol_status = int(sol.get("status") or 200)
+        raw_html = sol.get("response") or ""
+        block = _detect_cloudflare_or_block(sol_status, raw_html)
+        if block:
+            return None, block
+        if not raw_html:
+            return None, "Réponse Trawl vide"
+        return raw_html, None
+    except Exception as exc:
+        logger.debug(f"Trawl fallback échoué pour {page_url}: {exc}")
+        return None, f"Trawl ({type(exc).__name__})"
+
+
+def _make_source_page_item(page_item: Dict[str, Any], status_label: str, title: Optional[str] = None) -> Dict[str, Any]:
+    page_url = page_item["url"]
+    return {
+        "url": page_url,
+        "kind": "source_page",
+        "is_source_page": True,
+        "source_origin": page_item.get("source_origin", ""),
+        "thumbnail": page_item.get("thumbnail", ""),
+        "detected_name": (title or page_item.get("title") or page_url).strip(),
+        "title": (title or page_item.get("title") or "").strip(),
+        "snippet": page_item.get("snippet", ""),
+        "engines": list(page_item.get("engines", [])),
+        "source_url": page_url,
+        "alive": True,
+        "verified": True,
+        "status": status_label,
+    }
+
+
+def _extract_links_from_html(
+    raw_html: str,
+    page_url: str,
+    fallback_title: str,
+    engines: List[str],
+    thumbnail: str = "",
+    source_origin: str = "",
+) -> Tuple[List[Dict[str, Any]], str]:
+    """Extrait les liens hébergeurs/torrents/magnets d'un HTML en priorisant #download."""
+    soup = BeautifulSoup(raw_html, "html.parser")
+    real_title = soup.title.string.strip() if (soup.title and soup.title.string) else fallback_title
+    real_title = re.sub(r"\s*\|\s*NABLOG.*$", "", real_title, flags=re.I).strip() or fallback_title
+
+    extracted: List[Dict[str, Any]] = []
+    seen_keys: Set[str] = set()
+
+    dl_container = soup.find("div", id="download")
+    scopes = [dl_container, soup] if dl_container is not None else [soup]
+
+    for scope in scopes:
+        for a_tag in scope.find_all("a", href=True):
+            href = urljoin(page_url, a_tag["href"].strip())
+            if _is_direct_hoster_url(href):
+                k = canonical_url_key(href)
+                if k not in seen_keys:
+                    seen_keys.add(k)
+                    link_txt = a_tag.get_text(" ", strip=True)
+                    extracted.append({
+                        "url": href,
+                        "kind": "hoster",
+                        "source_origin": source_origin,
+                        "thumbnail": thumbnail,
+                        "detected_name": extract_filename_from_url(href) or real_title or link_txt or href,
+                        "title": real_title,
+                        "snippet": f"Trouvé sur : {page_url}",
+                        "engines": engines,
+                        "source_url": page_url,
+                    })
+            elif re.search(r"\.torrent(?:\?|$)", href, flags=re.I):
+                k = canonical_url_key(href)
+                if k not in seen_keys:
+                    seen_keys.add(k)
+                    link_txt = a_tag.get_text(" ", strip=True)
+                    extracted.append({
+                        "url": href,
+                        "kind": "torrent",
+                        "source_origin": source_origin,
+                        "thumbnail": thumbnail,
+                        "detected_name": extract_filename_from_url(href) or link_txt or real_title,
+                        "title": real_title,
+                        "snippet": f"Trouvé sur : {page_url}",
+                        "engines": engines,
+                        "source_url": page_url,
+                    })
+
+        scope_html = str(scope)
+        html_hosters, html_magnets = extract_direct_links_from_text(scope_html)
+        for u in html_hosters:
+            k = canonical_url_key(u)
+            if k not in seen_keys:
+                seen_keys.add(k)
+                extracted.append({
+                    "url": u,
+                    "kind": "hoster",
+                    "source_origin": source_origin,
+                    "thumbnail": thumbnail,
+                    "detected_name": extract_filename_from_url(u) or real_title or u,
+                    "title": real_title,
+                    "snippet": f"Trouvé sur : {page_url}",
+                    "engines": engines,
+                    "source_url": page_url,
+                })
+        for m in html_magnets:
+            k = canonical_url_key(m)
+            if k not in seen_keys:
+                seen_keys.add(k)
+                extracted.append({
+                    "url": m,
+                    "kind": "magnet",
+                    "source_origin": source_origin,
+                    "thumbnail": thumbnail,
+                    "detected_name": parse_magnet_name(m) or real_title or "Magnet",
+                    "title": real_title,
+                    "snippet": f"Trouvé sur : {page_url}",
+                    "engines": engines,
+                    "source_url": page_url,
+                    "alive": True,
+                    "verified": True,
+                    "status": "Magnet OK",
+                })
+
+        if extracted and scope is dl_container:
+            break
+
+    return extracted, real_title
+
+
+def extract_from_source_page(
+    page_item: Dict[str, Any],
+    query: str,
+    timeout: int,
+    user_agent: str,
+    trawl_url: str = "",
+) -> List[Dict[str, Any]]:
+    """
+    Analyse une page issue d'une recherche site:<source> ou d'un flux RSS :
+    - Cas 1 : extrait les liens DDL/magnets/torrents depuis l'extrait, le HTML direct ou via Trawl.
+    - Cas 2 : si la page reste inaccessible ou sans lien, retourne la page source cliquable.
+    """
+    page_url = page_item["url"]
+    engines = list(page_item.get("engines", []))
+    page_title = (page_item.get("title") or "").strip()
+    snippet = page_item.get("snippet") or ""
+    thumbnail = page_item.get("thumbnail") or ""
+    source_origin = page_item.get("source_origin") or ""
+
+    if page_url.lower().startswith("magnet:?") or _is_direct_hoster_url(page_url):
+        kind = "magnet" if page_url.lower().startswith("magnet:?") else "hoster"
+        return [{
+            "url": enrich_magnet_trackers(page_url) if kind == "magnet" else page_url,
+            "kind": kind,
+            "source_origin": source_origin,
+            "thumbnail": thumbnail,
+            "detected_name": extract_filename_from_url(page_url) or page_title or page_url,
+            "title": page_title,
+            "snippet": snippet,
+            "engines": engines,
+            "source_url": page_url,
+        }]
+
+    extracted: List[Dict[str, Any]] = []
+    seen_keys: Set[str] = set()
+
+    snip_hosters, snip_magnets = extract_direct_links_from_text(f"{page_title} {snippet}")
+    for u in snip_hosters:
+        k = canonical_url_key(u)
+        if k not in seen_keys:
+            seen_keys.add(k)
+            extracted.append({
+                "url": u,
+                "kind": "hoster",
+                "source_origin": source_origin,
+                "thumbnail": thumbnail,
+                "detected_name": extract_filename_from_url(u) or page_title or u,
+                "title": page_title,
+                "snippet": f"Extrait moteur depuis : {page_url}",
+                "engines": engines,
+                "source_url": page_url,
+            })
+    for m in snip_magnets:
+        k = canonical_url_key(m)
+        if k not in seen_keys:
+            seen_keys.add(k)
+            extracted.append({
+                "url": m,
+                "kind": "magnet",
+                "source_origin": source_origin,
+                "thumbnail": thumbnail,
+                "detected_name": parse_magnet_name(m) or page_title or "Magnet",
+                "title": page_title,
+                "snippet": f"Extrait moteur depuis : {page_url}",
+                "engines": engines,
+                "source_url": page_url,
+                "alive": True,
+                "verified": True,
+                "status": "Magnet OK",
+            })
+
+    if extracted:
+        return extracted
+
+    headers = {
+        "User-Agent": user_agent,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,fr;q=0.8",
+    }
+
+    raw_html = ""
+    block_reason: Optional[str] = None
+
+    try:
+        resp = requests.get(page_url, headers=headers, timeout=timeout, allow_redirects=True)
+        raw_html = resp.text or ""
+        block_reason = _detect_cloudflare_or_block(resp.status_code, raw_html)
+    except Exception as exc:
+        block_reason = f"Accès direct impossible ({type(exc).__name__})"
+
+    if block_reason and trawl_url:
+        trawl_html, trawl_err = _fetch_html_via_trawl(page_url, trawl_url, max_timeout_sec=45)
+        if trawl_html:
+            raw_html = trawl_html
+            block_reason = None
+        elif trawl_err:
+            block_reason = trawl_err
+
+    if block_reason or not raw_html:
+        return [_make_source_page_item(page_item, block_reason or "Page source")]
+
+    extracted, real_title = _extract_links_from_html(
+        raw_html=raw_html,
+        page_url=page_url,
+        fallback_title=page_title,
+        engines=engines,
+        thumbnail=thumbnail,
+        source_origin=source_origin,
+    )
+
+    if extracted:
+        return extracted
+    return [_make_source_page_item(page_item, "Page source", real_title)]
+
+
+def parse_rss_feeds_list(rss_feeds: str) -> List[str]:
+    """Découpe une liste d'URLs de flux RSS séparées par des virgules ou retours à la ligne."""
+    urls: List[str] = []
+    for part in re.split(r"[,\r\n;]+", rss_feeds or ""):
+        u = part.strip()
+        if not u:
+            continue
+        if u.lower().startswith(("http://", "https://")) and u not in urls:
+            urls.append(u)
+    return urls
+
+
+def _build_rss_page_urls(base_url: str, max_pages: int = 3) -> List[str]:
+    """Génère la page 1 puis ?paged=2, ?paged=3 d'un flux RSS standard."""
+    urls = [base_url]
+    try:
+        parsed = urlparse(base_url)
+        qs = parse_qs(parsed.query, keep_blank_values=True)
+        for p in range(2, max_pages + 1):
+            qs_copy = dict(qs)
+            qs_copy["paged"] = [str(p)]
+            new_query = urlencode(qs_copy, doseq=True)
+            urls.append(urlunparse(parsed._replace(query=new_query)))
+    except Exception:
+        pass
+    return urls
+
+
+def _rss_title_matches(query: str, title: str) -> bool:
+    """Filtre un titre RSS selon les mots-clés de la requête."""
+    if not title:
+        return False
+    q_tokens = [t for t in re.findall(r"[a-z0-9]+", unquote(query or "").lower()) if len(t) > 1]
+    t_tokens = set(re.findall(r"[a-z0-9]+", unquote(title).lower()))
+    if not q_tokens:
+        return True
+    matched = sum(1 for t in q_tokens if t in t_tokens)
+    if len(q_tokens) <= 2:
+        return matched == len(q_tokens)
+    needed = max(2, math.ceil(0.70 * len(q_tokens)))
+    return matched >= needed or compute_similarity(query, title) >= 55
+
+
+def _extract_rss_thumbnail(item_el: Optional[ET.Element], content_html: str, desc_html: str, base_url: str) -> str:
+    """Extrait l'URL d'une miniature depuis <content:encoded>, <description> ou les balises media/enclosure."""
+    if item_el is not None:
+        for child in item_el:
+            tag_l = child.tag.lower()
+            if tag_l.endswith("thumbnail") or tag_l.endswith("content") or tag_l.endswith("enclosure"):
+                attr_url = (child.attrib.get("url") or "").strip()
+                attr_type = (child.attrib.get("type") or "").lower()
+                attr_med = (child.attrib.get("medium") or "").lower()
+                if attr_url and (tag_l.endswith("thumbnail") or attr_med == "image" or attr_type.startswith("image/")):
+                    full_u = urljoin(base_url, attr_url)
+                    if full_u.lower().startswith(("http://", "https://")):
+                        return full_u
+
+    combined_html = html.unescape(f"{content_html or ''}\n{desc_html or ''}")
+    if combined_html.strip():
+        try:
+            soup = BeautifulSoup(combined_html, "html.parser")
+            for img in soup.find_all("img"):
+                w = str(img.get("width") or "").strip()
+                h = str(img.get("height") or "").strip()
+                if w == "1" or h == "1":
+                    continue
+                src = str(img.get("src") or img.get("data-src") or img.get("data-lazy-src") or "").strip()
+                if not src or src.startswith("data:"):
+                    continue
+                full_u = urljoin(base_url, src)
+                if full_u.lower().startswith(("http://", "https://")):
+                    return full_u
+        except Exception:
+            pass
+    return ""
+
+
+def _parse_rss_xml_items(raw_xml: str) -> List[Dict[str, Any]]:
+    """Parse les <item> d'un flux RSS standard XML (ET avec repli BeautifulSoup)."""
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", raw_xml or "")
+    parsed_items: List[Dict[str, Any]] = []
+    try:
+        root = ET.fromstring(cleaned)
+        for item_el in root.findall(".//item"):
+            title = ""
+            link = ""
+            guid = ""
+            desc = ""
+            content = ""
+            for child in item_el:
+                tag_l = child.tag.lower()
+                txt = (child.text or "").strip()
+                if tag_l == "title":
+                    title = txt
+                elif tag_l == "link":
+                    link = txt
+                elif tag_l == "guid":
+                    guid = txt
+                elif tag_l == "description":
+                    desc = txt
+                elif tag_l.endswith("}encoded") or tag_l == "encoded":
+                    content = txt
+            parsed_items.append({
+                "el": item_el,
+                "title": html.unescape(title),
+                "link": (link or (guid if guid.lower().startswith(("http://", "https://")) else "")).strip(),
+                "description": desc,
+                "content": content,
+            })
+        return parsed_items
+    except ET.ParseError:
+        pass
+
+    try:
+        soup = BeautifulSoup(cleaned, "html.parser")
+        for item_tag in soup.find_all("item"):
+            title_t = item_tag.find("title")
+            link_t = item_tag.find("link")
+            guid_t = item_tag.find("guid")
+            desc_t = item_tag.find("description")
+            cont_t = item_tag.find(lambda tag: tag.name and tag.name.lower() in ("content:encoded", "encoded"))
+            link_val = link_t.get_text(strip=True) if link_t else ""
+            if not link_val and link_t and link_t.next_sibling:
+                cand = str(link_t.next_sibling).strip()
+                if cand.lower().startswith(("http://", "https://")):
+                    link_val = cand
+            if not link_val and guid_t:
+                g = guid_t.get_text(strip=True)
+                if g.lower().startswith(("http://", "https://")):
+                    link_val = g
+            parsed_items.append({
+                "el": None,
+                "title": html.unescape(title_t.get_text(" ", strip=True) if title_t else ""),
+                "link": link_val,
+                "description": desc_t.decode_contents() if desc_t else "",
+                "content": cont_t.decode_contents() if cont_t else "",
+            })
+    except Exception:
+        pass
+    return parsed_items
+
+
+def fetch_and_parse_rss_feed(
+    feed_url: str,
+    query: str,
+    timeout: int,
+    user_agent: str,
+    max_pages: int = 3,
+) -> Tuple[List[Dict[str, Any]], Optional[str], int]:
+    """
+    Interroge un flux RSS XML public (page 1 et ?paged=2, ?paged=3 si disponibles)
+    et filtre localement les <item> correspondant aux mots-clés de query.
+    """
+    headers = {
+        "User-Agent": user_agent,
+        "Accept": "application/rss+xml, application/xml, text/xml, */*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,fr;q=0.8",
+    }
+    feed_host = urlparse(feed_url).netloc.lower() or "RSS"
+    engine_lbl = f"RSS ({feed_host})"
+    results: List[Dict[str, Any]] = []
+    pages_fetched = 0
+
+    for page_idx, page_url in enumerate(_build_rss_page_urls(feed_url, max_pages=max_pages), start=1):
+        try:
+            resp = requests.get(page_url, headers=headers, timeout=timeout, allow_redirects=True)
+        except Exception as exc:
+            if page_idx == 1:
+                return [], f"Erreur réseau ({type(exc).__name__})", pages_fetched
+            break
+
+        raw_text = resp.text or ""
+        block_reason = _detect_cloudflare_or_block(resp.status_code, raw_text)
+        if block_reason:
+            if page_idx == 1:
+                return [], block_reason, pages_fetched
+            break
+
+        items = _parse_rss_xml_items(raw_text)
+        pages_fetched += 1
+        if not items:
+            if page_idx == 1 and "<rss" not in raw_text.lower() and "<feed" not in raw_text.lower():
+                return [], "Réponse non-XML", pages_fetched
+            break
+
+        for it in items:
+            title = it["title"]
+            link = it["link"]
+            if not link or not _rss_title_matches(query, title):
+                continue
+
+            content_html = it["content"]
+            desc_html = it["description"]
+            thumb = _extract_rss_thumbnail(it["el"], content_html, desc_html, link)
+
+            raw_text_snippet = BeautifulSoup(desc_html or content_html or "", "html.parser").get_text(" ", strip=True)
+            clean_snippet = re.sub(r"\s+", " ", raw_text_snippet).strip()
+            if len(clean_snippet) > 240:
+                clean_snippet = clean_snippet[:237] + "..."
+
+            direct_hosters, direct_magnets = extract_direct_links_from_text(f"{content_html}\n{desc_html}")
+            if direct_hosters or direct_magnets:
+                for u in direct_hosters:
+                    results.append({
+                        "url": u,
+                        "kind": "hoster",
+                        "source_origin": "rss",
+                        "thumbnail": thumb,
+                        "detected_name": extract_filename_from_url(u) or title or u,
+                        "title": title,
+                        "snippet": clean_snippet or f"Flux RSS : {link}",
+                        "engines": [engine_lbl],
+                        "source_url": link,
+                    })
+                for m in direct_magnets:
+                    results.append({
+                        "url": m,
+                        "kind": "magnet",
+                        "source_origin": "rss",
+                        "thumbnail": thumb,
+                        "detected_name": parse_magnet_name(m) or title or "Magnet",
+                        "title": title,
+                        "snippet": clean_snippet or f"Flux RSS : {link}",
+                        "engines": [engine_lbl],
+                        "source_url": link,
+                        "alive": True,
+                        "verified": True,
+                        "status": "Magnet OK",
+                    })
+            else:
+                results.append({
+                    "url": link,
+                    "kind": "source_page",
+                    "is_source_page": True,
+                    "source_origin": "rss",
+                    "thumbnail": thumb,
+                    "detected_name": title or link,
+                    "title": title,
+                    "snippet": clean_snippet or f"Article RSS : {feed_host}",
+                    "engines": [engine_lbl],
+                    "source_url": link,
+                    "alive": True,
+                    "verified": True,
+                    "status": "Flux RSS",
+                })
+
+    return results, None, pages_fetched
+
+
 def build_search_queries(query: str, mode: str, site_filter: str) -> Tuple[List[str], List[str]]:
     clean_q = query.strip()
     spaced_q = re.sub(r"[._-]+", " ", clean_q).strip()
 
     hoster_queries = []
     torrent_queries = []
+    domains = parse_site_domains(site_filter)
 
     if mode in ("hoster", "both"):
-        if site_filter:
-            hoster_queries.append(f"{clean_q} site:{site_filter}")
+        if domains:
+            for dom in domains:
+                hoster_queries.append(f"{clean_q} site:{dom}")
         else:
             hoster_queries.append(clean_q)
 
@@ -523,6 +1157,7 @@ def execute_finder_search(
     query: str,
     search_mode: str = "torrent",
     site_filter: str = "rapidgator.net",
+    rss_feeds: Optional[str] = None,
     engines: Optional[List[str]] = None,
     region: str = "fr-fr",
     safesearch: str = "off",
@@ -537,13 +1172,60 @@ def execute_finder_search(
     cfg = load_finder_config()
     ua = user_agent or cfg.get("user_agent") or DEFAULT_FINDER_CONFIG["user_agent"]
     active_engines = engines or cfg.get("engines") or DEFAULT_FINDER_CONFIG["engines"]
+    eff_rss_raw = rss_feeds if rss_feeds is not None else str(cfg.get("rss_feeds") or "")
+    rss_urls = parse_rss_feeds_list(eff_rss_raw)
+    trawl_url = str(cfg.get("trawl_url") or DEFAULT_FINDER_CONFIG["trawl_url"]).strip()
 
+    site_domains = parse_site_domains(site_filter)
     hoster_queries, torrent_queries = build_search_queries(query, search_mode, site_filter)
 
     merged_candidates: Dict[str, Dict[str, Any]] = {}
     engine_counts: Dict[str, int] = {}
     engine_errors: Dict[str, str] = {}
     pages_scanned = 0
+    source_pages_to_inspect: List[Dict[str, Any]] = []
+
+    def _merge_candidate(cand: Dict[str, Any]) -> None:
+        key = canonical_url_key(cand["url"])
+        if key not in merged_candidates:
+            merged_candidates[key] = cand
+        else:
+            existing = merged_candidates[key]
+            for eng in cand.get("engines", []):
+                if eng not in existing.get("engines", []):
+                    existing.setdefault("engines", []).append(eng)
+            if len(cand["url"]) > len(existing["url"]):
+                existing["url"] = cand["url"]
+            if len(cand.get("snippet", "")) > len(existing.get("snippet", "")):
+                existing["snippet"] = cand["snippet"]
+            if not existing.get("thumbnail") and cand.get("thumbnail"):
+                existing["thumbnail"] = cand["thumbnail"]
+            if not existing.get("source_origin") and cand.get("source_origin"):
+                existing["source_origin"] = cand["source_origin"]
+
+    if rss_urls and search_mode in ("hoster", "both"):
+        with ThreadPoolExecutor(max_workers=min(4, len(rss_urls))) as executor:
+            rss_futures = {
+                executor.submit(fetch_and_parse_rss_feed, r_url, query, timeout, ua, 3): r_url
+                for r_url in rss_urls
+            }
+            for fut in as_completed(rss_futures):
+                r_url = rss_futures[fut]
+                r_host = urlparse(r_url).netloc.lower() or r_url
+                try:
+                    rss_items, rss_err, rss_pages = fut.result()
+                    pages_scanned += rss_pages
+                    lbl = f"RSS ({r_host})"
+                    engine_counts[lbl] = engine_counts.get(lbl, 0) + len(rss_items)
+                    if rss_err:
+                        engine_errors[lbl] = rss_err
+                    for found_item in rss_items:
+                        if found_item.get("is_source_page") and trawl_url:
+                            source_pages_to_inspect.append(found_item)
+                        else:
+                            _merge_candidate(found_item)
+                except Exception as exc:
+                    engine_errors[f"RSS ({r_host})"] = str(exc)
 
     if hoster_queries:
         h_items, h_counts, h_errors = run_parallel_engine_queries(
@@ -554,12 +1236,38 @@ def execute_finder_search(
         engine_errors.update(h_errors)
 
         for item in h_items:
-            if site_filter and site_filter.lower() not in item["url"].lower():
+            if site_domains and not any(_url_matches_domain(item["url"], dom) for dom in site_domains):
                 continue
-            pages_scanned += 1
-            item["kind"] = "hoster"
-            key = canonical_url_key(item["url"])
-            merged_candidates[key] = item
+            if _is_direct_hoster_url(item["url"]) or item["url"].lower().startswith("magnet:?"):
+                pages_scanned += 1
+                item["kind"] = "magnet" if item["url"].lower().startswith("magnet:?") else "hoster"
+                _merge_candidate(item)
+            else:
+                source_pages_to_inspect.append(item)
+
+    if source_pages_to_inspect:
+        dedup_pages: Dict[str, Dict[str, Any]] = {}
+        for p in source_pages_to_inspect:
+            k = canonical_url_key(p["url"])
+            if k not in dedup_pages:
+                dedup_pages[k] = p
+        pages_list = list(dedup_pages.values())
+        pages_list.sort(
+            key=lambda p: (
+                0 if p.get("source_origin") == "rss" else 1,
+                -compute_similarity(query, f"{p.get('title', '')} {p['url']} {p.get('snippet', '')}"),
+            )
+        )
+        pages_to_check = pages_list[:max_pages_to_scrape]
+        pages_scanned += len(pages_to_check)
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = [
+                executor.submit(extract_from_source_page, page, query, timeout, ua, trawl_url)
+                for page in pages_to_check
+            ]
+            for fut in as_completed(futures):
+                for found_item in fut.result():
+                    _merge_candidate(found_item)
 
     if torrent_queries:
         t_pages, t_counts, t_errors = run_parallel_engine_queries(
@@ -585,16 +1293,7 @@ def execute_finder_search(
             ]
             for fut in as_completed(futures):
                 for found_item in fut.result():
-                    key = canonical_url_key(found_item["url"])
-                    if key not in merged_candidates:
-                        merged_candidates[key] = found_item
-                    else:
-                        existing = merged_candidates[key]
-                        for eng in found_item.get("engines", []):
-                            if eng not in existing.get("engines", []):
-                                existing.setdefault("engines", []).append(eng)
-                        if len(found_item["url"]) > len(existing["url"]):
-                            existing["url"] = found_item["url"]
+                    _merge_candidate(found_item)
 
     candidates_list = list(merged_candidates.values())
     checked_items = []
@@ -608,6 +1307,11 @@ def execute_finder_search(
                 checked_items.append(res)
     else:
         for item in candidates_list:
+            if item.get("kind") == "source_page":
+                item["alive"] = True
+                item["verified"] = True
+                checked_items.append(item)
+                continue
             url_name = extract_filename_from_url(item["url"])
             if url_name and not item.get("detected_name"):
                 item["detected_name"] = url_name
@@ -623,10 +1327,14 @@ def execute_finder_search(
         display_name = item.get("detected_name") or item.get("title") or item["url"]
         combined_text = f"{display_name} {item.get('title', '')} {item.get('snippet', '')} {item['url']}"
         score = compute_similarity(query, combined_text)
+        is_src_page = item.get("kind") == "source_page" or bool(item.get("is_source_page"))
 
         entry = {
             "url": item["url"],
             "kind": item.get("kind", "hoster"),
+            "is_source_page": is_src_page,
+            "source_origin": item.get("source_origin", ""),
+            "thumbnail": item.get("thumbnail", ""),
             "display_name": display_name,
             "snippet": item.get("snippet", ""),
             "similarity": score,
@@ -635,7 +1343,7 @@ def execute_finder_search(
             "engines": item.get("engines", []),
         }
 
-        if not item.get("alive", False):
+        if not item.get("alive", False) and not is_src_page:
             entry["reject_reason"] = item.get("status") or "Lien mort"
             rejected_results.append(entry)
         elif score < min_similarity:
@@ -644,7 +1352,7 @@ def execute_finder_search(
         else:
             final_results.append(entry)
 
-    final_results.sort(key=lambda x: x["similarity"], reverse=True)
+    final_results.sort(key=lambda x: (0 if not x.get("is_source_page") else 1, -x["similarity"]))
     rejected_results.sort(key=lambda x: x["similarity"], reverse=True)
 
     return {

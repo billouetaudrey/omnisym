@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.23">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.25">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
@@ -372,6 +372,20 @@
         </button>
       </div>
 
+      <!-- Sélecteur multi-sources (site:) & chips rapides -->
+      <div id="finder-sources-bar" style="margin-top:12px; padding:10px 12px; background:var(--bg-card); border:1px solid var(--border-muted); border-radius:8px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label for="finder_site_filter" style="font-size:12px; font-weight:600; color:var(--text-bright); white-space:nowrap;" data-i18n="finder_site_filter">Sources / Domaines (mode site:) :</label>
+          <input type="text" id="finder_site_filter" value="rapidgator.net" placeholder="Ex: rapidgator.net, 1fichier.com, turbobit.net, nitroflare.com" oninput="renderSourceChipsFor('finder_site_filter', 'finder-source-chips')" style="flex:1; min-width:220px; padding:6px 10px; font-size:12px;">
+          <button type="button" class="btn-sec" onclick="saveFinderDefaultSettings()" title="Enregistrer comme défaut" data-i18n-title="btn_save_finder_default" style="padding:6px 10px; font-size:12px;">💾</button>
+        </div>
+        <div id="finder-source-chips" class="source-chips-row"></div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-muted);">
+          <label for="finder_rss_feeds" style="font-size:12px; font-weight:600; color:var(--text-muted); white-space:nowrap;" data-i18n="finder_rss_feeds">📡 Flux RSS sources :</label>
+          <input type="text" id="finder_rss_feeds" value="" placeholder="Ex: https://exemple.com/feed/ (URLs séparées par des virgules)" data-i18n-placeholder="ph_finder_rss_feeds" style="flex:1; min-width:220px; padding:6px 10px; font-size:12px;">
+        </div>
+      </div>
+
       <!-- Options avancées repliables -->
       <details style="margin-top:14px; padding:10px 14px; background:var(--bg-card); border:1px solid var(--border-muted); border-radius:8px;">
         <summary style="cursor:pointer; font-size:13px; font-weight:600; color:var(--text-bright);" data-i18n="finder_adv_settings">
@@ -393,10 +407,6 @@
         </div>
 
         <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-top:14px;">
-          <div class="field" style="margin-bottom:0;">
-            <label style="font-size:12px;" data-i18n="finder_site_filter">Domaine hébergeur (mode site:)</label>
-            <input type="text" id="finder_site_filter" value="rapidgator.net" style="padding:6px 10px; font-size:12px;">
-          </div>
           <div class="field" style="margin-bottom:0;">
             <label style="font-size:12px;" data-i18n="finder_region">Région</label>
             <select id="finder_region" style="padding:6px 10px; font-size:12px;">
@@ -939,9 +949,16 @@
               <!-- Filtres, Hébergeur & Paramètres d'analyse -->
               <div class="grid" style="margin-top:12px;">
                 <div class="field">
-                  <label for="finder_site_filter_setting" data-i18n="finder_site_filter">Domaine hébergeur (mode site:)</label>
-                  <input type="text" id="finder_site_filter_setting" name="finder_site_filter" value="__FINDER_CFG_SITE_FILTER__" placeholder="Ex: rapidgator.net, 1fichier.com">
-                  <small class="hint" data-i18n="hint_finder_site_filter">Domaine cible utilisé par défaut pour les recherches de liens de téléchargement direct (DDL).</small>
+                  <label for="finder_site_filter_setting" data-i18n="finder_site_filter">Sources / Domaines (mode site:)</label>
+                  <input type="text" id="finder_site_filter_setting" name="finder_site_filter" value="__FINDER_CFG_SITE_FILTER__" placeholder="Ex: rapidgator.net, 1fichier.com, turbobit.net, nitroflare.com" oninput="renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips')">
+                  <div id="finder-setting-source-chips" class="source-chips-row"></div>
+                  <small class="hint" data-i18n="hint_finder_site_filter">Domaines cibles (séparés par des virgules) utilisés par défaut pour les recherches DDL &amp; sites sources.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_rss_feeds_setting" data-i18n="finder_rss_feeds">📡 Flux RSS sources (URLs séparées par des virgules)</label>
+                  <input type="text" id="finder_rss_feeds_setting" name="finder_rss_feeds" value="__FINDER_CFG_RSS_FEEDS__" placeholder="Ex: https://exemple.com/feed/ (URLs séparées par des virgules)" data-i18n-placeholder="ph_finder_rss_feeds">
+                  <small class="hint" data-i18n="hint_finder_rss_feeds">Flux XML publics interrogés en complément lors des recherches (pages 1 à 3) avec filtrage local par titre.</small>
                 </div>
 
                 <div class="field">
@@ -2141,12 +2158,12 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.24"></script>
+<script src="/static/js/i18n.js?v=2.19.26"></script>
 <script src="/static/js/queue.js?v=2.19.23"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
-<script src="/static/js/finder.js?v=2.19.18"></script>
+<script src="/static/js/finder.js?v=2.19.26"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
 <script src="/static/js/updater.js?v=2.19.21"></script>

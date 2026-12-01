@@ -3,6 +3,66 @@
 // ==========================================
 let finderLastResults = [];
 let finderLastRejected = [];
+const PRESET_FINDER_SOURCES = ['rapidgator.net', '1fichier.com', 'turbobit.net', 'nitroflare.com', 'katfile.com'];
+
+function parseFinderDomains(raw) {
+  return String(raw || '')
+    .split(/[,;\s]+/)
+    .map(s => s.trim().toLowerCase().replace(/^site:/i, '').replace(/^https?:\/\//i, '').split('/')[0].replace(/^\.+/, '').replace(/^www\./, ''))
+    .filter((v, i, arr) => v && arr.indexOf(v) === i);
+}
+
+function renderSourceChipsFor(inputId, containerId) {
+  const input = document.getElementById(inputId);
+  const container = document.getElementById(containerId);
+  if (!input || !container) return;
+
+  const active = parseFinderDomains(input.value);
+  const allSources = [...PRESET_FINDER_SOURCES];
+  active.forEach(d => {
+    if (!allSources.includes(d)) allSources.push(d);
+  });
+
+  const chipsHtml = allSources.map(dom => {
+    const isAct = active.includes(dom);
+    return `<button type="button" class="source-chip ${isAct ? 'active' : ''}" onclick="toggleFinderSourceChip('${esc(dom)}', '${esc(inputId)}', '${esc(containerId)}')">${isAct ? '✓ ' : '+ '}${esc(dom)}</button>`;
+  }).join('');
+
+  const clearBtn = active.length > 0
+    ? `<button type="button" class="source-chip-clear" onclick="clearFinderSourceChips('${esc(inputId)}', '${esc(containerId)}')" title="${esc(currentLang === 'en' ? 'Clear all sources' : 'Vider les sources')}">✕</button>`
+    : '';
+
+  const lbl = typeof t === 'function' ? t('finder_sources_presets_lbl') : 'Sources rapides :';
+  container.innerHTML = `<span style="font-size:11px;color:var(--text-muted);margin-right:2px;">${esc(lbl)}</span>${chipsHtml}${clearBtn}`;
+}
+window.renderSourceChipsFor = renderSourceChipsFor;
+
+function toggleFinderSourceChip(domain, inputId, containerId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const active = parseFinderDomains(input.value);
+  const idx = active.indexOf(domain);
+  if (idx >= 0) active.splice(idx, 1);
+  else active.push(domain);
+  input.value = active.join(', ');
+  renderSourceChipsFor(inputId, containerId);
+
+  if (inputId === 'finder_site_filter' && active.length > 0) {
+    const modeSel = document.getElementById('finder_search_mode');
+    if (modeSel && modeSel.value === 'torrent') {
+      modeSel.value = 'hoster';
+    }
+  }
+}
+window.toggleFinderSourceChip = toggleFinderSourceChip;
+
+function clearFinderSourceChips(inputId, containerId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  input.value = '';
+  renderSourceChipsFor(inputId, containerId);
+}
+window.clearFinderSourceChips = clearFinderSourceChips;
 
 async function loadFinderSettings() {
   try {
@@ -27,7 +87,11 @@ async function loadFinderSettings() {
     }
 
     const siteInput = document.getElementById('finder_site_filter');
-    if (siteInput && cfg.site_filter) siteInput.value = cfg.site_filter;
+    if (siteInput && cfg.site_filter !== undefined) siteInput.value = cfg.site_filter;
+    const rssInput = document.getElementById('finder_rss_feeds');
+    if (rssInput && cfg.rss_feeds !== undefined) rssInput.value = cfg.rss_feeds;
+    renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
+    renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
 
     const regSel = document.getElementById('finder_region');
     if (regSel && cfg.region) regSel.value = cfg.region;
@@ -65,6 +129,7 @@ function getFinderParams() {
     query: (document.getElementById('finder_query')?.value || '').trim(),
     search_mode: document.getElementById('finder_search_mode')?.value || 'torrent',
     site_filter: (document.getElementById('finder_site_filter')?.value || '').trim(),
+    rss_feeds: (document.getElementById('finder_rss_feeds')?.value || '').trim(),
     region: document.getElementById('finder_region')?.value || 'fr-fr',
     safesearch: document.getElementById('finder_safesearch')?.value || 'off',
     max_results: parseInt(document.getElementById('finder_max_results')?.value || '25', 10),
@@ -81,6 +146,7 @@ async function saveFinderDefaultSettings() {
   const payload = {
     search_mode: p.search_mode,
     site_filter: p.site_filter,
+    rss_feeds: p.rss_feeds,
     region: p.region,
     safesearch: p.safesearch,
     max_results: p.max_results,
@@ -101,6 +167,15 @@ async function saveFinderDefaultSettings() {
       body: JSON.stringify(payload)
     });
     if (res.ok) {
+      const settingSiteInput = document.getElementById('finder_site_filter_setting');
+      if (settingSiteInput) {
+        settingSiteInput.value = p.site_filter;
+        renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
+      }
+      const settingRssInput = document.getElementById('finder_rss_feeds_setting');
+      if (settingRssInput) {
+        settingRssInput.value = p.rss_feeds;
+      }
       if (msgEl) {
         msgEl.textContent = '✓ ' + (currentLang === 'en' ? 'Saved as default!' : 'Enregistré comme défaut !');
         setTimeout(() => { if (msgEl) msgEl.textContent = ''; }, 3000);
@@ -204,8 +279,18 @@ async function runFinderSearch() {
 
 function renderFinderItemCard(item, index, isRejected = false) {
   const kind = (item.kind || 'hoster').toLowerCase();
+  const isSourcePage = Boolean(item.is_source_page) || kind === 'source_page';
+  const isRss = (item.source_origin || '').toLowerCase() === 'rss';
   let kindBadge = '';
-  if (kind === 'magnet') kindBadge = `<span class="finder-badge badge-magnet">🧲 Magnet</span>`;
+  if (isSourcePage) {
+    if (isRss) {
+      const rssLbl = typeof t === 'function' ? t('finder_badge_rss') : '📡 RSS';
+      kindBadge = `<span class="finder-badge badge-rss">${esc(rssLbl)}</span>`;
+    } else {
+      const srcLbl = typeof t === 'function' ? t('finder_badge_source_page') : '🌐 Page source';
+      kindBadge = `<span class="finder-badge badge-source">${esc(srcLbl)}</span>`;
+    }
+  } else if (kind === 'magnet') kindBadge = `<span class="finder-badge badge-magnet">🧲 Magnet</span>`;
   else if (kind === 'torrent') kindBadge = `<span class="finder-badge badge-torrent">📦 Torrent</span>`;
   else kindBadge = `<span class="finder-badge badge-hoster">🔗 DDL</span>`;
 
@@ -216,7 +301,8 @@ function renderFinderItemCard(item, index, isRejected = false) {
 
   let statusBadge = '';
   if (item.verified) {
-    const isOk = (item.status || '').toLowerCase().includes('ok') || (item.status || '').includes('200') || item.status === 'Valide';
+    const stLower = (item.status || '').toLowerCase();
+    const isOk = !isSourcePage && (stLower.includes('ok') || stLower.includes('200') || item.status === 'Valide');
     statusBadge = `<span class="finder-badge ${isOk ? 'badge-status-ok' : 'badge-status-warn'}">● ${esc(item.status || 'Vérifié')}</span>`;
   }
 
@@ -227,12 +313,33 @@ function renderFinderItemCard(item, index, isRejected = false) {
   const isMagnet = rawUrl.startsWith('magnet:?');
   const displayLink = isMagnet ? `${rawUrl.substring(0, 75)}...` : safeUrl;
 
+  const rawThumb = String(item.thumbnail || '').trim();
+  const thumbHtml = /^https?:\/\//i.test(rawThumb)
+    ? `<img src="${esc(rawThumb)}" class="finder-card-thumb" loading="lazy" alt="" onerror="this.style.display='none'">`
+    : '';
+
   const title = esc(item.display_name || rawUrl || 'Lien trouvé');
   const snippet = item.snippet ? `<div class="finder-card-snippet">${esc(item.snippet)}</div>` : '';
+  const openPageTxt = typeof t === 'function' ? t('btn_open_source_page') : 'Ouvrir la page ↗';
+
+  const actionsHtml = isSourcePage
+    ? `
+        <button type="button" class="btn-sec" onclick="copyFinderByIndex(${index}, ${isRejected})" title="${currentLang === 'en' ? 'Copy link' : 'Copier le lien'}" style="padding:6px 10px; font-size:12px;">📋</button>
+        <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="btn-main finder-open-page-btn">
+          <span>🌐</span> <span>${esc(openPageTxt)}</span>
+        </a>
+      `
+    : `
+        <button type="button" class="btn-sec" onclick="copyFinderByIndex(${index}, ${isRejected})" title="${currentLang === 'en' ? 'Copy link' : 'Copier le lien'}" style="padding:6px 10px; font-size:12px;">📋</button>
+        <button type="button" class="btn-main" onclick="downloadFinderByIndex(${index}, this, ${isRejected})" style="padding:6px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;">
+          <span>⚡</span> <span>${currentLang === 'en' ? 'Download' : 'Télécharger'}</span>
+        </button>
+      `;
 
   return `
-    <div class="finder-card-item ${isRejected ? 'rejected' : ''}">
-      ${!isRejected ? `<input type="checkbox" class="finder-card-cb finder-item-chk" data-idx="${index}">` : ''}
+    <div class="finder-card-item ${isRejected ? 'rejected' : ''} ${isSourcePage ? 'source-page' : ''} ${isRss ? 'rss-source' : ''}">
+      ${!isRejected && !isSourcePage ? `<input type="checkbox" class="finder-card-cb finder-item-chk" data-idx="${index}">` : ''}
+      ${thumbHtml}
       <div class="finder-card-body">
         <div class="finder-card-header">
           ${kindBadge}
@@ -246,10 +353,7 @@ function renderFinderItemCard(item, index, isRejected = false) {
         ${snippet}
       </div>
       <div class="finder-card-actions">
-        <button type="button" class="btn-sec" onclick="copyFinderByIndex(${index}, ${isRejected})" title="${currentLang === 'en' ? 'Copy link' : 'Copier le lien'}" style="padding:6px 10px; font-size:12px;">📋</button>
-        <button type="button" class="btn-main" onclick="downloadFinderByIndex(${index}, this, ${isRejected})" style="padding:6px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;">
-          <span>⚡</span> <span>${currentLang === 'en' ? 'Download' : 'Télécharger'}</span>
-        </button>
+        ${actionsHtml}
       </div>
     </div>
   `;
@@ -459,5 +563,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (defModeSel) defModeSel.value = localPref;
     }
   } catch (e) {}
+  renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
+  renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
 });
 

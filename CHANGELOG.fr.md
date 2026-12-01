@@ -9,6 +9,16 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.17] — 2026-12-01
+
+### Ajouté
+- **Multi-sources (`site:`), flux RSS publics et extraction automatique via moteur de rendu HTML dans le Finder** :
+  - Prise en charge de plusieurs domaines séparés par des virgules dans `site_filter` (ex. `rapidgator.net, 1fichier.com`) avec pastilles rapides cliquables (onglet **Recherche** et **Paramètres > 4. Finder**) et sauvegarde par défaut.
+  - Ajout du paramètre **Flux RSS sources (`rss_feeds`)** (actif en modes Liens DDL et Tout) : interroge les flux XML publics (page 1 jusqu'à `?paged=3`), filtre localement les `<item>` selon les mots-clés du `<title>` et extrait les miniatures (`<content:encoded>` / `media:thumbnail`) ainsi que les liens directs.
+  - **Repli automatique vers le service local de rendu HTML (`trawl_url`)** : bascule automatiquement vers l'API locale de rendu (`http://127.0.0.1:8191/v1` par défaut, configurable via `TRAWL_URL` / `finder_config.json`, limité à 2 requêtes simultanées) en cas d'accès protégé HTTP 403/503 ou pour résoudre les articles issus d'un flux RSS.
+  - **Ciblage prioritaire du bloc `#download` et filtrage hébergeurs** : analyse en priorité le conteneur `<div id="download">`, ajoute `filejoker.net` à `DIRECT_HOSTER_DOMAINS`, normalise les liens courts `rg.to` et ignore les liens lecteur `/preview/` de `k2s.cc` / `keep2share.cc`.
+  - **Repli « Page source »** : conserve dans la liste principale les articles RSS ou pages protégées sans lien direct extractible avec un badge `🌐 Page source` ou `📡 RSS`, la miniature et un bouton **« Ouvrir la page ↗ »**.
+
 ## [2.19.16] — 2026-12-01
 
 ### Amélioré

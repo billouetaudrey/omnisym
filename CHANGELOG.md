@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.17] — 2026-12-01
+
+### Added
+- **Multi-Source (`site:`), Public RSS Feeds & Automated HTML Renderer Fallback in Finder**:
+  - Added support for comma-separated target domains in `site_filter` (e.g. `rapidgator.net, 1fichier.com`) with clickable quick-toggle chips below the field (in both **Search** tab and **Settings > 4. Finder**) and default persistence.
+  - Added optional **RSS Source Feeds (`rss_feeds`)** setting in Finder & Settings (active in DDL and All modes): queries public XML RSS feeds (page 1 up to `?paged=3`), filters `<item>` entries locally by `<title>` keywords, and extracts thumbnails (`<content:encoded>` / `media:thumbnail`) plus any direct hoster links.
+  - **Automated External HTML Renderer Fallback (`trawl_url`)**: automatically falls back to the local HTML rendering service (`http://127.0.0.1:8191/v1` by default, configurable via `TRAWL_URL` / `finder_config.json`, throttled to 2 concurrent requests) whenever direct page access returns HTTP 403/503 or when resolving RSS article URLs to extract hidden hoster links.
+  - **Targeted Download Block & Hoster Filtering**: prioritizes `<div id="download">` containers before full-page scanning, adds `filejoker.net` to `DIRECT_HOSTER_DOMAINS`, normalizes `rg.to` short links, and ignores non-downloadable `k2s.cc` / `keep2share.cc` `/preview/` embed URLs.
+  - **Graceful Source Page Fallback**: keeps RSS items and inaccessible/protected pages without extractable direct links in the main results list instead of discarding them, showing a distinct `🌐 Source Page` or `📡 RSS` badge, thumbnail preview, snippet, and an **« Open page ↗ »** button.
+
 ## [2.19.16] — 2026-12-01
 
 ### Improved

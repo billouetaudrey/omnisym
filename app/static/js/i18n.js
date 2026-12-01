@@ -104,7 +104,14 @@ const TRANSLATIONS = {
     btn_finder_search: "Rechercher",
     finder_adv_settings: "⚙️ Paramètres avancés (moteurs actifs, filtres, similarité)",
     finder_lbl_engines: "Moteurs de recherche actifs :",
-    finder_site_filter: "Domaine hébergeur (mode site:)",
+    finder_site_filter: "Sources / Domaines (mode site:) :",
+    finder_sources_presets_lbl: "Sources rapides :",
+    finder_badge_source_page: "🌐 Page source",
+    finder_badge_rss: "📡 RSS",
+    finder_rss_feeds: "📡 Flux RSS sources (URLs séparées par des virgules)",
+    ph_finder_rss_feeds: "Ex: https://exemple.com/feed/ (URLs séparées par des virgules)",
+    hint_finder_rss_feeds: "Flux XML publics interrogés en complément lors des recherches (pages 1 à 3) avec filtrage local par titre.",
+    btn_open_source_page: "Ouvrir la page ↗",
     finder_region: "Région",
     finder_safesearch: "Filtre parental",
     finder_max_results: "Résultats max / moteur",
@@ -277,7 +284,7 @@ const TRANSLATIONS = {
     // Finder settings section
     hint_finder_settings_desc: "Configurez le comportement par défaut de l'explorateur unifié (moteurs de recherche, mode de requêtage, filtres hébergeurs, quotas et similarité).",
     hint_finder_engines: "Cochez les moteurs interrogés simultanément lors des recherches.",
-    hint_finder_site_filter: "Domaine cible utilisé par défaut pour les recherches de liens de téléchargement direct (DDL).",
+    hint_finder_site_filter: "Domaines cibles (séparés par des virgules) utilisés par défaut pour les recherches DDL & sites sources.",
     hint_finder_region: "Localisation et langue préférée transmises aux moteurs de recherche.",
     hint_finder_safesearch: "Niveau de filtrage du contenu adulte ou sensible.",
     hint_finder_max_results: "Nombre maximum de résultats bruts récupérés par moteur interrogé.",
@@ -751,7 +758,14 @@ const TRANSLATIONS = {
     btn_finder_search: "Search",
     finder_adv_settings: "⚙️ Advanced settings (active engines, filters, similarity)",
     finder_lbl_engines: "Active search engines:",
-    finder_site_filter: "Hoster domain (site: mode)",
+    finder_site_filter: "Target Sources / Domains (site:):",
+    finder_sources_presets_lbl: "Quick sources:",
+    finder_badge_source_page: "🌐 Source Page",
+    finder_badge_rss: "📡 RSS",
+    finder_rss_feeds: "📡 RSS Source Feeds (comma-separated URLs)",
+    ph_finder_rss_feeds: "Ex: https://example.com/feed/ (comma-separated URLs)",
+    hint_finder_rss_feeds: "Public XML RSS feeds queried during search (pages 1 to 3) with local title keyword filtering.",
+    btn_open_source_page: "Open page ↗",
     finder_region: "Region",
     finder_safesearch: "SafeSearch",
     finder_max_results: "Max results / engine",
@@ -924,7 +938,7 @@ const TRANSLATIONS = {
     // Finder settings section
     hint_finder_settings_desc: "Configure default behavior for the unified multi-engine search tool (search engines, query mode, hoster domain filters, quotas, and similarity threshold).",
     hint_finder_engines: "Check search engines to query simultaneously when searching.",
-    hint_finder_site_filter: "Default target domain used for direct download link (DDL) searches.",
+    hint_finder_site_filter: "Comma-separated target domains used by default for DDL and source-site searches.",
     hint_finder_region: "Preferred localization and language passed to search engines.",
     hint_finder_safesearch: "Filtering level for adult or explicit content.",
     hint_finder_max_results: "Maximum number of raw results retrieved per search engine.",
@@ -1451,6 +1465,10 @@ function setLanguage(lang) {
   if (typeof window !== 'undefined' && window.OMNISYM_DISK_STATUS) {
     if (typeof updateDiskAlertBanner === 'function') updateDiskAlertBanner(window.OMNISYM_DISK_STATUS);
     if (typeof renderSystemDiskSpace === 'function') renderSystemDiskSpace(window.OMNISYM_DISK_STATUS, true);
+  }
+  if (typeof renderSourceChipsFor === 'function') {
+    renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
+    renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
   }
 
   updateSelection();
