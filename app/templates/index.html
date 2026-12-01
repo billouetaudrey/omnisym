@@ -560,10 +560,6 @@
         <span id="scan-last-time" style="font-size:12px;color:var(--text-muted);" data-i18n="sc_last_scan_unknown">Dernier scan : Inconnu</span>
       </div>
       <div class="scanner-actions">
-        <button type="button" id="btn-quick-dead-check" class="btn-sec" onclick="triggerQuickDeadCheck()" title="Vérifie uniquement les liens morts sans solliciter le réseau ni les API (moins d'1s)" data-i18n-title="tip_quick_dead_check">
-          <span id="quick-dead-spinner" style="display:none;">⏳ </span>
-          <span>⚡ </span><span data-i18n="btn_quick_dead_check">Liens morts uniquement (0.5s)</span>
-        </button>
         <button type="button" id="btn-start-scan" class="btn-main" onclick="triggerScannerScan(false)" title="Scan incrémental rapide utilisant le cache" data-i18n-title="tip_scan_fast">
           <span id="scan-btn-spinner" style="display:none;">⏳ </span>
           <span id="scan-btn-text" data-i18n="btn_scan_now">🔄 Scanner (Rapide)</span>
@@ -1025,25 +1021,6 @@
                 <strong data-i18n="title_webhook_info">ℹ️ URL Webhook Sonarr / Radarr :</strong> <code id="webhook-url-display" style="color:var(--text-accent);">http://&lt;IP_DE_VOTRE_SERVEUR&gt;:6505/api/scanner/webhook</code>
                 <div style="color:var(--text-muted);margin-top:4px;" data-i18n="hint_webhook_info">À renseigner dans Sonarr/Radarr (Settings &gt; Connect &gt; Webhook, déclencheur : On Download / On Import) pour analyser automatiquement après un téléchargement.</div>
               </div>
-
-              <!-- Surveillance automatique & discrète des liens morts -->
-              <div style="margin-top:20px;border-top:1px solid var(--border-muted);padding-top:16px;">
-                <h4 style="margin:0 0 6px 0;font-size:13px;color:var(--text-bright);display:flex;align-items:center;gap:6px;">
-                  <span>⚡</span> <span data-i18n="title_dead_links_periodic">Surveillance automatique &amp; discrète des liens morts</span>
-                </h4>
-                <small class="hint" data-i18n="hint_dead_links_periodic_desc" style="display:block;margin-bottom:12px;">
-                  Vérifie en tâche de fond ultra-légère (&lt; 0.5s, 0% CPU) si des magnets ont expiré du cloud AllDebrid sans ralentir votre serveur ni interroger inutilement les API *arr.
-                </small>
-                <div class="field" style="background:var(--bg-card);padding:14px 16px;border-radius:8px;border:1px solid var(--border-muted);max-width:440px;">
-                  <label for="dead_links_check_interval" style="font-weight:600;display:flex;align-items:center;gap:6px;">
-                    <span data-i18n="lbl_dead_links_check_interval">Fréquence de vérification des liens morts :</span>
-                  </label>
-                  <select id="dead_links_check_interval" name="dead_links_check_interval" style="margin-top:8px;width:100%;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-main);padding:8px 12px;border-radius:6px;font-size:13px;display:block;">
-                    __DEAD_LINKS_CHECK_INTERVAL_OPTIONS__
-                  </select>
-                  <small class="hint" style="display:block;margin-top:5px;" data-i18n="hint_dead_links_check_interval">Définit l'intervalle entre chaque contrôle automatique en arrière-plan.</small>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -1089,6 +1066,12 @@
                   <input type="number" min="0" step="60" name="stalled_timeout" value="__STALLED_TIMEOUT__">
                   <small class="hint" data-i18n="hint_stalled_timeout">Temps max sans progression ou sans seeder avant de déclarer l'erreur à *arr (défaut : 900s, 0 = désactivé).</small>
                 </div>
+              </div>
+
+              <div class="field" style="margin-top:12px;">
+                <label for="auto_scan_interval" data-i18n="lbl_auto_scan_interval">Scan rapide automatique de la médiathèque (minutes)</label>
+                <input type="number" min="0" step="5" id="auto_scan_interval" name="auto_scan_interval" value="__AUTO_SCAN_INTERVAL__">
+                <small class="hint" data-i18n="hint_auto_scan_interval">Lance automatiquement un scan incrémental rapide en arrière-plan à cet intervalle (défaut : 60 min, 0 = désactivé).</small>
               </div>
 
               <!-- Intégration Navigateur : Extension Chrome & Userscript -->
@@ -2122,15 +2105,15 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.21"></script>
+<script src="/static/js/i18n.js?v=2.19.22"></script>
 <script src="/static/js/queue.js?v=2.19.18"></script>
 <script src="/static/js/settings.js?v=2.19.18"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
-<script src="/static/js/scanner.js?v=2.19.19"></script>
+<script src="/static/js/scanner.js?v=2.19.22"></script>
 <script src="/static/js/finder.js?v=2.19.18"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
 <script src="/static/js/updater.js?v=2.19.21"></script>
-<script src="/static/js/app.js?v=2.19.21"></script>
+<script src="/static/js/app.js?v=2.19.22"></script>
 </body>
 </html>

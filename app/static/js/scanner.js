@@ -42,35 +42,6 @@ function setScanButtonScanning(scanning, percent = 0, stage = '') {
   }
 }
 
-async function triggerQuickDeadCheck() {
-  const btn = document.getElementById('btn-quick-dead-check');
-  const spinner = document.getElementById('quick-dead-spinner');
-  if (btn) btn.disabled = true;
-  if (spinner) spinner.style.display = 'inline';
-
-  try {
-    const res = await fetch('/api/scanner/quick_check', { method: 'POST' });
-    const data = await res.json();
-    if (res.ok && data.status === 'success') {
-      const count = data.dead_found || 0;
-      const elapsed = data.elapsed_seconds || 0;
-      const msg = currentLang === 'en'
-        ? `Quick check completed in ${elapsed}s: ${count} dead link(s) found.`
-        : `Vérification terminée en ${elapsed}s : ${count} lien(s) mort(s) trouvé(s).`;
-      await loadScannerData();
-      alert(msg);
-    } else {
-      alert((currentLang === 'en' ? 'Error: ' : 'Erreur : ') + (data.message || 'Quick check failed'));
-    }
-  } catch (err) {
-    alert((currentLang === 'en' ? 'Network error: ' : 'Erreur réseau : ') + err);
-  } finally {
-    if (btn) btn.disabled = false;
-    if (spinner) spinner.style.display = 'none';
-  }
-}
-window.triggerQuickDeadCheck = triggerQuickDeadCheck;
-
 async function triggerScannerScan(forceFull = false) {
   setScanButtonScanning(true, 5, forceFull ? (currentLang === 'en' ? 'Starting full scan...' : 'Démarrage du scan complet...') : (currentLang === 'en' ? 'Starting scan...' : 'Démarrage du scan...'));
   try {

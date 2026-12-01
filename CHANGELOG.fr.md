@@ -9,6 +9,16 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.14] — 2026-12-01
+
+### Modifié
+- **Remplacement de la vérification de liens morts par un scan rapide périodique** :
+  - Suppression du bouton manuel « Liens morts uniquement (0.5s) » (`POST /api/scanner/quick_check`), de `check_dead_links_fast()` et de l'ancien vérificateur périodique des liens morts (`dead_links_check_interval`).
+  - Ajout d'un scan incrémental rapide automatique en arrière-plan (`run_periodic_quick_scanner`, toutes les **60 minutes** par défaut via `AUTO_SCAN_INTERVAL`), avec prise en charge de la relance automatique `*arr` (`auto_research_dead_links`) lors des scans.
+  - Nouveau champ réglable en minutes (défaut `60`, `0` = désactivé) déplacé dans *Paramètres > 6. Automatisation & Nettoyage*.
+- **Vérification des mises à jour à l'ouverture** :
+  - Chaque ouverture de l'application force désormais une vérification en direct sur GitHub (`force=true`) lorsque la vérification automatique est activée, sans attendre l'expiration du cache d'1 heure.
+
 ## [2.19.13] — 2026-12-01
 
 ### Amélioré

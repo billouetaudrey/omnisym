@@ -17,30 +17,32 @@ from app.state import load_state, settings_db
 from app.worker import background_worker
 
 
-async def run_periodic_dead_links_checker():
-    """Vérification automatique, discrète et ultra-légère des liens morts en arrière-plan."""
-    logger.info("Démarrage du vérificateur périodique discret des liens morts.")
+async def run_periodic_quick_scanner():
+    """Exécute automatiquement un scan incrémental rapide de la médiathèque à intervalle réglable."""
+    logger.info("Démarrage du planificateur de scan rapide automatique.")
     await asyncio.sleep(60)
     last_check_time = time.time()
     while True:
         try:
             await asyncio.sleep(30)
-            from app.config import settings_db
             from app.scanner import scanner_service
 
-            interval_hours = int(settings_db.get("dead_links_check_interval", 6))
-            if interval_hours > 0:
+            raw_interval = settings_db.get("auto_scan_interval", 60)
+            interval_minutes = max(0, int(raw_interval if raw_interval is not None else 60))
+            if interval_minutes > 0:
                 now = time.time()
-                if now - last_check_time >= interval_hours * 3600:
+                effective_last = max(last_check_time, float(getattr(scanner_service, "_last_scan_end", 0.0) or 0.0))
+                if now - effective_last >= interval_minutes * 60:
                     last_check_time = now
-                    logger.debug(
-                        f"Scanner: vérification périodique discrète des liens morts (intervalle: {interval_hours}h)..."
-                    )
-                    await scanner_service.check_dead_links_fast()
+                    if scanner_service.status != "scanning":
+                        logger.info(
+                            f"Scanner: lancement automatique du scan rapide (intervalle: {interval_minutes} min)..."
+                        )
+                        await scanner_service.start_scan(force=False, force_full=False)
         except asyncio.CancelledError:
             break
         except Exception as e:
-            logger.warning(f"Scanner: erreur vérificateur périodique liens morts: {e}")
+            logger.warning(f"Scanner: erreur planificateur de scan rapide: {e}")
             await asyncio.sleep(60)
 
 
@@ -62,7 +64,7 @@ async def lifespan(app_instance: FastAPI):
     task.add_done_callback(_on_task_done)
     tg_task = asyncio.create_task(run_telegram_listener(), name="OmniSym-TelegramListener")
     tg_task.add_done_callback(_on_task_done)
-    scanner_task = asyncio.create_task(run_periodic_dead_links_checker(), name="OmniSym-PeriodicDeadLinksChecker")
+    scanner_task = asyncio.create_task(run_periodic_quick_scanner(), name="OmniSym-PeriodicQuickScanner")
     scanner_task.add_done_callback(_on_task_done)
     yield
     task.cancel()

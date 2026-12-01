@@ -142,9 +142,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, 4000);
 
-  // Vérification automatique des mises à jour au démarrage puis toutes les heures (si activée)
+  // Vérification automatique des mises à jour à l'ouverture de l'application puis toutes les heures (si activée)
   if (typeof checkAppUpdates === 'function' && window.OMNISYM_CHECK_UPDATES_ENABLED !== false) {
-    setTimeout(() => checkAppUpdates(false, false), 2500);
+    setTimeout(() => checkAppUpdates(true, false), 800);
     setInterval(() => {
       if (window.OMNISYM_CHECK_UPDATES_ENABLED !== false) {
         checkAppUpdates(false, false);

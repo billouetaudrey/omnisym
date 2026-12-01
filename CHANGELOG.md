@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.14] — 2026-12-01
+
+### Changed
+- **Replaced Dead-Links Checker with Periodic Fast Library Scan**:
+  - Removed the non-working manual *"Dead links only (0.5s)"* button (`POST /api/scanner/quick_check`), `check_dead_links_fast()`, and the old periodic dead-links checker (`dead_links_check_interval`).
+  - Added an automatic periodic incremental fast library scan (`run_periodic_quick_scanner`, every **60 minutes** by default via `AUTO_SCAN_INTERVAL`), with integrated `auto_research_dead_links` handling during scans.
+  - Added a configurable minute interval field (default `60`, `0` = disabled) under *Settings > 6. Automation & Cleanup*.
+- **Update Check on App Open**:
+  - Opening the app now performs a live GitHub version check (`force=true`) whenever automatic update checks are enabled, instead of waiting for the 1-hour server cache to expire.
+
 ## [2.19.13] — 2026-12-01
 
 ### Improved
