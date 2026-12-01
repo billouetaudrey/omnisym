@@ -47,7 +47,29 @@ async def api_version_check(force: bool = False, lang: Optional[str] = None):
     ui_lang = (lang or settings_db.get("ui_language") or "fr").strip().lower()
     if ui_lang not in ("fr", "en"):
         ui_lang = "fr"
+    auto_enabled = bool(settings_db.get("check_updates_enabled", True))
+    if not force and not auto_enabled:
+        from app.updater import detect_environment
+        return JSONResponse(
+            {
+                "ok": True,
+                "disabled": True,
+                "auto_check_enabled": False,
+                "error": None,
+                "current_version": APP_VERSION,
+                "latest_version": APP_VERSION,
+                "update_available": False,
+                "changelog": "",
+                "github_url": GITHUB_URL,
+                "changelog_url": f"{GITHUB_URL}/blob/main/{'CHANGELOG.fr.md' if ui_lang == 'fr' else 'CHANGELOG.md'}",
+                "env": detect_environment(),
+                "checked_at": int(time.time()),
+            },
+            headers={"Cache-Control": "no-store"},
+        )
     res = await check_for_updates(force=force, lang=ui_lang)
+    res["auto_check_enabled"] = auto_enabled
+    res["disabled"] = False
     return JSONResponse(res, headers={"Cache-Control": "no-store"})
 
 
@@ -994,6 +1016,7 @@ async def update_settings(
     throttle_cpu_threshold: int = Form(0),
     ddl_download_dir: str = Form("/mnt/virtual/Medias/DL/DDL"),
     hide_last_download_name: Optional[str] = Form(None),
+    check_updates_enabled: Optional[str] = Form(None),
     enable_queue_tab: Optional[str] = Form(None),
     enable_ddl_tab: Optional[str] = Form(None),
     enable_finder_tab: Optional[str] = Form(None),
@@ -1114,6 +1137,7 @@ async def update_settings(
         settings_db["system_resource_protection"] = system_resource_protection == "on"
         settings_db["throttle_cpu_threshold"] = max(0, min(95, int(throttle_cpu_threshold)))
         settings_db["hide_last_download_name"] = hide_last_download_name == "on"
+        settings_db["check_updates_enabled"] = check_updates_enabled == "on"
         settings_db["allowed_exts"] = allowed_exts.strip() or DEFAULT_SETTINGS["allowed_exts"]
         settings_db["ignored_exts"] = (
             ignored_exts.strip() if ignored_exts is not None else DEFAULT_SETTINGS.get("ignored_exts", "")
@@ -1592,6 +1616,8 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__SELECTED_CPU_80__", "selected" if curr_cpu_thresh == 80 else "")
         .replace("__SELECTED_CPU_90__", "selected" if curr_cpu_thresh == 90 else "")
         .replace("__CHECKED_HIDE_LAST_DL_NAME__", "checked" if s.get("hide_last_download_name", True) else "")
+        .replace("__CHECKED_CHECK_UPDATES__", "checked" if s.get("check_updates_enabled", True) else "")
+        .replace("__CHECK_UPDATES_ENABLED_JS__", "true" if s.get("check_updates_enabled", True) else "false")
         .replace("__TABLE_BODY__", table_body)
         .replace("__SERVICE_ROWS__", "".join(service_rows))
         .replace("__ARR_INSTANCE_ROWS__", "".join(arr_instance_rows))

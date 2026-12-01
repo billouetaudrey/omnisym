@@ -69,6 +69,16 @@ function refreshUpdateIndicators() {
   const aboutStatus = document.getElementById('about-update-status');
   const aboutBtn = document.getElementById('btn-open-update-from-about');
 
+  if (info.disabled) {
+    if (hdrBadge) hdrBadge.style.display = 'none';
+    if (aboutBtn) aboutBtn.style.display = 'none';
+    if (aboutStatus) {
+      aboutStatus.style.color = 'var(--text-muted)';
+      aboutStatus.textContent = `⏸️ ${t('upd_auto_disabled')}`;
+    }
+    return;
+  }
+
   if (info.update_available) {
     if (hdrBadge) hdrBadge.style.display = 'inline-flex';
     if (hdrVer) hdrVer.textContent = `v${info.latest_version}`;

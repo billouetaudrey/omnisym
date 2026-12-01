@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.12] — 2026-12-01
+
+### Added
+- **Option to Disable Automatic Update Checks**:
+  - Added an *"Automatically check for OmniSym updates (notification popup)"* checkbox under *Settings > System > About & Version* (backed by `check_updates_enabled` / `CHECK_UPDATES_ENABLED`, enabled by default).
+  - When disabled, OmniSym skips automatic startup and periodic GitHub version checks and popups, while still allowing manual checks via the *"Check for updates"* button.
+
 ## [2.19.11] — 2026-12-01
 
 ### Added

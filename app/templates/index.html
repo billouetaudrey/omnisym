@@ -1521,6 +1521,13 @@
                     </a>
                   </div>
                 </div>
+                <div style="margin-top:10px;background:var(--bg-card);padding:12px 14px;border-radius:8px;border:1px solid var(--border-muted);">
+                  <div class="chk-line" style="margin-bottom:0;">
+                    <input type="checkbox" id="check_updates_enabled" name="check_updates_enabled" __CHECKED_CHECK_UPDATES__ style="cursor:pointer;">
+                    <label for="check_updates_enabled" style="font-weight:600;cursor:pointer;" data-i18n="lbl_check_updates_enabled">Vérifier automatiquement les mises à jour d'OmniSym (popup de notification)</label>
+                  </div>
+                  <small class="hint" style="display:block;margin-top:4px;" data-i18n="hint_check_updates_enabled">Décochez pour désactiver la vérification périodique et la popup automatique de mise à jour (vous pouvez toujours vérifier manuellement ci-dessus).</small>
+                </div>
               </div>
 
               <div style="margin-top:22px;border-top:1px solid var(--border-muted);padding-top:16px;">
@@ -2106,8 +2113,9 @@
   window.OMNISYM_DEFAULT_SUBFOLDER_MODE = "__DEFAULT_SUBFOLDER_MODE__";
   window.OMNISYM_DEFAULT_SUBFOLDER_CUSTOM = "__DEFAULT_SUBFOLDER_CUSTOM__";
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
+  window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.20"></script>
+<script src="/static/js/i18n.js?v=2.19.21"></script>
 <script src="/static/js/queue.js?v=2.19.18"></script>
 <script src="/static/js/settings.js?v=2.19.18"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
@@ -2115,7 +2123,7 @@
 <script src="/static/js/finder.js?v=2.19.18"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
-<script src="/static/js/updater.js?v=2.19.20"></script>
-<script src="/static/js/app.js?v=2.19.20"></script>
+<script src="/static/js/updater.js?v=2.19.21"></script>
+<script src="/static/js/app.js?v=2.19.21"></script>
 </body>
 </html>

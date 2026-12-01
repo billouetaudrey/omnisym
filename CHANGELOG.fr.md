@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.12] — 2026-12-01
+
+### Ajouté
+- **Désactivation de la vérification automatique des mises à jour** :
+  - Ajout d'une case à cocher *« Vérifier automatiquement les mises à jour d'OmniSym (popup de notification) »* dans *Paramètres > Système > À propos & Version* (variable d'environnement `CHECK_UPDATES_ENABLED`, activée par défaut).
+  - Lorsque l'option est désactivée, aucune requête automatique vers GitHub ni popup automatique n'est déclenchée au démarrage ou en tâche périodique (le bouton manuel *« Vérifier les mises à jour »* reste utilisable à la demande).
+
 ## [2.19.11] — 2026-12-01
 
 ### Ajouté

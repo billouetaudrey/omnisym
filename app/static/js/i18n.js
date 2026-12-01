@@ -637,6 +637,9 @@ const TRANSLATIONS = {
     upd_restarting: "Mise à jour v{ver} installée ! Redémarrage d'OmniSym et reconnexion automatique...",
     upd_done_reloading: "OmniSym v{ver} est en ligne ! Rechargement de l'interface...",
     upd_restart_timeout: "Le serveur met plus de temps que prévu à redémarrer. Rechargez la page manuellement.",
+    lbl_check_updates_enabled: "Vérifier automatiquement les mises à jour d'OmniSym (popup de notification)",
+    hint_check_updates_enabled: "Décochez pour désactiver la vérification périodique et la popup automatique de mise à jour (vous pouvez toujours vérifier manuellement ci-dessus).",
+    upd_auto_disabled: "Vérification auto désactivée",
   },
   en: {
     // Brand & Header
@@ -1275,6 +1278,9 @@ const TRANSLATIONS = {
     upd_restarting: "Updated to v{ver}! Restarting OmniSym and reconnecting automatically...",
     upd_done_reloading: "OmniSym v{ver} is back online! Reloading interface...",
     upd_restart_timeout: "Server is taking longer than expected to restart. Please reload the page manually.",
+    lbl_check_updates_enabled: "Automatically check for OmniSym updates (notification popup)",
+    hint_check_updates_enabled: "Uncheck to disable periodic checks and the automatic update popup (you can still check manually above).",
+    upd_auto_disabled: "Auto-check disabled",
   }
 };
 

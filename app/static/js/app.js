@@ -142,10 +142,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, 4000);
 
-  // Vérification automatique des mises à jour au démarrage puis toutes les heures
-  if (typeof checkAppUpdates === 'function') {
+  // Vérification automatique des mises à jour au démarrage puis toutes les heures (si activée)
+  if (typeof checkAppUpdates === 'function' && window.OMNISYM_CHECK_UPDATES_ENABLED !== false) {
     setTimeout(() => checkAppUpdates(false, false), 2500);
-    setInterval(() => checkAppUpdates(false, false), 3600000);
+    setInterval(() => {
+      if (window.OMNISYM_CHECK_UPDATES_ENABLED !== false) {
+        checkAppUpdates(false, false);
+      }
+    }, 3600000);
+  } else if (typeof refreshUpdateIndicators === 'function' && window.OMNISYM_CHECK_UPDATES_ENABLED === false) {
+    const aboutStatus = document.getElementById('about-update-status');
+    if (aboutStatus && typeof t === 'function') {
+      aboutStatus.style.color = 'var(--text-muted)';
+      aboutStatus.textContent = `⏸️ ${t('upd_auto_disabled')}`;
+    }
   }
 });
 
