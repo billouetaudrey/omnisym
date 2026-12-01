@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.22">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.23">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
@@ -109,6 +109,7 @@
   <main class="main-content" id="main-content">
 
   __BANNER__
+  <div id="disk-space-alert-banner" class="disk-alert-banner" style="display:none;" role="alert"></div>
 
   <!-- Onglet 1 : File d'attente -->
   <div id="tab-queue" class="card">
@@ -1323,6 +1324,10 @@
                     <input type="checkbox" id="telegram_notify_error" name="telegram_notify_error" __CHECKED_TG_ERROR__>
                     <label for="telegram_notify_error" data-i18n="lbl_tg_error">Erreurs critiques (débridage, timeout rclone, copie)</label>
                   </div>
+                  <div class="chk-line">
+                    <input type="checkbox" id="telegram_notify_disk_space" name="telegram_notify_disk_space" __CHECKED_TG_DISK_SPACE__>
+                    <label for="telegram_notify_disk_space" data-i18n="lbl_tg_disk_space">Alerte : Espace disque libre sous le seuil configuré</label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1342,6 +1347,37 @@
                   <label data-i18n="lbl_poll_interval">Intervalle de vérification API (secondes)</label>
                   <input type="number" step="0.5" min="1.5" name="poll_interval" value="__POLL_INTERVAL__">
                   <small class="hint" data-i18n="hint_poll_interval">Fréquence d'interrogation du fournisseur Debrid (défaut : 3.0s).</small>
+                </div>
+              </div>
+
+              <!-- Espace Disque & Alerte de Stockage -->
+              <div style="margin-top:20px;border-top:1px solid var(--border-muted);padding-top:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+                  <div>
+                    <h4 style="font-size:13px;margin:0 0 4px 0;color:var(--text-bright);display:flex;align-items:center;gap:6px;">
+                      <span>💾</span> <span data-i18n="title_disk_space">Espace Disque Libre &amp; Alerte de Stockage</span>
+                    </h4>
+                    <small class="hint" data-i18n="desc_disk_space">
+                      Surveille en temps réel l'espace disponible sur vos volumes de téléchargement et de données OmniSym.
+                    </small>
+                  </div>
+                  <button type="button" id="btn-refresh-disk" class="btn-sec" onclick="fetchSystemDiskSpace(true)" style="padding:6px 12px;font-size:12px;display:inline-flex;align-items:center;gap:6px;">
+                    <span>🔄</span> <span data-i18n="btn_refresh_disk">Actualiser</span>
+                  </button>
+                </div>
+
+                <div id="sys-disk-alert-box" class="disk-sys-alert" style="display:none;"></div>
+
+                <div id="sys-disk-volumes" class="disk-vol-grid">
+                  <div style="color:var(--text-muted);font-size:12px;padding:10px;" data-i18n="msg_loading_disk">Analyse de l'espace disque...</div>
+                </div>
+
+                <div class="grid" style="margin-top:12px;">
+                  <div class="field">
+                    <label for="disk_free_threshold_gb" data-i18n="lbl_disk_free_threshold">Seuil d'alerte espace libre minimum (Go)</label>
+                    <input type="number" id="disk_free_threshold_gb" name="disk_free_threshold_gb" min="0" step="1" value="__DISK_FREE_THRESHOLD_GB__" oninput="onDiskThresholdInput()">
+                    <small class="hint" data-i18n="hint_disk_free_threshold">Déclenche une alerte dans l'interface (et sur Telegram si activé) si l'espace libre descend sous ce seuil (défaut : 20 Go, 0 = désactivé).</small>
+                  </div>
                 </div>
               </div>
 
@@ -2105,15 +2141,15 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.22"></script>
-<script src="/static/js/queue.js?v=2.19.18"></script>
-<script src="/static/js/settings.js?v=2.19.18"></script>
+<script src="/static/js/i18n.js?v=2.19.23"></script>
+<script src="/static/js/queue.js?v=2.19.23"></script>
+<script src="/static/js/settings.js?v=2.19.23"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
 <script src="/static/js/finder.js?v=2.19.18"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
 <script src="/static/js/updater.js?v=2.19.21"></script>
-<script src="/static/js/app.js?v=2.19.22"></script>
+<script src="/static/js/app.js?v=2.19.23"></script>
 </body>
 </html>

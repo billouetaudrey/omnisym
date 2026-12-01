@@ -61,6 +61,13 @@ function showSettingsPage(pageId) {
   if (langSel) langSel.value = currentLang;
 
   updateArrServicesLabel();
+
+  if (pageId === 'system') {
+    if (window.OMNISYM_DISK_STATUS) {
+      renderSystemDiskSpace(window.OMNISYM_DISK_STATUS);
+    }
+    fetchSystemDiskSpace(false);
+  }
 }
 
 function addServiceRow(svcName = '', svcMode = 'download', svcSubpath = '') {
@@ -338,4 +345,158 @@ function toggleResourceProtField() {
     if (el) el.disabled = !chk.checked;
   }
 }
+
+function getEffectiveDiskThresholdGb(fallbackVal = 20) {
+  const inp = document.getElementById('disk_free_threshold_gb');
+  if (inp && inp.value !== '') {
+    const parsed = parseFloat(inp.value);
+    if (!Number.isNaN(parsed) && parsed >= 0) return parsed;
+  }
+  const fb = parseFloat(fallbackVal);
+  return Number.isNaN(fb) || fb < 0 ? 20 : fb;
+}
+
+function getDiskRoleLabel(vol) {
+  const roleKey = 'disk_role_' + (vol.role || 'download_base');
+  const translated = typeof t === 'function' ? t(roleKey) : '';
+  return (translated && translated !== roleKey) ? translated : (vol.label || vol.path || 'Volume');
+}
+
+function updateDiskAlertBanner(diskData) {
+  if (!diskData) return;
+  window.OMNISYM_DISK_STATUS = diskData;
+  const banner = document.getElementById('disk-space-alert-banner');
+  if (!banner) return;
+
+  const thresh = Number(diskData.threshold_gb || 0);
+  const alerts = (diskData.volumes || []).filter(v => thresh > 0 && Number(v.free_gb || 0) < thresh);
+  if (alerts.length === 0) {
+    banner.style.display = 'none';
+    banner.innerHTML = '';
+    return;
+  }
+
+  const unitGb = currentLang === 'en' ? 'GB' : 'Go';
+  const threshTxt = Number.isInteger(thresh) ? String(thresh) : thresh.toFixed(1);
+  const itemsTxt = alerts.map(v => {
+    const freeStr = typeof formatSize === 'function' ? formatSize(v.free_bytes || 0) : `${v.free_gb} ${unitGb}`;
+    return `<strong>${esc(getDiskRoleLabel(v))}</strong> (<code>${esc(v.path || '')}</code> : <strong>${esc(freeStr)}</strong>)`;
+  }).join(' &bull; ');
+
+  const titleTxt = typeof t === 'function' ? t('disk_alert_banner_title', { thresh: threshTxt }) : `⚠️ Alerte espace disque faible (seuil : ${threshTxt} ${unitGb}) :`;
+  const btnTxt = typeof t === 'function' ? t('disk_alert_manage_btn') : 'Configurer dans Système';
+
+  banner.style.display = 'flex';
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.45;">
+      <span style="font-weight:700;color:#f85149;">${esc(titleTxt)}</span>
+      <span>${itemsTxt}</span>
+    </div>
+    <button type="button" class="btn-sec" onclick="openSystemDiskSettings()" style="padding:5px 10px;font-size:12px;">
+      <span>💾</span> <span>${esc(btnTxt)}</span>
+    </button>
+  `;
+}
+window.updateDiskAlertBanner = updateDiskAlertBanner;
+
+function openSystemDiskSettings() {
+  if (typeof showTab === 'function') showTab('settings');
+  showSettingsPage('system');
+}
+window.openSystemDiskSettings = openSystemDiskSettings;
+
+function renderSystemDiskSpace(diskData, useInputThreshold = true) {
+  const container = document.getElementById('sys-disk-volumes');
+  const alertBox = document.getElementById('sys-disk-alert-box');
+  if (!container) return;
+
+  if (!diskData || !Array.isArray(diskData.volumes) || diskData.volumes.length === 0) {
+    container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;">${esc(currentLang === 'en' ? 'No writable storage volume detected.' : 'Aucun volume de stockage détecté.')}</div>`;
+    if (alertBox) alertBox.style.display = 'none';
+    return;
+  }
+
+  const thresh = useInputThreshold
+    ? getEffectiveDiskThresholdGb(diskData.threshold_gb ?? 20)
+    : Number(diskData.threshold_gb ?? 20);
+  const unitGb = currentLang === 'en' ? 'GB' : 'Go';
+  const lowVols = [];
+
+  container.innerHTML = diskData.volumes.map(v => {
+    const freeGb = Number(v.free_gb || 0);
+    const isLow = thresh > 0 && freeGb < thresh;
+    const isWarn = thresh > 0 && !isLow && freeGb < (thresh * 1.25);
+    if (isLow) lowVols.push(v);
+
+    const statusCls = isLow ? 'low' : (isWarn ? 'warn' : '');
+    const freeStr = typeof formatSize === 'function' ? formatSize(v.free_bytes || 0) : `${v.free_gb} ${unitGb}`;
+    const usedStr = typeof formatSize === 'function' ? formatSize(v.used_bytes || 0) : `${v.used_gb} ${unitGb}`;
+    const totalStr = typeof formatSize === 'function' ? formatSize(v.total_bytes || 0) : `${v.total_gb} ${unitGb}`;
+    const freeBadgeTxt = typeof t === 'function' ? t('disk_free_label', { size: freeStr }) : `${freeStr} libre`;
+    const usedTotTxt = typeof t === 'function' ? t('disk_used_total_label', { used: usedStr, total: totalStr }) : `Utilisé : ${usedStr} / ${totalStr}`;
+    const pathsStr = Array.isArray(v.paths) && v.paths.length > 0 ? v.paths.join(' • ') : (v.path || '');
+    const pct = Math.max(0, Math.min(100, Number(v.used_pct || 0)));
+
+    return `
+      <div class="disk-vol-card ${statusCls}">
+        <div class="disk-vol-top">
+          <div>
+            <div class="disk-vol-title">${esc(getDiskRoleLabel(v))}</div>
+            <div class="disk-vol-paths">${esc(pathsStr)}</div>
+          </div>
+          <span class="disk-vol-badge ${statusCls}">${isLow ? '⚠️ ' : ''}${esc(freeBadgeTxt)}</span>
+        </div>
+        <div class="disk-vol-bar">
+          <div class="disk-vol-bar-fill ${statusCls}" style="width:${pct}%"></div>
+        </div>
+        <div class="disk-vol-meta">
+          <span>${esc(usedTotTxt)}</span>
+          <strong>${pct.toFixed(1)}%</strong>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (alertBox) {
+    if (lowVols.length > 0) {
+      const threshTxt = Number.isInteger(thresh) ? String(thresh) : thresh.toFixed(1);
+      const titleTxt = typeof t === 'function' ? t('disk_alert_banner_title', { thresh: threshTxt }) : `⚠️ Alerte espace disque faible (seuil : ${threshTxt} ${unitGb}) :`;
+      const details = lowVols.map(v => {
+        const freeStr = typeof formatSize === 'function' ? formatSize(v.free_bytes || 0) : `${v.free_gb} ${unitGb}`;
+        return `<strong>${esc(getDiskRoleLabel(v))}</strong> (${esc(freeStr)} &lt; ${esc(threshTxt)} ${unitGb})`;
+      }).join(' • ');
+      alertBox.style.display = 'block';
+      alertBox.innerHTML = `<strong>${esc(titleTxt)}</strong> ${details}`;
+    } else {
+      alertBox.style.display = 'none';
+      alertBox.innerHTML = '';
+    }
+  }
+}
+window.renderSystemDiskSpace = renderSystemDiskSpace;
+
+function onDiskThresholdInput() {
+  if (window.OMNISYM_DISK_STATUS) {
+    renderSystemDiskSpace(window.OMNISYM_DISK_STATUS, true);
+  }
+}
+window.onDiskThresholdInput = onDiskThresholdInput;
+
+async function fetchSystemDiskSpace(forceRefresh = false) {
+  const btn = document.getElementById('btn-refresh-disk');
+  if (btn && forceRefresh) btn.disabled = true;
+  try {
+    const res = await fetch('/api/system/disk', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      updateDiskAlertBanner(data);
+      renderSystemDiskSpace(data, true);
+    }
+  } catch (e) {
+    console.warn('[OmniSym] Disk check error:', e);
+  } finally {
+    if (btn && forceRefresh) btn.disabled = false;
+  }
+}
+window.fetchSystemDiskSpace = fetchSystemDiskSpace;
 

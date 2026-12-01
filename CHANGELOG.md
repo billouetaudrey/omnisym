@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.15] — 2026-12-01
+
+### Added
+- **Free Disk Space Monitoring & Configurable Threshold Alert**:
+  - Real-time display of free space, used space, total capacity, and usage bar for OmniSym storage volumes (DL directory, DDL directory, `/data`) under *Settings > 10. Performance & System* via `GET /api/system/disk` and `get_disk_usage_info()`.
+  - Configurable minimum free space alert threshold in GB (`disk_free_threshold_gb` / `DISK_FREE_THRESHOLD_GB`, default: `20` GB, `0` = disabled) with instant live threshold preview.
+  - Global top alert banner in the Web UI and inline System warning whenever a monitored volume drops below the threshold.
+  - Background periodic monitor (`run_periodic_disk_monitor`) with a dedicated Telegram alert toggle (`telegram_notify_disk_space`) under *Settings > 9. Telegram Notifications*.
+
 ## [2.19.14] — 2026-12-01
 
 ### Changed

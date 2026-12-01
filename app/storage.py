@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import httpx
 
 from app.bencode import get_subfolder_name, sanitize_filename
-from app.config import logger
+from app.config import STATE_FILE, logger
 from app.state import get_allowed_exts, get_ignored_exts, settings_db
 
 
@@ -599,3 +599,106 @@ def download_http_file_chunked(
     os.replace(tmp_dst, dst)
     duration = max(0.001, time.time() - t_start)
     return copied, duration
+
+
+def _resolve_existing_path(raw_path: str) -> Optional[Path]:
+    """Remonte l'arborescence jusqu'au premier dossier existant afin de mesurer l'espace disque réel."""
+    if not raw_path:
+        return None
+    try:
+        cur = Path(raw_path)
+        while not cur.exists() and cur != cur.parent:
+            cur = cur.parent
+        return cur if cur.exists() else None
+    except Exception:
+        return None
+
+
+def get_disk_usage_info(threshold_gb: Optional[float] = None) -> Dict[str, Any]:
+    """
+    Mesure l'espace disque libre et utilisé sur les volumes de stockage utilisés par OmniSym
+    (dossier DL principal, dossier DDL et dossier de données/état), dédupliqués par système de fichiers.
+    """
+    if threshold_gb is None:
+        raw_thresh = settings_db.get("disk_free_threshold_gb", 20.0)
+        try:
+            eff_threshold = max(0.0, float(raw_thresh if raw_thresh is not None else 20.0))
+        except (ValueError, TypeError):
+            eff_threshold = 20.0
+    else:
+        eff_threshold = max(0.0, float(threshold_gb))
+
+    dl_dir = str(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL").strip()
+    ddl_dir = str(settings_db.get("ddl_download_dir") or "/mnt/virtual/Medias/DL/DDL").strip()
+    data_dir = str(STATE_FILE.parent)
+
+    candidates = [
+        ("download_base", "Dossier Téléchargements (DL)", dl_dir),
+        ("ddl_dir", "Dossier DDL", ddl_dir),
+        ("data_dir", "Données & Cache OmniSym", data_dir),
+    ]
+
+    volumes: List[Dict[str, Any]] = []
+    seen_devs: Dict[int, Dict[str, Any]] = {}
+    gib = 1024 ** 3
+
+    for role, label, raw_p in candidates:
+        if not raw_p:
+            continue
+        resolved = _resolve_existing_path(raw_p)
+        if resolved is None:
+            continue
+        try:
+            st = os.stat(resolved)
+            dev_id = int(st.st_dev)
+            if dev_id in seen_devs:
+                existing = seen_devs[dev_id]
+                if raw_p not in existing["paths"]:
+                    existing["paths"].append(raw_p)
+                if role not in existing["roles"]:
+                    existing["roles"].append(role)
+                continue
+
+            usage = shutil.disk_usage(resolved)
+            total_b = int(usage.total)
+            used_b = int(usage.used)
+            free_b = int(usage.free)
+            free_gb = round(free_b / gib, 2)
+            used_gb = round(used_b / gib, 2)
+            total_gb = round(total_b / gib, 2)
+            used_pct = round((used_b / total_b) * 100.0, 1) if total_b > 0 else 0.0
+            is_low = eff_threshold > 0 and free_gb < eff_threshold
+            is_near = eff_threshold > 0 and not is_low and free_gb < (eff_threshold * 1.25)
+
+            entry = {
+                "id": f"{role}:{dev_id}",
+                "dev": dev_id,
+                "role": role,
+                "roles": [role],
+                "label": label,
+                "path": raw_p,
+                "resolved_path": str(resolved),
+                "paths": [raw_p],
+                "total_bytes": total_b,
+                "used_bytes": used_b,
+                "free_bytes": free_b,
+                "total_gb": total_gb,
+                "used_gb": used_gb,
+                "free_gb": free_gb,
+                "used_pct": used_pct,
+                "low_space": is_low,
+                "near_threshold": is_near,
+            }
+            seen_devs[dev_id] = entry
+            volumes.append(entry)
+        except Exception as exc:
+            logger.debug(f"Storage: impossible de lire l'espace disque pour '{raw_p}': {exc}")
+
+    alerts = [v for v in volumes if v.get("low_space")]
+    return {
+        "threshold_gb": eff_threshold,
+        "volumes": volumes,
+        "alerts": alerts,
+        "has_alert": len(alerts) > 0,
+        "checked_at": int(time.time()),
+    }

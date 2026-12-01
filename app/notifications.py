@@ -352,6 +352,30 @@ class TelegramNotifier:
         )
         await self.send_message(text)
 
+    async def notify_disk_space_low(self, alerts: List[Dict[str, Any]], threshold_gb: float):
+        if not settings_db.get("telegram_notify_disk_space", True):
+            return
+        if not alerts:
+            return
+        lines = []
+        for vol in alerts:
+            lbl = html.escape(str(vol.get("label") or vol.get("path") or "Volume"))
+            path = html.escape(str(vol.get("path") or ""))
+            free_str = self._format_size(int(vol.get("free_bytes") or 0))
+            tot_str = self._format_size(int(vol.get("total_bytes") or 0))
+            pct = vol.get("used_pct", 0)
+            lines.append(
+                f"• <b>{lbl}</b> (<code>{path}</code>)\n"
+                f"  Libre : <b>{free_str}</b> / {tot_str} ({pct}% utilisé)"
+            )
+        thresh_label = f"{int(threshold_gb)}" if float(threshold_gb).is_integer() else f"{threshold_gb:.1f}"
+        text = (
+            f"⚠️ <b>OmniSym — Alerte Espace Disque Faible !</b>\n\n"
+            f"L'espace libre est passé sous le seuil configuré de <b>{thresh_label} Go</b> :\n\n"
+            + "\n".join(lines)
+        )
+        await self.send_message(text)
+
     @staticmethod
     def _format_size(b: int) -> str:
         if b <= 0:

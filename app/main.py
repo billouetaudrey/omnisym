@@ -46,6 +46,53 @@ async def run_periodic_quick_scanner():
             await asyncio.sleep(60)
 
 
+async def run_periodic_disk_monitor():
+    """Surveille périodiquement l'espace disque libre et déclenche une alerte log/Telegram si le seuil est dépassé."""
+    from app.notifications import notifier
+    from app.storage import get_disk_usage_info
+
+    logger.info("Démarrage du moniteur périodique d'espace disque.")
+    await asyncio.sleep(20)
+    last_alerted: dict[str, float] = {}
+    last_threshold: float = -1.0
+    cooldown_sec = 6 * 3600
+
+    while True:
+        try:
+            info = await asyncio.to_thread(get_disk_usage_info)
+            thresh = float(info.get("threshold_gb") or 0.0)
+            if thresh != last_threshold:
+                last_alerted.clear()
+                last_threshold = thresh
+
+            if thresh > 0:
+                now = time.time()
+                to_notify = []
+                for vol in info.get("volumes") or []:
+                    vol_key = str(vol.get("dev") or vol.get("path") or "")
+                    free_gb = float(vol.get("free_gb") or 0.0)
+                    if vol.get("low_space"):
+                        prev = last_alerted.get(vol_key, 0.0)
+                        if prev == 0.0 or (now - prev) >= cooldown_sec:
+                            to_notify.append(vol)
+                            last_alerted[vol_key] = now
+                    elif free_gb >= thresh * 1.1:
+                        last_alerted.pop(vol_key, None)
+
+                if to_notify:
+                    summary = ", ".join(
+                        f"{v.get('path')} ({v.get('free_gb')} Go libres < {thresh:g} Go)" for v in to_notify
+                    )
+                    logger.warning(f"Alerte espace disque faible : {summary}")
+                    await notifier.notify_disk_space_low(to_notify, thresh)
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.warning(f"Storage: erreur moniteur d'espace disque: {e}")
+            await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
     load_state()
@@ -66,10 +113,13 @@ async def lifespan(app_instance: FastAPI):
     tg_task.add_done_callback(_on_task_done)
     scanner_task = asyncio.create_task(run_periodic_quick_scanner(), name="OmniSym-PeriodicQuickScanner")
     scanner_task.add_done_callback(_on_task_done)
+    disk_task = asyncio.create_task(run_periodic_disk_monitor(), name="OmniSym-DiskSpaceMonitor")
+    disk_task.add_done_callback(_on_task_done)
     yield
     task.cancel()
     tg_task.cancel()
     scanner_task.cancel()
+    disk_task.cancel()
 
 
 app = FastAPI(title="OmniSym - Fast Multi-Debrid Symlink & Download Client", version=APP_VERSION, lifespan=lifespan)

@@ -136,6 +136,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   setInterval(refreshQueue, 2000);
+  if (typeof fetchSystemDiskSpace === 'function') {
+    setTimeout(() => fetchSystemDiskSpace(false), 300);
+  }
   setInterval(() => {
     if (currentTab === 'scanner') {
       checkScannerStatusOnLoad();

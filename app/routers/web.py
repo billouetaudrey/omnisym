@@ -21,7 +21,7 @@ from app.alldebrid import (
 from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
 from app.config import APP_VERSION, DEFAULT_SERVICES, DEFAULT_SETTINGS, GITHUB_URL, logger
 from app.providers import SUPPORTED_PROVIDERS, get_provider, normalize_provider_name
-from app.storage import get_auto_cpu_threshold
+from app.storage import get_auto_cpu_threshold, get_disk_usage_info
 from app.updater import check_for_updates, perform_update
 from app.state import (
     api_health,
@@ -94,6 +94,36 @@ async def debug_tasks():
     return JSONResponse(tasks)
 
 
+_DISK_UI_CACHE: Dict[str, Any] = {"ts": 0.0, "threshold": None, "data": None}
+
+
+async def _get_cached_disk_status() -> Dict[str, Any]:
+    """Retourne les informations d'espace disque avec un cache léger de 15s pour /api/ui/queue."""
+    now = time.time()
+    raw_t = settings_db.get("disk_free_threshold_gb", 20.0)
+    try:
+        cur_t = max(0.0, float(raw_t if raw_t is not None else 20.0))
+    except (ValueError, TypeError):
+        cur_t = 20.0
+    if _DISK_UI_CACHE["data"] is not None and _DISK_UI_CACHE["threshold"] == cur_t and (now - _DISK_UI_CACHE["ts"]) < 15.0:
+        return _DISK_UI_CACHE["data"]
+    data = await asyncio.to_thread(get_disk_usage_info, cur_t)
+    _DISK_UI_CACHE["ts"] = now
+    _DISK_UI_CACHE["threshold"] = cur_t
+    _DISK_UI_CACHE["data"] = data
+    return data
+
+
+@router.get("/api/system/disk")
+async def api_system_disk():
+    """Retourne l'état détaillé de l'espace disque libre et des alertes de seuil en direct."""
+    data = await asyncio.to_thread(get_disk_usage_info)
+    _DISK_UI_CACHE["ts"] = time.time()
+    _DISK_UI_CACHE["threshold"] = data.get("threshold_gb")
+    _DISK_UI_CACHE["data"] = data
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/ui/queue")
 async def ui_queue_feed():
     async with state_lock:
@@ -149,6 +179,7 @@ async def ui_queue_feed():
             for it in torrents_db.values()
             if it.get("state") in ("copying", "downloading")
         )
+    disk_status = await _get_cached_disk_status()
     return JSONResponse(
         {
             "items": payload,
@@ -160,6 +191,7 @@ async def ui_queue_feed():
             "total_cloud_speed": total_cloud_spd,
             "total_local_speed": total_local_spd,
             "hide_last_download_name": bool(settings_db.get("hide_last_download_name", True)),
+            "disk_status": disk_status,
         },
         headers={"Cache-Control": "no-store"},
     )
@@ -1014,6 +1046,7 @@ async def update_settings(
     max_concurrent_downloads: int = Form(3),
     system_resource_protection: Optional[str] = Form(None),
     throttle_cpu_threshold: int = Form(0),
+    disk_free_threshold_gb: Optional[float] = Form(20.0),
     ddl_download_dir: str = Form("/mnt/virtual/Medias/DL/DDL"),
     hide_last_download_name: Optional[str] = Form(None),
     check_updates_enabled: Optional[str] = Form(None),
@@ -1062,6 +1095,7 @@ async def update_settings(
     telegram_notify_progress: Optional[str] = Form(None),
     telegram_notify_clean_dead: Optional[str] = Form(None),
     telegram_notify_error: Optional[str] = Form(None),
+    telegram_notify_disk_space: Optional[str] = Form(None),
     service_names: Optional[List[str]] = Form(None),
     service_modes_list: Optional[List[str]] = Form(None),
     service_subpaths: Optional[List[str]] = Form(None),
@@ -1136,6 +1170,11 @@ async def update_settings(
         settings_db["max_concurrent_downloads"] = max(1, int(max_concurrent_downloads))
         settings_db["system_resource_protection"] = system_resource_protection == "on"
         settings_db["throttle_cpu_threshold"] = max(0, min(95, int(throttle_cpu_threshold)))
+        try:
+            settings_db["disk_free_threshold_gb"] = 20.0 if disk_free_threshold_gb is None else max(0.0, float(disk_free_threshold_gb))
+        except (ValueError, TypeError):
+            settings_db["disk_free_threshold_gb"] = 20.0
+        _DISK_UI_CACHE["ts"] = 0.0
         settings_db["hide_last_download_name"] = hide_last_download_name == "on"
         settings_db["check_updates_enabled"] = check_updates_enabled == "on"
         settings_db["allowed_exts"] = allowed_exts.strip() or DEFAULT_SETTINGS["allowed_exts"]
@@ -1235,6 +1274,7 @@ async def update_settings(
         settings_db["telegram_notify_progress"] = telegram_notify_progress == "on"
         settings_db["telegram_notify_clean_dead"] = telegram_notify_clean_dead == "on"
         settings_db["telegram_notify_error"] = telegram_notify_error == "on"
+        settings_db["telegram_notify_disk_space"] = telegram_notify_disk_space == "on"
         if onboarding_completed == "on":
             settings_db["onboarding_completed"] = True
         settings_db["services"] = new_services
@@ -1405,6 +1445,13 @@ async def web_dashboard(saved: Optional[str] = None):
             cur_auto_scan_interval = max(0, int(60 if raw_scan_int is None else raw_scan_int))
         except (ValueError, TypeError):
             cur_auto_scan_interval = 60
+
+        try:
+            raw_disk_thresh = s.get("disk_free_threshold_gb", 20.0)
+            cur_disk_thresh_val = max(0.0, float(20.0 if raw_disk_thresh is None else raw_disk_thresh))
+            cur_disk_thresh_str = str(int(cur_disk_thresh_val)) if cur_disk_thresh_val.is_integer() else f"{cur_disk_thresh_val:g}"
+        except (ValueError, TypeError):
+            cur_disk_thresh_str = "20"
 
         def format_size_py(b: int) -> str:
             if b <= 0:
@@ -1677,6 +1724,7 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__CHECKED_SCANNER_TAB__", "checked" if s.get("enable_scanner_tab", True) else "")
         .replace("__SCANNER_TAB_DISPLAY__", "" if s.get("enable_scanner_tab", True) else "display:none;")
         .replace("__AUTO_SCAN_INTERVAL__", str(cur_auto_scan_interval))
+        .replace("__DISK_FREE_THRESHOLD_GB__", cur_disk_thresh_str)
         .replace("__ARR_SERVICES_STR__", html.escape(arr_services_str))
         .replace("__CHECKED_AUTO_RESEARCH_DEAD__", "checked" if s.get("auto_research_dead_links", False) else "")
         .replace("__CHECKED_DL_DONE__", "checked" if s.get("delete_on_dl_complete") else "")
@@ -1692,5 +1740,6 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__CHECKED_TG_PROGRESS__", "checked" if s.get("telegram_notify_progress", True) else "")
         .replace("__CHECKED_TG_CLEAN_DEAD__", "checked" if s.get("telegram_notify_clean_dead", True) else "")
         .replace("__CHECKED_TG_ERROR__", "checked" if s.get("telegram_notify_error", True) else "")
+        .replace("__CHECKED_TG_DISK_SPACE__", "checked" if s.get("telegram_notify_disk_space", True) else "")
     )
     return HTMLResponse(page)

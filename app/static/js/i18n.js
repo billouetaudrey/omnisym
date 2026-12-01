@@ -500,6 +500,20 @@ const TRANSLATIONS = {
     lbl_tg_progress: "Progression en direct des téléchargements (mise à jour en temps réel)",
     lbl_tg_clean_dead: "Suppression / Purge de liens morts effectuée",
     lbl_tg_error: "Erreurs critiques (débridage, timeout rclone, copie)",
+    lbl_tg_disk_space: "Alerte : Espace disque libre sous le seuil configuré",
+    title_disk_space: "Espace Disque Libre & Alerte de Stockage",
+    desc_disk_space: "Surveille en temps réel l'espace disponible sur vos volumes de téléchargement et de données OmniSym.",
+    btn_refresh_disk: "Actualiser",
+    msg_loading_disk: "Analyse de l'espace disque...",
+    lbl_disk_free_threshold: "Seuil d'alerte espace libre minimum (Go)",
+    hint_disk_free_threshold: "Déclenche une alerte dans l'interface (et sur Telegram si activé) si l'espace libre descend sous ce seuil (défaut : 20 Go, 0 = désactivé).",
+    disk_free_label: "{size} libre",
+    disk_used_total_label: "Utilisé : {used} / {total}",
+    disk_alert_banner_title: "⚠️ Alerte espace disque faible (seuil : {thresh} Go) :",
+    disk_alert_manage_btn: "Configurer dans Système",
+    disk_role_download_base: "Dossier Téléchargements (DL)",
+    disk_role_ddl_dir: "Dossier DDL",
+    disk_role_data_dir: "Données & Cache OmniSym",
     tg_test_ok: "Notification de test reçue avec succès !",
     tg_test_err: "Échec de l'envoi vers Telegram.",
 
@@ -1131,6 +1145,20 @@ const TRANSLATIONS = {
     lbl_tg_progress: "Real-time download progress (live updated progress bar in message)",
     lbl_tg_clean_dead: "Dead links deletion / purge performed",
     lbl_tg_error: "Critical errors (debrid, rclone timeout, copy failure)",
+    lbl_tg_disk_space: "Alert: Free disk space below configured threshold",
+    title_disk_space: "Free Disk Space & Storage Alert",
+    desc_disk_space: "Monitors available free space in real time across OmniSym download and data volumes.",
+    btn_refresh_disk: "Refresh",
+    msg_loading_disk: "Checking disk space...",
+    lbl_disk_free_threshold: "Minimum free disk space alert threshold (GB)",
+    hint_disk_free_threshold: "Shows an alert in the UI (and via Telegram if enabled) when free space drops below this threshold (default: 20 GB, 0 = disabled).",
+    disk_free_label: "{size} free",
+    disk_used_total_label: "Used: {used} / {total}",
+    disk_alert_banner_title: "⚠️ Low disk space alert (threshold: {thresh} GB):",
+    disk_alert_manage_btn: "Configure in System",
+    disk_role_download_base: "Downloads Folder (DL)",
+    disk_role_ddl_dir: "DDL Folder",
+    disk_role_data_dir: "OmniSym Data & Cache",
     tg_test_ok: "Test notification received successfully!",
     tg_test_err: "Telegram sending failed.",
 
@@ -1415,6 +1443,10 @@ function setLanguage(lang) {
   }
   if (typeof refreshUpdateIndicators === 'function') {
     refreshUpdateIndicators();
+  }
+  if (typeof window !== 'undefined' && window.OMNISYM_DISK_STATUS) {
+    if (typeof updateDiskAlertBanner === 'function') updateDiskAlertBanner(window.OMNISYM_DISK_STATUS);
+    if (typeof renderSystemDiskSpace === 'function') renderSystemDiskSpace(window.OMNISYM_DISK_STATUS, true);
   }
 
   updateSelection();

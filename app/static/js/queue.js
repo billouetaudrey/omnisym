@@ -1213,6 +1213,14 @@ async function refreshQueue() {
       if (data.hide_last_download_name !== undefined) {
         serverHideLastDlName = Boolean(data.hide_last_download_name);
       }
+      if (data.disk_status) {
+        if (typeof updateDiskAlertBanner === 'function') {
+          updateDiskAlertBanner(data.disk_status);
+        }
+        if (currentTab === 'settings' && typeof renderSystemDiskSpace === 'function') {
+          renderSystemDiskSpace(data.disk_status, true);
+        }
+      }
       const lastStat = data.last_download_stat;
       const statBar = document.getElementById('last-download-stat-bar');
       if (statBar) {

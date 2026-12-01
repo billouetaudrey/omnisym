@@ -9,6 +9,15 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.15] — 2026-12-01
+
+### Ajouté
+- **Surveillance de l'espace disque libre & alerte de seuil réglable** :
+  - Affichage en direct de l'espace libre, utilisé, total et du pourcentage d'occupation de vos volumes de stockage (dossier DL, DDL, données `/data`) dans *Paramètres > 10. Performances & Système* via `GET /api/system/disk` et `get_disk_usage_info()`.
+  - Nouveau seuil d'alerte réglable en Go (`disk_free_threshold_gb` / `DISK_FREE_THRESHOLD_GB`, défaut : `20` Go, `0` = désactivé) avec aperçu instantané à la saisie.
+  - Bannière d'alerte visible en haut de l'application et encart d'alerte dans *Système* dès qu'un volume descend sous le seuil configuré.
+  - Moniteur périodique en arrière-plan (`run_periodic_disk_monitor`) avec option de notification Telegram dédiée (`telegram_notify_disk_space`) dans *Paramètres > 9. Notifications Telegram*.
+
 ## [2.19.14] — 2026-12-01
 
 ### Modifié
