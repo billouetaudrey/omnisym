@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.18] — 2026-12-02
+
+### Added
+- **Interactive Telegram Dead-Links Notifications**:
+  - Always includes an **`[IMDb]`** link for every dead link listed in the alert (direct `/title/tt.../` URL when known, or automatic cleaned-title search `/find/?q=...` fallback).
+  - Added direct link to the **OmniSym Media Library** tab (`/?tab=scanner`) with automatic URL detection or optional **`omnisym_public_url`** setting (*Settings > 9. Telegram Notifications*), plus `?tab=` startup routing in the Web UI.
+  - Added interactive inline action buttons directly on the notification (**`🗑️ Purge`** / **`🔍 Search (*arr)`** + **`📁 OmniSym Media Library`**) handled in real time via `callback_query` in `run_telegram_listener()`, updating the alert message in place with optional `*arr` cleanup follow-up.
+
 ## [2.19.17] — 2026-12-01
 
 ### Added

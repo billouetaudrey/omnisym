@@ -1302,6 +1302,11 @@
                     <input type="text" id="telegram_chat_id" name="telegram_chat_id" value="__TELEGRAM_CHAT_ID__" placeholder="Ex: 123456789 ou -100123456789" data-i18n-placeholder="ph_chat_id">
                     <small class="hint" data-i18n="hint_tg_chat_id">Votre ID de discussion Telegram (obtenu via @userinfobot ou @GetMyChatID_Bot).</small>
                   </div>
+                  <div class="field full">
+                    <label for="omnisym_public_url" data-i18n="lbl_omnisym_public_url">URL d'accès OmniSym (liens directs dans Telegram — optionnel)</label>
+                    <input type="text" id="omnisym_public_url" name="omnisym_public_url" value="__OMNISYM_PUBLIC_URL__" placeholder="Ex: http://192.168.1.50:6505 ou https://omnisym.mondomaine.com">
+                    <small class="hint" data-i18n="hint_omnisym_public_url">Utilisée pour les liens directs vers la Médiathèque dans vos notifications Telegram (détectée automatiquement si vide).</small>
+                  </div>
                 </div>
 
                 <div style="margin: 15px 0 10px 0;">
@@ -2158,7 +2163,7 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.26"></script>
+<script src="/static/js/i18n.js?v=2.19.27"></script>
 <script src="/static/js/queue.js?v=2.19.23"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
@@ -2167,6 +2172,6 @@
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
 <script src="/static/js/updater.js?v=2.19.21"></script>
-<script src="/static/js/app.js?v=2.19.23"></script>
+<script src="/static/js/app.js?v=2.19.24"></script>
 </body>
 </html>

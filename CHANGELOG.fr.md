@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.18] — 2026-12-02
+
+### Ajouté
+- **Notifications Telegram interactives pour les liens morts** :
+  - Ajout systématique d'un lien **`[IMDb]`** sur chaque média signalé dans l'alerte de liens morts (lien direct `/title/tt.../` si l'ID IMDb est connu, ou recherche directe `/find/?q=...` sur le titre nettoyé sinon).
+  - Ajout d'un lien direct vers l'onglet **Médiathèque & Liens** d'OmniSym (`/?tab=scanner`), avec détection automatique de l'URL locale ou configuration manuelle via **`omnisym_public_url`** (*Paramètres > 9. Notifications Telegram*) et ouverture directe de l'onglet via le paramètre `?tab=`.
+  - Ajout de boutons d'action directe dans Telegram (**`🗑️ Purger`** / **`🔍 Rechercher (*arr)`** + **`📁 Médiathèque OmniSym`**) traités en temps réel via `callback_query` dans [`run_telegram_listener()`](app/notifications.py) avec mise à jour du message et option de suppression `*arr` après purge.
+
 ## [2.19.17] — 2026-12-01
 
 ### Ajouté

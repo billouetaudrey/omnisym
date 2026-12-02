@@ -964,94 +964,8 @@ class ScannerService:
         # 2. Suppression dans les instances *Arr si demandée
         arr_deleted = 0
         if delete_from_arr:
-            arr_instances = get_arr_instances()
-            inst_map = {inst.get("name", "").strip().lower(): inst for inst in arr_instances}
-            type_map = {inst.get("type", "").strip().lower(): inst for inst in arr_instances}
-
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                for p_str in paths_to_clean:
-                    item = dead_map.get(p_str)
-                    if not item:
-                        continue
-                    m_type = item.get("media_type")
-                    m_inst = item.get("media_instance", "")
-                    m_id = item.get("media_id")
-                    if not m_id:
-                        continue
-
-                    target_inst = inst_map.get(m_inst.lower()) or type_map.get(str(m_type).lower())
-                    if not target_inst:
-                        continue
-                    target_url = target_inst.get("url", "").rstrip("/")
-                    target_key = target_inst.get("api_key", "").strip()
-                    target_type = target_inst.get("type", m_type).lower()
-                    if not target_key or not target_url:
-                        continue
-
-                    if target_type in ("radarr", "whisparr"):
-                        try:
-                            r = await client.delete(
-                                f"{target_url}/api/v3/movie/{m_id}",
-                                headers={"X-Api-Key": target_key},
-                                params={"deleteFiles": "false", "addImportExclusion": "false"},
-                            )
-                            if r.status_code in (200, 204):
-                                arr_deleted += 1
-                                logger.info(f"Scanner: film supprimé de {target_inst.get('name')} (ID: {m_id}, Titre: {item.get('media_title')})")
-                            else:
-                                logger.warning(f"Scanner: suppression {target_inst.get('name')} movie {m_id} statut: {r.status_code}")
-                        except Exception as e:
-                            logger.error(f"Scanner: erreur suppression {target_inst.get('name')} : {e}")
-
-                    elif target_type == "sonarr":
-                        try:
-                            r_ep = await client.get(
-                                f"{target_url}/api/v3/episodefile",
-                                headers={"X-Api-Key": target_key},
-                                params={"seriesId": m_id},
-                            )
-                            deleted_ep = False
-                            if r_ep.status_code == 200:
-                                ep_files = r_ep.json()
-                                p_name = Path(p_str).name
-                                matched_ep = next(
-                                    (ef for ef in ep_files if ef.get("path") == p_str or Path(ef.get("path", "")).name == p_name),
-                                    None,
-                                )
-                                if matched_ep:
-                                    r_del = await client.delete(
-                                        f"{target_url}/api/v3/episodefile/{matched_ep['id']}",
-                                        headers={"X-Api-Key": target_key},
-                                    )
-                                    if r_del.status_code in (200, 204):
-                                        arr_deleted += 1
-                                        deleted_ep = True
-                                        logger.info(f"Scanner: fichier d'épisode {matched_ep['id']} supprimé de {target_inst.get('name')}")
-                                    if len(ep_files) <= 1:
-                                        await client.delete(
-                                            f"{target_url}/api/v3/series/{m_id}",
-                                            headers={"X-Api-Key": target_key},
-                                            params={"deleteFiles": "false", "addImportListExclusion": "false"},
-                                        )
-                                        logger.info(f"Scanner: série vide {m_id} supprimée de {target_inst.get('name')}.")
-                                    else:
-                                        await client.post(
-                                            f"{target_url}/api/v3/command",
-                                            headers={"X-Api-Key": target_key},
-                                            json={"name": "RescanSeries", "seriesId": int(m_id)},
-                                        )
-
-                            if not deleted_ep:
-                                r_s = await client.delete(
-                                    f"{target_url}/api/v3/series/{m_id}",
-                                    headers={"X-Api-Key": target_key},
-                                    params={"deleteFiles": "false", "addImportListExclusion": "false"},
-                                )
-                                if r_s.status_code in (200, 204):
-                                    arr_deleted += 1
-                                    logger.info(f"Scanner: série {m_id} supprimée de {target_inst.get('name')} ({item.get('media_title')})")
-                        except Exception as e:
-                            logger.error(f"Scanner: erreur suppression {target_inst.get('name')} : {e}")
+            matched_items = [dead_map[p_str] for p_str in paths_to_clean if p_str in dead_map]
+            arr_deleted = await self.delete_dead_items_from_arr(matched_items)
 
         # 3. Suppression sur AllDebrid si le magnet existe encore sur AllDebrid
         ad_deleted = 0
@@ -1105,6 +1019,99 @@ class ScannerService:
             except Exception as notif_err:
                 logger.warning(f"Scanner: erreur notif clean dead : {notif_err}")
         return {"deleted": deleted_local, "deleted_arr": arr_deleted, "deleted_ad": ad_deleted}
+
+    async def delete_dead_items_from_arr(self, items: List[Dict[str, Any]]) -> int:
+        """Supprime une liste de médias associés dans leurs instances Radarr / Sonarr / Whisparr."""
+        arr_deleted = 0
+        if not items:
+            return 0
+        arr_instances = get_arr_instances()
+        inst_map = {inst.get("name", "").strip().lower(): inst for inst in arr_instances}
+        type_map = {inst.get("type", "").strip().lower(): inst for inst in arr_instances}
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            for item in items:
+                p_str = str(item.get("path") or "")
+                m_type = item.get("media_type")
+                m_inst = item.get("media_instance", "")
+                m_id = item.get("media_id")
+                if not m_id:
+                    continue
+
+                target_inst = inst_map.get(m_inst.lower()) or type_map.get(str(m_type).lower())
+                if not target_inst:
+                    continue
+                target_url = target_inst.get("url", "").rstrip("/")
+                target_key = target_inst.get("api_key", "").strip()
+                target_type = target_inst.get("type", m_type).lower()
+                if not target_key or not target_url:
+                    continue
+
+                if target_type in ("radarr", "whisparr"):
+                    try:
+                        r = await client.delete(
+                            f"{target_url}/api/v3/movie/{m_id}",
+                            headers={"X-Api-Key": target_key},
+                            params={"deleteFiles": "false", "addImportExclusion": "false"},
+                        )
+                        if r.status_code in (200, 204):
+                            arr_deleted += 1
+                            logger.info(f"Scanner: film supprimé de {target_inst.get('name')} (ID: {m_id}, Titre: {item.get('media_title')})")
+                        else:
+                            logger.warning(f"Scanner: suppression {target_inst.get('name')} movie {m_id} statut: {r.status_code}")
+                    except Exception as e:
+                        logger.error(f"Scanner: erreur suppression {target_inst.get('name')} : {e}")
+
+                elif target_type == "sonarr":
+                    try:
+                        r_ep = await client.get(
+                            f"{target_url}/api/v3/episodefile",
+                            headers={"X-Api-Key": target_key},
+                            params={"seriesId": m_id},
+                        )
+                        deleted_ep = False
+                        if r_ep.status_code == 200:
+                            ep_files = r_ep.json()
+                            p_name = Path(p_str).name
+                            matched_ep = next(
+                                (ef for ef in ep_files if ef.get("path") == p_str or Path(ef.get("path", "")).name == p_name),
+                                None,
+                            )
+                            if matched_ep:
+                                r_del = await client.delete(
+                                    f"{target_url}/api/v3/episodefile/{matched_ep['id']}",
+                                    headers={"X-Api-Key": target_key},
+                                )
+                                if r_del.status_code in (200, 204):
+                                    arr_deleted += 1
+                                    deleted_ep = True
+                                    logger.info(f"Scanner: fichier d'épisode {matched_ep['id']} supprimé de {target_inst.get('name')}")
+                                if len(ep_files) <= 1:
+                                    await client.delete(
+                                        f"{target_url}/api/v3/series/{m_id}",
+                                        headers={"X-Api-Key": target_key},
+                                        params={"deleteFiles": "false", "addImportListExclusion": "false"},
+                                    )
+                                    logger.info(f"Scanner: série vide {m_id} supprimée de {target_inst.get('name')}.")
+                                else:
+                                    await client.post(
+                                        f"{target_url}/api/v3/command",
+                                        headers={"X-Api-Key": target_key},
+                                        json={"name": "RescanSeries", "seriesId": int(m_id)},
+                                    )
+
+                        if not deleted_ep:
+                            r_s = await client.delete(
+                                f"{target_url}/api/v3/series/{m_id}",
+                                headers={"X-Api-Key": target_key},
+                                params={"deleteFiles": "false", "addImportListExclusion": "false"},
+                            )
+                            if r_s.status_code in (200, 204):
+                                arr_deleted += 1
+                                logger.info(f"Scanner: série {m_id} supprimée de {target_inst.get('name')} ({item.get('media_title')})")
+                    except Exception as e:
+                        logger.error(f"Scanner: erreur suppression {target_inst.get('name')} : {e}")
+        return arr_deleted
 
     async def delete_magnets(
         self,

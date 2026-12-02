@@ -2,9 +2,12 @@ import asyncio
 import hashlib
 import html
 import logging
+import os
 import re
+import socket
 import time
 import urllib.parse
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -17,9 +20,72 @@ from app.state import resolve_service, save_state, settings_db, state_lock, torr
 logger = logging.getLogger("OmniSym.Notifications")
 
 
+def _clean_title_for_imdb(raw_name: str) -> str:
+    """Nettoie un nom de fichier/média pour construire une recherche IMDb pertinente."""
+    s = Path(str(raw_name or "")).stem if "." in str(raw_name or "") else str(raw_name or "")
+    s = re.sub(r"[._]+", " ", s)
+    s = re.sub(
+        r"\b(?:2160p|1080p|720p|480p|4k|uhd|hdr|dv|webrip|web-dl|web|bluray|bdrip|brrip|hdtv|remux|x264|x265|h264|h265|hevc|av1|multi|vf2|vff|truefrench|french|vo|vostfr|ddp5|aac|ac3|dts|atmos)\b.*",
+        "",
+        s,
+        flags=re.IGNORECASE,
+    )
+    s = re.sub(r"\bS\d{1,2}E\d{1,2}\b.*", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"[\[\]()-]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s or str(raw_name or "Media").strip()
+
+
+def _detect_lan_base_url(port: int = 6505) -> str:
+    """Détecte une adresse IP locale joignable pour construire un lien vers OmniSym."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(0.3)
+        try:
+            sock.connect(("1.1.1.1", 80))
+            ip = sock.getsockname()[0]
+        finally:
+            sock.close()
+        if ip and not ip.startswith("127."):
+            return f"http://{ip}:{port}"
+    except Exception:
+        pass
+    return f"http://127.0.0.1:{port}"
+
+
+def _is_valid_telegram_button_url(url: str) -> bool:
+    """Telegram refuse les URLs loopback (localhost/127.0.0.1) dans les boutons inline_keyboard."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            return False
+        host = (parsed.hostname or "").lower()
+        return host not in ("127.0.0.1", "localhost", "0.0.0.0", "::1")
+    except Exception:
+        return False
+
+
 class TelegramNotifier:
     def __init__(self):
         self._client: Optional[httpx.AsyncClient] = None
+        self._detected_base_url: str = ""
+        self._dead_alert_batches: Dict[str, Dict[str, Any]] = {}
+
+    def set_detected_web_base_url(self, base_url: str) -> None:
+        clean = str(base_url or "").strip().rstrip("/")
+        if not clean.lower().startswith(("http://", "https://")):
+            return
+        if not self._detected_base_url or _is_valid_telegram_button_url(clean):
+            self._detected_base_url = clean
+
+    def get_scanner_url(self) -> str:
+        configured = str(settings_db.get("omnisym_public_url", "") or "").strip().rstrip("/")
+        if configured.lower().startswith(("http://", "https://")):
+            return f"{configured}/?tab=scanner"
+        if self._detected_base_url:
+            return f"{self._detected_base_url}/?tab=scanner"
+        port = int(os.getenv("PORT", "6505") or 6505)
+        return f"{_detect_lan_base_url(port)}/?tab=scanner"
 
     def _get_client(self) -> httpx.AsyncClient:
         if self._client is None or self._client.is_closed:
@@ -31,6 +97,7 @@ class TelegramNotifier:
         text: str,
         parse_mode: str = "HTML",
         disable_web_page_preview: bool = True,
+        reply_markup: Optional[Dict[str, Any]] = None,
     ) -> bool:
         """Envoie un message Telegram si configuré et activé."""
         enabled = settings_db.get("telegram_enabled", False)
@@ -40,7 +107,14 @@ class TelegramNotifier:
         if not enabled or not bot_token or not chat_id:
             return False
 
-        return await self._dispatch(bot_token, chat_id, text, parse_mode, disable_web_page_preview)
+        return await self._dispatch(
+            bot_token,
+            chat_id,
+            text,
+            parse_mode,
+            disable_web_page_preview,
+            reply_markup=reply_markup,
+        )
 
     async def send_message_get_id(
         self,
@@ -83,8 +157,9 @@ class TelegramNotifier:
         text: str,
         parse_mode: str = "HTML",
         disable_web_page_preview: bool = True,
+        reply_markup: Optional[Dict[str, Any]] = None,
     ) -> bool:
-        """Modifie un message Telegram existant (idéal pour la barre de progression)."""
+        """Modifie un message Telegram existant (idéal pour la barre de progression ou les actions inline)."""
         enabled = settings_db.get("telegram_enabled", False)
         bot_token = str(settings_db.get("telegram_bot_token", "")).strip()
         chat_id = str(settings_db.get("telegram_chat_id", "")).strip()
@@ -93,13 +168,15 @@ class TelegramNotifier:
             return False
 
         url = f"https://api.telegram.org/bot{bot_token}/editMessageText"
-        payload = {
+        payload: Dict[str, Any] = {
             "chat_id": chat_id,
             "message_id": message_id,
             "text": text,
             "parse_mode": parse_mode,
             "disable_web_page_preview": disable_web_page_preview,
         }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
         client = self._get_client()
         try:
             resp = await client.post(url, json=payload)
@@ -107,6 +184,12 @@ class TelegramNotifier:
                 return True
             if "message is not modified" in resp.text:
                 return True
+            if resp.status_code == 400 and reply_markup is not None:
+                # Repli sans bouton URL si Telegram rejette l'URL dans inline_keyboard
+                payload.pop("reply_markup", None)
+                resp2 = await client.post(url, json=payload)
+                if resp2.status_code == 200 or "message is not modified" in resp2.text:
+                    return True
             logger.warning(f"Échec édition message Telegram {message_id} (status {resp.status_code}): {resp.text}")
             return False
         except Exception as e:
@@ -120,26 +203,64 @@ class TelegramNotifier:
         text: str,
         parse_mode: str = "HTML",
         disable_web_page_preview: bool = True,
+        reply_markup: Optional[Dict[str, Any]] = None,
     ) -> bool:
         url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
-        payload = {
+        payload: Dict[str, Any] = {
             "chat_id": chat_id,
             "text": text,
             "parse_mode": parse_mode,
             "disable_web_page_preview": disable_web_page_preview,
         }
+        if reply_markup is not None:
+            payload["reply_markup"] = reply_markup
         client = self._get_client()
         try:
             resp = await client.post(url, json=payload)
             if resp.status_code == 200:
                 logger.info("Notification Telegram transmise avec succès.")
                 return True
-            else:
-                logger.warning(f"Échec notification Telegram (status {resp.status_code}): {resp.text}")
-                return False
+            if resp.status_code == 400 and reply_markup is not None and "inline_keyboard" in reply_markup:
+                stripped_rows = [
+                    [btn for btn in row if "url" not in btn]
+                    for row in reply_markup["inline_keyboard"]
+                ]
+                stripped_rows = [row for row in stripped_rows if row]
+                if stripped_rows:
+                    payload["reply_markup"] = {"inline_keyboard": stripped_rows}
+                else:
+                    payload.pop("reply_markup", None)
+                resp2 = await client.post(url, json=payload)
+                if resp2.status_code == 200:
+                    logger.info("Notification Telegram transmise (repli sans bouton URL).")
+                    return True
+            logger.warning(f"Échec notification Telegram (status {resp.status_code}): {resp.text}")
+            return False
         except Exception as e:
             logger.warning(f"Erreur lors de l'envoi de la notification Telegram: {e}")
             return False
+
+    async def answer_callback_query(
+        self,
+        bot_token: str,
+        callback_query_id: str,
+        text: str = "",
+        show_alert: bool = False,
+    ) -> None:
+        if not bot_token or not callback_query_id:
+            return
+        try:
+            client = self._get_client()
+            await client.post(
+                f"https://api.telegram.org/bot{bot_token}/answerCallbackQuery",
+                json={
+                    "callback_query_id": callback_query_id,
+                    "text": text[:200],
+                    "show_alert": show_alert,
+                },
+            )
+        except Exception as e:
+            logger.debug(f"Erreur answerCallbackQuery Telegram: {e}")
 
     async def test_notification(
         self, bot_token: Optional[str] = None, chat_id: Optional[str] = None
@@ -199,12 +320,12 @@ class TelegramNotifier:
         )
         await self.send_message(text)
 
-    async def notify_dead_links_detected(self, dead_count: int, dead_samples: Optional[List[Dict[str, Any]]] = None):
-        if not settings_db.get("telegram_notify_dead_link", True):
-            return
-        if dead_count <= 0:
-            return
-
+    def _format_dead_links_body(
+        self,
+        dead_count: int,
+        dead_samples: Optional[List[Dict[str, Any]]] = None,
+        scanner_url: str = "",
+    ) -> str:
         text = (
             f"⚠️ <b>OmniSym — {dead_count} Lien(s) Mort(s) Détecté(s) !</b>\n\n"
             f"Des fichiers de votre médiathèque pointent vers des cibles Debrid inexistantes ou supprimées."
@@ -212,21 +333,191 @@ class TelegramNotifier:
         if dead_samples:
             text += "\n\n<b>Exemples :</b>\n"
             for item in dead_samples[:5]:
-                name = html.escape(str(item.get("media_title") or item.get("filename") or "Fichier"))
-                imdb_id = (item.get("imdb_id") or "").strip()
+                raw_title = str(item.get("media_title") or item.get("filename") or "Fichier")
+                name = html.escape(raw_title)
+                imdb_id = str(item.get("imdb_id") or "").strip()
                 tvdb_id = str(item.get("tvdb_id") or "").strip()
-                links_str = ""
                 if imdb_id:
                     full_imdb = imdb_id if imdb_id.lower().startswith("tt") else f"tt{imdb_id}"
-                    links_str += f' [<a href="https://www.imdb.com/title/{urllib.parse.quote(full_imdb)}/">IMDb</a>]'
+                    imdb_url = f"https://www.imdb.com/title/{urllib.parse.quote(full_imdb)}/"
+                else:
+                    clean_q = _clean_title_for_imdb(raw_title)
+                    if item.get("year") and str(item.get("year")) not in clean_q:
+                        clean_q = f"{clean_q} {item['year']}"
+                    imdb_url = f"https://www.imdb.com/find/?q={urllib.parse.quote_plus(clean_q)}"
+
+                links_str = f' [<a href="{html.escape(imdb_url)}">IMDb</a>]'
                 if tvdb_id:
                     links_str += f' [<a href="https://thetvdb.com/dereferrer/series/{urllib.parse.quote(tvdb_id)}">TVDb</a>]'
                 text += f"• <code>{name}</code>{links_str}\n"
             if dead_count > 5:
                 text += f"<i>... et {dead_count - 5} autre(s).</i>\n"
 
-        text += "\n💡 <i>Rendez-vous dans l'onglet Médiathèque & Liens pour relancer dans Sonarr/Radarr ou purger.</i>"
-        await self.send_message(text)
+        if scanner_url:
+            text += f'\n📁 <a href="{html.escape(scanner_url)}">Ouvrir la Médiathèque OmniSym</a>'
+        return text
+
+    def _build_dead_links_keyboard(self, alert_id: str, scanner_url: str, include_actions: bool = True) -> Optional[Dict[str, Any]]:
+        rows: List[List[Dict[str, str]]] = []
+        if include_actions:
+            rows.append([
+                {"text": "🗑️ Purger", "callback_data": f"dl:prg:{alert_id}"},
+                {"text": "🔍 Rechercher (*arr)", "callback_data": f"dl:res:{alert_id}"},
+            ])
+        if _is_valid_telegram_button_url(scanner_url):
+            rows.append([{"text": "📁 Médiathèque OmniSym", "url": scanner_url}])
+        return {"inline_keyboard": rows} if rows else None
+
+    async def notify_dead_links_detected(self, dead_count: int, dead_samples: Optional[List[Dict[str, Any]]] = None):
+        if not settings_db.get("telegram_notify_dead_link", True):
+            return
+        if dead_count <= 0:
+            return
+
+        alert_id = uuid.uuid4().hex[:8]
+        snapshot = [dict(it) for it in (dead_samples or [])]
+        self._dead_alert_batches[alert_id] = {
+            "count": dead_count,
+            "items": snapshot,
+            "paths": [str(it.get("path")) for it in snapshot if it.get("path")],
+            "created_at": time.time(),
+            "busy": False,
+        }
+        if len(self._dead_alert_batches) > 40:
+            oldest_keys = sorted(self._dead_alert_batches, key=lambda k: self._dead_alert_batches[k].get("created_at", 0))[:15]
+            for k in oldest_keys:
+                self._dead_alert_batches.pop(k, None)
+
+        scanner_url = self.get_scanner_url()
+        text = self._format_dead_links_body(dead_count, dead_samples, scanner_url)
+        text += "\n💡 <i>Choisissez une action directe ci-dessous :</i>"
+        reply_markup = self._build_dead_links_keyboard(alert_id, scanner_url, include_actions=True)
+        await self.send_message(text, reply_markup=reply_markup)
+
+    async def handle_callback_query(
+        self,
+        bot_token: str,
+        chat_id: str,
+        cb: Dict[str, Any],
+    ) -> None:
+        cb_id = str(cb.get("id") or "")
+        cb_msg = cb.get("message") or {}
+        sender_chat_id = str(cb_msg.get("chat", {}).get("id", ""))
+        sender_user_id = str(cb.get("from", {}).get("id", ""))
+        if sender_chat_id != chat_id and sender_user_id != chat_id:
+            return
+
+        data = str(cb.get("data") or "").strip()
+        msg_id = cb_msg.get("message_id")
+        if not data.startswith("dl:"):
+            await self.answer_callback_query(bot_token, cb_id)
+            return
+
+        parts = data.split(":", 2)
+        if len(parts) != 3:
+            await self.answer_callback_query(bot_token, cb_id, "Action invalide.")
+            return
+
+        action, alert_id = parts[1], parts[2]
+        batch = self._dead_alert_batches.get(alert_id)
+        if batch and batch.get("busy"):
+            await self.answer_callback_query(bot_token, cb_id, "Action déjà en cours...")
+            return
+
+        from app.scanner import scanner_service
+
+        if batch:
+            batch["busy"] = True
+            items = list(batch.get("items") or [])
+            target_paths = list(batch.get("paths") or [])
+        else:
+            items = list(scanner_service.dead_symlinks or [])
+            target_paths = [str(it.get("path")) for it in items if it.get("path")]
+
+        scanner_url = self.get_scanner_url()
+        base_header = self._format_dead_links_body(len(items) or (batch.get("count", 0) if batch else 0), items, scanner_url)
+
+        try:
+            if action == "prg":
+                await self.answer_callback_query(bot_token, cb_id, "🗑️ Purge des liens morts en cours...")
+                res = await scanner_service.clean_dead_symlinks(target_paths if target_paths else None, delete_from_arr=False)
+                deleted = int(res.get("deleted") or 0)
+                deleted_ad = int(res.get("deleted_ad") or 0)
+                arr_matched = [it for it in items if it.get("media_id")]
+                summary = f"\n\n✅ <b>Purge terminée :</b> {deleted} lien(s) mort(s) supprimé(s) sur disque"
+                if deleted_ad > 0:
+                    summary += f", {deleted_ad} magnet(s) orphelin(s) purgé(s) sur AllDebrid"
+                summary += "."
+
+                next_rows: List[List[Dict[str, str]]] = []
+                if arr_matched:
+                    next_rows.append([{"text": "🗑️ Supprimer aussi dans *arr", "callback_data": f"dl:delarr:{alert_id}"}])
+                if _is_valid_telegram_button_url(scanner_url):
+                    next_rows.append([{"text": "📁 Médiathèque OmniSym", "url": scanner_url}])
+                rm = {"inline_keyboard": next_rows} if next_rows else {"inline_keyboard": []}
+                if msg_id:
+                    await self.edit_message(int(msg_id), base_header + summary, reply_markup=rm)
+
+            elif action == "delarr":
+                await self.answer_callback_query(bot_token, cb_id, "🗑️ Suppression dans Radarr / Sonarr...")
+                arr_matched = [it for it in items if it.get("media_id")]
+                arr_deleted = await scanner_service.delete_dead_items_from_arr(arr_matched)
+                summary = f"\n\n🗑️ <b>Suppression *arr terminée :</b> {arr_deleted} média(s) supprimé(s) dans Radarr / Sonarr."
+                rm = {"inline_keyboard": [[{"text": "📁 Médiathèque OmniSym", "url": scanner_url}]]} if _is_valid_telegram_button_url(scanner_url) else {"inline_keyboard": []}
+                if msg_id:
+                    await self.edit_message(int(msg_id), base_header + summary, reply_markup=rm)
+
+            elif action == "res":
+                await self.answer_callback_query(bot_token, cb_id, "🔍 Relance des recherches dans *arr...")
+                matched_dead = [it for it in items if it.get("media_id")]
+                unmatched_paths = [str(it.get("path")) for it in items if not it.get("media_id") and it.get("path")]
+
+                if not matched_dead:
+                    summary = "\n\n⚠️ <b>Aucun lien mort associé à Radarr / Sonarr.</b> Utilisez 🗑️ Purger pour supprimer les liens locaux."
+                    rm = self._build_dead_links_keyboard(alert_id, scanner_url, include_actions=True)
+                    if msg_id:
+                        await self.edit_message(int(msg_id), base_header + summary, reply_markup=rm)
+                    return
+
+                success_count = 0
+                cleaned_paths: List[str] = []
+                for it in matched_dead:
+                    res = await scanner_service.trigger_research_arr(
+                        it.get("media_type", ""),
+                        int(it["media_id"]),
+                        it.get("path"),
+                        it.get("media_instance"),
+                    )
+                    if res.get("status") == "success":
+                        success_count += 1
+                        if it.get("path"):
+                            cleaned_paths.append(str(it["path"]))
+
+                if cleaned_paths:
+                    await scanner_service.clean_dead_symlinks(cleaned_paths, delete_from_arr=False)
+
+                summary = f"\n\n🔍 <b>Recherche *arr relancée :</b> {success_count}/{len(matched_dead)} média(s) recherché(s) et purgé(s) du disque."
+                next_rows = []
+                if unmatched_paths:
+                    if batch is not None:
+                        batch["items"] = [it for it in items if not it.get("media_id")]
+                        batch["paths"] = unmatched_paths
+                    summary += f"\nℹ️ {len(unmatched_paths)} lien(s) non associé(s) à *arr restent en attente."
+                    next_rows.append([{"text": f"🗑️ Purger les {len(unmatched_paths)} restant(s)", "callback_data": f"dl:prg:{alert_id}"}])
+                if _is_valid_telegram_button_url(scanner_url):
+                    next_rows.append([{"text": "📁 Médiathèque OmniSym", "url": scanner_url}])
+                rm = {"inline_keyboard": next_rows} if next_rows else {"inline_keyboard": []}
+                if msg_id:
+                    await self.edit_message(int(msg_id), base_header + summary, reply_markup=rm)
+
+            else:
+                await self.answer_callback_query(bot_token, cb_id, "Action inconnue.")
+        except Exception as exc:
+            logger.warning(f"Erreur traitement callback Telegram '{data}': {exc}")
+            await self.answer_callback_query(bot_token, cb_id, f"Erreur : {exc}", show_alert=True)
+        finally:
+            if batch:
+                batch["busy"] = False
 
     async def notify_dead_links_cleaned(self, cleaned_count: int, deleted_arr: bool = False):
         if not settings_db.get("telegram_notify_clean_dead", True):
@@ -551,6 +842,10 @@ async def run_telegram_listener() -> None:
                     data = resp.json()
                     for upd in data.get("result", []):
                         last_update_id = max(last_update_id, upd.get("update_id", 0))
+                        cb = upd.get("callback_query")
+                        if cb:
+                            await notifier.handle_callback_query(bot_token, chat_id, cb)
+                            continue
                         msg = upd.get("message") or upd.get("channel_post")
                         if not msg:
                             continue

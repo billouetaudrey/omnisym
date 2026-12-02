@@ -1089,6 +1089,7 @@ async def update_settings(
     telegram_enabled: Optional[str] = Form(None),
     telegram_bot_token: str = Form(""),
     telegram_chat_id: str = Form(""),
+    omnisym_public_url: str = Form(""),
     telegram_notify_scan_start: Optional[str] = Form(None),
     telegram_notify_scan_complete: Optional[str] = Form(None),
     telegram_notify_dead_link: Optional[str] = Form(None),
@@ -1270,6 +1271,8 @@ async def update_settings(
         settings_db["telegram_enabled"] = telegram_enabled == "on"
         settings_db["telegram_bot_token"] = telegram_bot_token.strip()
         settings_db["telegram_chat_id"] = telegram_chat_id.strip()
+        clean_pub_url = omnisym_public_url.strip().rstrip("/")
+        settings_db["omnisym_public_url"] = clean_pub_url if clean_pub_url.lower().startswith(("http://", "https://")) else ""
         settings_db["telegram_notify_scan_start"] = telegram_notify_scan_start == "on"
         settings_db["telegram_notify_scan_complete"] = telegram_notify_scan_complete == "on"
         settings_db["telegram_notify_dead_link"] = telegram_notify_dead_link == "on"
@@ -1318,7 +1321,12 @@ async def reset_settings():
 
 
 @router.get("/", response_class=HTMLResponse)
-async def web_dashboard(saved: Optional[str] = None):
+async def web_dashboard(request: Request, saved: Optional[str] = None):
+    try:
+        from app.notifications import notifier
+        notifier.set_detected_web_base_url(str(request.base_url).rstrip("/"))
+    except Exception:
+        pass
     rows = []
     service_rows = []
     arr_instance_rows = []
@@ -1736,6 +1744,7 @@ async def web_dashboard(saved: Optional[str] = None):
         .replace("__CHECKED_DEL__", "checked" if s.get("delete_on_provider") else "")
         .replace("__TELEGRAM_BOT_TOKEN__", html.escape(str(s.get("telegram_bot_token", ""))))
         .replace("__TELEGRAM_CHAT_ID__", html.escape(str(s.get("telegram_chat_id", ""))))
+        .replace("__OMNISYM_PUBLIC_URL__", html.escape(str(s.get("omnisym_public_url", ""))))
         .replace("__CHECKED_TG_ENABLED__", "checked" if s.get("telegram_enabled", False) else "")
         .replace("__CHECKED_TG_SCAN_START__", "checked" if s.get("telegram_notify_scan_start", True) else "")
         .replace("__CHECKED_TG_SCAN_COMPLETE__", "checked" if s.get("telegram_notify_scan_complete", True) else "")

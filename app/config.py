@@ -15,7 +15,7 @@ def _get_default_state_file() -> Path:
 
 STATE_FILE = _get_default_state_file()
 
-APP_VERSION = "2.19.17"
+APP_VERSION = "2.19.18"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
@@ -102,6 +102,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "telegram_enabled": os.getenv("TELEGRAM_ENABLED", "false").lower() == "true",
     "telegram_bot_token": os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
     "telegram_chat_id": os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+    "omnisym_public_url": os.getenv("OMNISYM_PUBLIC_URL", "").strip().rstrip("/"),
     "telegram_notify_scan_start": os.getenv("TELEGRAM_NOTIFY_SCAN_START", "true").lower() == "true",
     "telegram_notify_scan_complete": os.getenv("TELEGRAM_NOTIFY_SCAN_COMPLETE", "true").lower() == "true",
     "telegram_notify_dead_link": os.getenv("TELEGRAM_NOTIFY_DEAD_LINK", "true").lower() == "true",

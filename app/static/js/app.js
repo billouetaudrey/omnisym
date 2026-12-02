@@ -12,6 +12,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const urlParams = new URLSearchParams(window.location.search);
+  const requestedTab = (urlParams.get('tab') || '').trim().toLowerCase();
+  if (requestedTab && ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'].includes(requestedTab) && !urlParams.has('saved')) {
+    showTab(requestedTab);
+  }
   const activeSubPage = sessionStorage.getItem('pyrdt_settings_page') || 'alldebrid';
   showSettingsPage(activeSubPage);
 

@@ -525,6 +525,8 @@ const TRANSLATIONS = {
     disk_role_media_path: "Médiathèque",
     tg_test_ok: "Notification de test reçue avec succès !",
     tg_test_err: "Échec de l'envoi vers Telegram.",
+    lbl_omnisym_public_url: "URL d'accès OmniSym (liens directs dans Telegram — optionnel)",
+    hint_omnisym_public_url: "Utilisée pour les liens directs vers la Médiathèque dans vos notifications Telegram (détectée automatiquement si vide).",
 
     // Onboarding
     ob_title: "Bienvenue sur OmniSym 🚀",
@@ -1179,6 +1181,8 @@ const TRANSLATIONS = {
     disk_role_media_path: "Media Library",
     tg_test_ok: "Test notification received successfully!",
     tg_test_err: "Telegram sending failed.",
+    lbl_omnisym_public_url: "OmniSym Access URL (direct links in Telegram — optional)",
+    hint_omnisym_public_url: "Used for direct Media Library links inside Telegram alerts (auto-detected when left blank).",
 
     // Onboarding
     ob_title: "Welcome to OmniSym 🚀",
