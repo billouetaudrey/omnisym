@@ -439,6 +439,113 @@ async def qb_torrents_resume(hashes: str = Form(...)):
     return PlainTextResponse("Ok.")
 
 
+def _recompute_save_path_for_category(item: Dict[str, Any], category: str) -> Path:
+    _, svc_dir = resolve_service(category)
+    sub_mode = str(item.get("subfolder_mode") or "none").strip().lower()
+    clean_custom = sanitize_filename(str(item.get("custom_subfolder") or item.get("subfolder") or "").strip())
+    if sub_mode == "manual" and clean_custom:
+        eff_dir = svc_dir / clean_custom
+    elif sub_mode == "auto" and item.get("name"):
+        eff_dir = svc_dir / get_subfolder_name(str(item["name"]))
+    else:
+        eff_dir = svc_dir
+    eff_dir.mkdir(parents=True, exist_ok=True)
+    return eff_dir
+
+
+async def _reset_torrent_for_restart(
+    item: Dict[str, Any],
+    h: str,
+    client: httpx.AsyncClient,
+    now_ts: int,
+    *,
+    target_mode: Optional[str] = None,
+    target_category: Optional[str] = None,
+    clean_local: bool = False,
+    force_reupload: bool = True,
+) -> None:
+    """Réinitialise un téléchargement existant (avec changement optionnel de type/catégorie)."""
+    if clean_local:
+        remove_local_artifacts(item)
+        item["linked_paths"] = []
+        item["content_path"] = ""
+        item["files_linked"] = 0
+        item["completion_on"] = -1
+        item["dlspeed"] = 0
+        item["avg_speed"] = 0
+        item["eta"] = 0
+
+    clean_cat = (target_category or "").strip()
+    if clean_cat and clean_cat != "__keep__":
+        item["category"] = clean_cat
+        eff_dir = _recompute_save_path_for_category(item, clean_cat)
+        item["save_path"] = str(eff_dir)
+
+    if item.get("is_ddl"):
+        item["transfer_mode"] = "download"
+    elif target_mode in ("download", "symlink"):
+        item["transfer_mode"] = target_mode
+    elif target_mode == "auto":
+        resolved_mode, _ = resolve_service(item.get("category", ""))
+        item["transfer_mode"] = resolved_mode
+
+    item["restart_nonce"] = int(item.get("restart_nonce") or 0) + 1
+    item["error_msg"] = ""
+    item["ready_since"] = now_ts
+    item["last_progress_ts"] = float(now_ts)
+    item["last_downloaded_bytes"] = 0
+    item["metadata_since"] = now_ts
+    item["missing_count"] = 0
+    item["rclone_retry_attempt"] = 0
+    item["rclone_next_retry_ts"] = 0.0
+    item["retry_status"] = ""
+    item["progress"] = 0.0
+
+    if item.get("is_ddl"):
+        item["state"] = "resolving"
+        item["download_url"] = ""
+        return
+
+    old_ad_id = item.get("ad_id")
+    was_deleted_on_ad = bool(item.get("deleted_on_ad"))
+    needs_reupload = force_reupload or was_deleted_on_ad or not (old_ad_id and str(old_ad_id).isdigit()) or item.get("state") == "error"
+
+    if not needs_reupload:
+        item["state"] = "downloading"
+        logger.info(
+            f"Redémarrage transfert [{h[:8]}] (mode={item.get('transfer_mode')}, cat={item.get('category')}, AD ID conservé={old_ad_id})"
+        )
+        return
+
+    item["deleted_on_ad"] = False
+    item["is_debrided"] = False
+    item["debrid_cached"] = False
+    mag = item.get("magnet_uri") or f"magnet:?xt=urn:btih:{h}&dn={item.get('name') or h}"
+    try:
+        if old_ad_id and str(old_ad_id).isdigit() and not was_deleted_on_ad:
+            try:
+                await alldebrid_delete_magnet(client, int(old_ad_id))
+            except Exception:
+                pass
+        ad_data = await alldebrid_upload_magnet(client, mag)
+        if ad_data and ad_data.get("id"):
+            item["ad_id"] = int(ad_data["id"])
+            if ad_data.get("name") and not item.get("name"):
+                item["name"] = ad_data["name"]
+            is_rdy = bool(ad_data.get("ready", False))
+            item["is_debrided"] = is_rdy
+            item["debrid_cached"] = is_rdy
+            item["cloud_status"] = "Débridé (Cache)" if is_rdy else "En attente débridage"
+            item["state"] = "downloading"
+            logger.info(f"Relance débridage AllDebrid [{h[:8]}] -> nouvel ID={item['ad_id']} (ready={is_rdy})")
+        else:
+            item["state"] = "downloading"
+    except Exception as e:
+        logger.warning(f"Échec ré-upload magnet pour {h[:8]} lors du retry: {e}")
+        item["state"] = "error"
+        item["error_msg"] = f"Échec relance Debrid : {e}"
+
+
 @router.post("/api/v2/torrents/retry")
 async def qb_torrents_retry(hashes: str = Form(...)):
     target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]
@@ -448,53 +555,75 @@ async def qb_torrents_retry(hashes: str = Form(...)):
         async with state_lock:
             for h in target_hashes:
                 if h in torrents_db:
-                    item = torrents_db[h]
-                    item["error_msg"] = ""
-                    item["ready_since"] = now_ts
-                    item["last_progress_ts"] = float(now_ts)
-                    item["last_downloaded_bytes"] = 0
-                    item["metadata_since"] = now_ts
-                    item["missing_count"] = 0
-                    item["rclone_retry_attempt"] = 0
-                    item["rclone_next_retry_ts"] = 0.0
-                    item["retry_status"] = ""
-                    if item.get("is_ddl"):
-                        item["state"] = "resolving"
-                        item["download_url"] = ""
-                    else:
-                        old_ad_id = item.get("ad_id")
-                        was_deleted_on_ad = bool(item.get("deleted_on_ad"))
-                        item["deleted_on_ad"] = False
-                        item["is_debrided"] = False
-                        item["debrid_cached"] = False
-                        item["progress"] = 0.0
-                        # Retenter le débridage AllDebrid depuis le magnet
-                        mag = item.get("magnet_uri") or f"magnet:?xt=urn:btih:{h}&dn={item.get('name') or h}"
-                        try:
-                            if old_ad_id and str(old_ad_id).isdigit() and not was_deleted_on_ad:
-                                try:
-                                    await alldebrid_delete_magnet(client, int(old_ad_id))
-                                except Exception:
-                                    pass
-                            ad_data = await alldebrid_upload_magnet(client, mag)
-                            if ad_data and ad_data.get("id"):
-                                item["ad_id"] = int(ad_data["id"])
-                                if ad_data.get("name") and not item.get("name"):
-                                    item["name"] = ad_data["name"]
-                                is_rdy = bool(ad_data.get("ready", False))
-                                item["is_debrided"] = is_rdy
-                                item["debrid_cached"] = is_rdy
-                                item["cloud_status"] = "Débridé (Cache)" if is_rdy else "En attente débridage"
-                                item["state"] = "downloading"
-                                logger.info(f"Relance débridage AllDebrid [{h[:8]}] -> nouvel ID={item['ad_id']} (ready={is_rdy})")
-                            else:
-                                item["state"] = "downloading"
-                        except Exception as e:
-                            logger.warning(f"Échec ré-upload magnet pour {h[:8]} lors du retry: {e}")
-                            item["state"] = "error"
-                            item["error_msg"] = f"Échec relance Debrid : {e}"
+                    await _reset_torrent_for_restart(
+                        torrents_db[h],
+                        h,
+                        client,
+                        now_ts,
+                        clean_local=False,
+                        force_reupload=True,
+                    )
             save_state()
     return PlainTextResponse("Ok.")
+
+
+@router.post("/api/v2/torrents/change-mode")
+async def qb_torrents_change_mode(
+    hashes: str = Form(...),
+    transfer_mode: str = Form(""),
+    category: str = Form(""),
+    reset: str = Form("true"),
+):
+    target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]
+    req_mode = transfer_mode.strip().lower()
+    if req_mode not in ("", "auto", "download", "symlink"):
+        return JSONResponse({"status": "error", "detail": "Mode de transfert invalide"}, status_code=400)
+    req_cat = category.strip()
+    should_reset = reset.strip().lower() in ("true", "1", "yes", "on")
+    now_ts = int(time.time())
+    if should_reset:
+        asyncio.create_task(refresh_rclone_vfs("magnets"))
+
+    updated: List[Dict[str, Any]] = []
+    async with httpx.AsyncClient() as client:
+        async with state_lock:
+            for h in target_hashes:
+                if h not in torrents_db:
+                    continue
+                item = torrents_db[h]
+                if should_reset:
+                    await _reset_torrent_for_restart(
+                        item,
+                        h,
+                        client,
+                        now_ts,
+                        target_mode=req_mode or None,
+                        target_category=req_cat or None,
+                        clean_local=True,
+                        force_reupload=False,
+                    )
+                else:
+                    if req_cat and req_cat != "__keep__":
+                        item["category"] = req_cat
+                        item["save_path"] = str(_recompute_save_path_for_category(item, req_cat))
+                    if item.get("is_ddl"):
+                        item["transfer_mode"] = "download"
+                    elif req_mode in ("download", "symlink"):
+                        item["transfer_mode"] = req_mode
+                    elif req_mode == "auto":
+                        resolved_mode, _ = resolve_service(item.get("category", ""))
+                        item["transfer_mode"] = resolved_mode
+                updated.append({
+                    "hash": h,
+                    "transfer_mode": item.get("transfer_mode", "symlink"),
+                    "category": item.get("category", ""),
+                    "save_path": item.get("save_path", ""),
+                    "state": item.get("state", "downloading"),
+                    "is_ddl": bool(item.get("is_ddl")),
+                })
+            save_state()
+
+    return JSONResponse({"status": "ok", "updated": updated})
 
 
 @router.post("/api/v2/torrents/setCategory")

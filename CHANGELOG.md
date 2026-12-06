@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.22] — 2026-12-06
+
+### Added
+- **In-Queue Transfer Mode (`Symlink` / `Real DL`) & Service Switch with Clean Reset**:
+  - Added `POST /api/v2/torrents/change-mode` endpoint to switch `transfer_mode` (`symlink`, `download`, or `auto`) and destination service/category (recomputing `save_path`), cleaning up existing local artifacts (`remove_local_artifacts` including stale `.part` files) and resetting/restarting the download via shared `_reset_torrent_for_restart` logic.
+  - Added graceful mid-transfer cancellation (`TransferAbortedError` + `restart_nonce`) in the background worker so active file copies or DDL streams abort cleanly on mode reset without race conditions or stale completion updates.
+  - Queue UI: clickable mode badges (`Symlink ⇄` / `Real DL ⇄` / `DDL ⇄`), per-row `⇄` action button (Torrents & DDL tables), and a toolbar **`⇄ Change type`** bulk button opening a modal to change type/service and reset/restart in one click.
+
 ## [2.19.21] — 2026-12-06
 
 ### Improved

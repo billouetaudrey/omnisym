@@ -34,6 +34,10 @@ from app.storage import (
 RCLONE_RETRY_DELAYS = [10, 20, 30, 60, 120, 180]
 
 
+class TransferAbortedError(Exception):
+    """Levée lorsque le transfert en cours est annulé suite à une modification ou réinitialisation."""
+
+
 async def background_worker() -> None:
     logger.info("Worker OmniSym actif et en écoute.")
     copying_hashes: Set[str] = set()
@@ -50,6 +54,7 @@ async def background_worker() -> None:
         target_path: Optional[str] = None,
     ) -> None:
         tg_tracker = None
+        expected_nonce = int(item_snapshot.get("restart_nonce") or 0)
         try:
             if mode == "download" and settings_db.get("telegram_enabled") and settings_db.get("telegram_notify_progress", True):
                 try:
@@ -67,12 +72,14 @@ async def background_worker() -> None:
                     logger.debug(f"Worker: init TelegramProgressTracker err: {tg_err}")
 
             def on_progress(bytes_copied: int, total_expected: int, instant_speed: float):
-                if info_hash in torrents_db:
-                    torrents_db[info_hash]["dlspeed"] = int(instant_speed)
-                    if total_expected > 0:
-                        torrents_db[info_hash]["progress"] = min(0.99, round(bytes_copied / total_expected, 4))
-                        rem = max(0, total_expected - bytes_copied)
-                        torrents_db[info_hash]["eta"] = int(rem / instant_speed) if instant_speed > 0 else 0
+                cur = torrents_db.get(info_hash)
+                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
+                    raise TransferAbortedError("Transfert annulé suite à une réinitialisation")
+                cur["dlspeed"] = int(instant_speed)
+                if total_expected > 0:
+                    cur["progress"] = min(0.99, round(bytes_copied / total_expected, 4))
+                    rem = max(0, total_expected - bytes_copied)
+                    cur["eta"] = int(rem / instant_speed) if instant_speed > 0 else 0
                 if tg_tracker:
                     tg_tracker.update_progress(bytes_copied, total_expected, instant_speed)
 
@@ -93,27 +100,29 @@ async def background_worker() -> None:
             deleted_on_ad = False
 
             avg_speed = int(total_copied / duration) if duration > 0 and total_copied > 0 else 0
-            if mode == "download":
-                settings_db["last_download_stat"] = {
-                    "name": item_snapshot["name"],
-                    "size": total_copied,
-                    "duration": round(duration, 1),
-                    "avg_speed": avg_speed,
-                    "timestamp": now_done,
-                }
-
-            if mode == "download" and settings_db.get("delete_on_dl_complete") and ad_id and settings_db.get("api_key"):
-                await alldebrid_delete_magnet(http_client, ad_id)
-                deleted_on_ad = True
-
             save_path_final = str(dest_dir)
             if item_snapshot.get("subfolder_mode") in ("auto", "manual") and content_path:
                 c_p = Path(content_path)
                 save_path_final = str(c_p.parent if c_p.is_file() else c_p)
 
+            stale_abort = False
             async with state_lock:
-                if info_hash in torrents_db:
-                    torrents_db[info_hash].update(
+                cur_item = torrents_db.get(info_hash)
+                if not cur_item or int(cur_item.get("restart_nonce") or 0) != expected_nonce:
+                    stale_abort = True
+                else:
+                    if mode == "download":
+                        settings_db["last_download_stat"] = {
+                            "name": item_snapshot["name"],
+                            "size": total_copied,
+                            "duration": round(duration, 1),
+                            "avg_speed": avg_speed,
+                            "timestamp": now_done,
+                        }
+                    if mode == "download" and settings_db.get("delete_on_dl_complete") and ad_id and settings_db.get("api_key"):
+                        await alldebrid_delete_magnet(http_client, ad_id)
+                        deleted_on_ad = True
+                    cur_item.update(
                         {
                             "name": item_snapshot["name"],
                             "size": item_snapshot["size"],
@@ -132,6 +141,15 @@ async def background_worker() -> None:
                         }
                     )
                     save_state()
+            if stale_abort:
+                remove_local_artifacts({
+                    "hash": info_hash,
+                    "save_path": save_path_final,
+                    "content_path": content_path,
+                    "linked_paths": linked_paths,
+                })
+                logger.info(f"Transfert obsolète ignoré pour {item_snapshot.get('name')} ({info_hash[:8]}).")
+                return
             if mode == "download":
                 speed_str = f"{avg_speed / (1024*1024):.2f} Mo/s" if avg_speed >= 1024*1024 else f"{avg_speed / 1024:.1f} Ko/s"
                 logger.info(f"Fichier(s) téléchargé(s) ({len(mounted_files)} fichier(s)) -> {content_path} (Vitesse moy : {speed_str} en {duration:.1f}s)")
@@ -156,6 +174,14 @@ async def background_worker() -> None:
                     )
             except Exception as notif_err:
                 logger.warning(f"Worker: erreur notif download complete : {notif_err}")
+        except TransferAbortedError:
+            logger.info(f"Transfert ({mode}) interrompu pour {item_snapshot.get('name')} ({info_hash[:8]}).")
+            remove_local_artifacts({
+                "hash": info_hash,
+                "save_path": str(dest_dir),
+                "content_path": "",
+                "linked_paths": [],
+            })
         except Exception as exc:
             logger.error(f"Erreur transfert ({mode}) pour {item_snapshot.get('name')} : {exc}")
             if tg_tracker:
@@ -188,6 +214,8 @@ async def background_worker() -> None:
         item_snapshot: Dict[str, Any],
         dest_dir: Path,
     ) -> None:
+        expected_nonce = int(item_snapshot.get("restart_nonce") or 0)
+        tmp_file: Optional[Path] = None
         try:
             raw_name = item_snapshot.get("name") or "fichier"
             clean_name = sanitize_filename(raw_name) or "fichier"
@@ -240,12 +268,14 @@ async def background_worker() -> None:
             logger.info(f"Début téléchargement DDL -> {target_file} (Taille : {total_expected} octets)")
 
             def on_progress(bytes_copied: int, total_exp: int, instant_speed: float):
-                if item_id in torrents_db:
-                    torrents_db[item_id]["dlspeed"] = int(instant_speed)
-                    if total_exp > 0:
-                        torrents_db[item_id]["progress"] = min(0.99, round(bytes_copied / total_exp, 4))
-                        rem = max(0, total_exp - bytes_copied)
-                        torrents_db[item_id]["eta"] = int(rem / instant_speed) if instant_speed > 0 else 0
+                cur = torrents_db.get(item_id)
+                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
+                    raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                cur["dlspeed"] = int(instant_speed)
+                if total_exp > 0:
+                    cur["progress"] = min(0.99, round(bytes_copied / total_exp, 4))
+                    rem = max(0, total_exp - bytes_copied)
+                    cur["eta"] = int(rem / instant_speed) if instant_speed > 0 else 0
                 if tg_tracker:
                     tg_tracker.update_progress(bytes_copied, total_exp, instant_speed)
 
@@ -262,17 +292,20 @@ async def background_worker() -> None:
             now_done = int(time.time())
             avg_speed = int(total_copied / duration) if duration > 0 and total_copied > 0 else 0
 
-            settings_db["last_download_stat"] = {
-                "name": clean_name,
-                "size": total_copied,
-                "duration": round(duration, 1),
-                "avg_speed": avg_speed,
-                "timestamp": now_done,
-            }
-
+            stale_ddl_abort = False
             async with state_lock:
-                if item_id in torrents_db:
-                    torrents_db[item_id].update(
+                cur_item = torrents_db.get(item_id)
+                if not cur_item or int(cur_item.get("restart_nonce") or 0) != expected_nonce:
+                    stale_ddl_abort = True
+                else:
+                    settings_db["last_download_stat"] = {
+                        "name": clean_name,
+                        "size": total_copied,
+                        "duration": round(duration, 1),
+                        "avg_speed": avg_speed,
+                        "timestamp": now_done,
+                    }
+                    cur_item.update(
                         {
                             "name": clean_name,
                             "size": total_copied,
@@ -288,6 +321,13 @@ async def background_worker() -> None:
                         }
                     )
                     save_state()
+            if stale_ddl_abort:
+                try:
+                    target_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                logger.info(f"Téléchargement DDL obsolète ignoré pour {clean_name} ({item_id[:8]}).")
+                return
 
             speed_str = (
                 f"{avg_speed / (1024*1024):.2f} Mo/s"
@@ -316,6 +356,13 @@ async def background_worker() -> None:
             except Exception as notif_err:
                 logger.warning(f"Worker: erreur notif download complete DDL : {notif_err}")
 
+        except TransferAbortedError:
+            logger.info(f"Téléchargement DDL interrompu pour {item_snapshot.get('name')} ({item_id[:8]}).")
+            if tmp_file and tmp_file.exists():
+                try:
+                    tmp_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
         except Exception as exc:
             logger.error(f"Erreur téléchargement DDL pour {item_snapshot.get('name')} : {exc}")
             if tg_tracker:

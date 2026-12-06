@@ -476,6 +476,19 @@ def remove_local_artifacts(item: Dict[str, Any]) -> None:
             cpath.rmdir()
         except OSError:
             pass
+    info_h = str(item.get("hash") or "")[:8]
+    if info_h:
+        candidate_dirs = {Path(save_root)}
+        if str(cpath):
+            candidate_dirs.add(cpath.parent)
+        for d in candidate_dirs:
+            try:
+                if d.is_dir():
+                    for part in d.glob(f".*.{info_h}.part"):
+                        if part.is_file() or part.is_symlink():
+                            part.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def is_already_imported_by_arr(item: Dict[str, Any]) -> bool:

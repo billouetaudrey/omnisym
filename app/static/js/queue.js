@@ -709,11 +709,13 @@ function renderQueueRow(item, checkedSet, groupId = '') {
   const state = item.state || 'downloading';
   const isDl = item.transfer_mode === 'download';
   const isDdl = Boolean(item.is_ddl);
+  const fullId = esc(item.hash);
+  const shortId = esc(String(item.hash).slice(0, 8));
+  const adId = isDdl ? 'DDL' : esc(item.ad_id);
+  const modeTip = esc(t('tip_change_mode') || 'Modifier le type (Symlink / DL réel) ou le service et redémarrer');
   const modeBadge = isDdl
-    ? `<span class="tag dl" style="background:#8957e5;color:#fff;">${esc(t('tag_ddl') || 'DDL')}</span>`
-    : (isDl
-      ? `<span class="tag dl">${esc(t('tag_dl'))}</span>`
-      : `<span class="tag sym">${esc(t('tag_sym'))}</span>`);
+    ? `<span class="tag dl" role="button" tabindex="0" onclick="openChangeModeModal(['${fullId}'])" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChangeModeModal(['${fullId}']);}" title="${modeTip}" style="background:#8957e5;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:3px;">${esc(t('tag_ddl') || 'DDL')} <span style="opacity:0.8;font-size:10px;">⇄</span></span>`
+    : `<span class="tag ${isDl ? 'dl' : 'sym'}" role="button" tabindex="0" onclick="openChangeModeModal(['${fullId}'])" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openChangeModeModal(['${fullId}']);}" title="${modeTip}" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;">${esc(isDl ? t('tag_dl') : t('tag_sym'))} <span style="opacity:0.8;font-size:10px;">⇄</span></span>`;
 
   const isDebrided = isItemDebrided(item);
   const isCached = Boolean(item.debrid_cached);
@@ -788,9 +790,6 @@ function renderQueueRow(item, checkedSet, groupId = '') {
     stateTxt += ` • ${formatSpeed(item.dlspeed)}`;
   }
 
-  const fullId = esc(item.hash);
-  const shortId = esc(String(item.hash).slice(0, 8));
-  const adId = isDdl ? 'DDL' : esc(item.ad_id);
   const isChecked = checkedSet.has(item.hash) ? 'checked' : '';
   const pauseBtn = state === 'pausedDL'
     ? `<button class="btn-sec" onclick="batchAction('resume', ['${fullId}'])">${esc(t('btn_resume'))}</button>`
@@ -848,6 +847,7 @@ function renderQueueRow(item, checkedSet, groupId = '') {
     </td>
     <td class="actions col-actions">
       ${searchBtn}
+      <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${modeTip}" style="padding:4px 7px;">⇄</button>
       ${retryBtn}
       ${pauseBtn}
       <button class="btn-del" onclick="openDeleteModal(['${fullId}'])">${esc(t('btn_delete'))}</button>
@@ -869,6 +869,8 @@ function updateSelection() {
   if (bulkRetry) bulkRetry.disabled = selected.length === 0;
   const bulkPause = document.getElementById('bulk-pause');
   if (bulkPause) bulkPause.disabled = selected.length === 0;
+  const bulkMode = document.getElementById('bulk-mode');
+  if (bulkMode) bulkMode.disabled = selected.length === 0;
   const bulkDel = document.getElementById('bulk-del');
   if (bulkDel) bulkDel.disabled = selected.length === 0;
   const chkAll = document.getElementById('chk-all');
@@ -1167,6 +1169,7 @@ function renderQueue(items) {
           </td>
           <td class="actions col-actions" style="text-align:right;">
             ${ddlSearchBtn}
+            <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${esc(t('tip_change_mode') || 'Modifier le type / service et redémarrer')}" style="padding:4px 7px;">⇄</button>
             ${ddlRetryBtn}
             ${pauseBtn}
             <button class="btn-del" onclick="openDeleteModal(['${fullId}'])">${esc(t('btn_delete'))}</button>
@@ -1339,6 +1342,137 @@ async function confirmDelete() {
   await fetch('/api/v2/torrents/delete', { method: 'POST', body: fd });
   closeDeleteModal();
   await refreshQueue();
+}
+
+let pendingChangeModeHashes = [];
+
+function updateChangeModeBtnLabel() {
+  const chk = document.getElementById('cm-reset-dl');
+  const btn = document.getElementById('cm-confirm-btn');
+  if (!btn) return;
+  const isReset = !chk || chk.checked;
+  btn.textContent = isReset
+    ? (t('cm_btn_apply') || 'Appliquer & redémarrer')
+    : (t('cm_btn_apply_no_reset') || 'Appliquer sans redémarrer');
+}
+
+function openChangeModeModal(hashes) {
+  if (!hashes || !hashes.length) return;
+  pendingChangeModeHashes = hashes;
+  modalOpen = true;
+
+  const itemsMap = new Map((window.currentQueueItems || []).map(it => [it.hash, it]));
+  const targets = hashes.map(h => itemsMap.get(h)).filter(Boolean);
+  const allDdl = targets.length > 0 && targets.every(it => Boolean(it.is_ddl));
+  const anyDdl = targets.some(it => Boolean(it.is_ddl));
+
+  const descEl = document.getElementById('cm-modal-desc');
+  if (descEl) {
+    if (targets.length === 1) {
+      const it = targets[0];
+      const curModeLbl = it.is_ddl
+        ? (t('tag_ddl') || 'DDL')
+        : (it.transfer_mode === 'download' ? t('tag_dl') : t('tag_sym'));
+      descEl.textContent = t('cm_modal_desc_one', {
+        name: it.name || it.hash,
+        mode: curModeLbl,
+        cat: it.category || '-',
+      });
+    } else {
+      descEl.textContent = t('cm_modal_desc_multi', { n: hashes.length });
+    }
+  }
+
+  const modeSel = document.getElementById('cm-transfer-mode');
+  const ddlNote = document.getElementById('cm-ddl-note');
+  if (modeSel) {
+    if (allDdl) {
+      modeSel.value = 'download';
+      modeSel.disabled = true;
+    } else {
+      modeSel.disabled = false;
+      if (targets.length === 1 && !targets[0].is_ddl) {
+        // Pré-sélectionner le mode opposé pour permettre un basculement en 1 clic
+        modeSel.value = targets[0].transfer_mode === 'download' ? 'symlink' : 'download';
+      } else {
+        modeSel.value = 'download';
+      }
+    }
+  }
+  if (ddlNote) ddlNote.style.display = anyDdl ? 'block' : 'none';
+
+  const catSel = document.getElementById('cm-category');
+  if (catSel) {
+    if (targets.length === 1 && targets[0].category) {
+      const hasOpt = Array.from(catSel.options).some(o => o.value === targets[0].category);
+      catSel.value = hasOpt ? targets[0].category : '__keep__';
+    } else {
+      catSel.value = '__keep__';
+    }
+  }
+
+  const resetChk = document.getElementById('cm-reset-dl');
+  if (resetChk) resetChk.checked = true;
+  updateChangeModeBtnLabel();
+
+  const modal = document.getElementById('change-mode-modal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function openChangeModeSelected() {
+  openChangeModeModal(getSelectedHashes());
+}
+
+function closeChangeModeModal() {
+  modalOpen = false;
+  pendingChangeModeHashes = [];
+  const modal = document.getElementById('change-mode-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function confirmChangeMode() {
+  if (!pendingChangeModeHashes.length) return;
+  const modeSel = document.getElementById('cm-transfer-mode');
+  const catSel = document.getElementById('cm-category');
+  const resetChk = document.getElementById('cm-reset-dl');
+
+  const reqMode = modeSel ? modeSel.value : '';
+  const reqCat = catSel ? catSel.value : '__keep__';
+  const shouldReset = !resetChk || resetChk.checked;
+
+  const btn = document.getElementById('cm-confirm-btn');
+  if (btn) btn.disabled = true;
+
+  try {
+    const fd = new FormData();
+    fd.append('hashes', pendingChangeModeHashes.join('|'));
+    fd.append('transfer_mode', reqMode);
+    fd.append('category', reqCat);
+    fd.append('reset', shouldReset ? 'true' : 'false');
+
+    const res = await fetch('/api/v2/torrents/change-mode', { method: 'POST', body: fd });
+    if (res.ok && shouldReset && window.currentQueueItems) {
+      const hashSet = new Set(pendingChangeModeHashes);
+      window.currentQueueItems.forEach(it => {
+        if (hashSet.has(it.hash)) {
+          if (!it.is_ddl && (reqMode === 'download' || reqMode === 'symlink')) {
+            it.transfer_mode = reqMode;
+          }
+          if (reqCat && reqCat !== '__keep__') {
+            it.category = reqCat;
+          }
+          it.state = it.is_ddl ? 'resolving' : 'downloading';
+          it.progress = 0;
+          it.error_msg = '';
+        }
+      });
+      renderQueue(window.currentQueueItems);
+    }
+    closeChangeModeModal();
+    await refreshQueue();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 let currentUploadTab = 'magnet';

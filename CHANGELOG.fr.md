@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.22] — 2026-12-06
+
+### Ajouté
+- **Changement du mode de transfert (Symlink / DL réel) et du service sur les éléments déjà en file d'attente** :
+  - Ajout de l'endpoint `POST /api/v2/torrents/change-mode` permettant de modifier à la volée le type de transfert (`symlink`, `download` ou `auto`) ainsi que la catégorie/service (avec recalcul automatique du `save_path`), tout en nettoyant proprement les anciens fichiers/symlinks locaux (`remove_local_artifacts` + fichiers `.part`) et en réinitialisant/redémarrant le téléchargement (`_reset_torrent_for_restart`).
+  - Ajout d'un contrôle d'annulation propre (`TransferAbortedError` + `restart_nonce`) dans le worker afin d'interrompre immédiatement un transfert ou un téléchargement DDL en cours lors d'un changement de mode sans risque de double écriture ni faux statut terminé.
+  - Interface File d'attente : les pastilles **`Symlink ⇄` / `DL réel ⇄` / `DDL ⇄`**, un bouton d'action dédié **`⇄`** sur chaque ligne (Torrents et DDL) et le bouton groupé **`⇄ Changer type`** dans la barre d'outils ouvrent une boîte modale de modification avec réinitialisation et redémarrage en un clic.
+
 ## [2.19.21] — 2026-12-06
 
 ### Amélioré

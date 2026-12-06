@@ -124,6 +124,7 @@
         <span id="sel-count" style="color:#8b949e;font-size:13px;margin-right:4px;">0 sélectionné(s)</span>
         <button id="bulk-retry" class="btn-sec" disabled onclick="batchSelected('retry')" data-i18n="btn_retry">Relancer</button>
         <button id="bulk-pause" class="btn-warn" disabled onclick="batchSelected('pause')" data-i18n="btn_pause">Pause</button>
+        <button id="bulk-mode" class="btn-sec" disabled onclick="openChangeModeSelected()" data-i18n="btn_change_mode">⇄ Changer type</button>
         <button id="bulk-del" class="btn-del" disabled onclick="deleteSelected()" data-i18n="btn_delete">Supprimer</button>
       </div>
       <div class="paths-bar">
@@ -1826,6 +1827,38 @@
   </div>
 </div>
 
+<!-- Boîte modale de modification du type / service & redémarrage -->
+<div id="change-mode-modal" class="modal-bg">
+  <div class="modal" style="max-width:480px; width:92%;">
+    <h3 style="margin-top:0;" data-i18n="cm_modal_title">⇄ Modifier le type / service & redémarrer</h3>
+    <p id="cm-modal-desc" style="color:var(--text-muted);font-size:13px;margin:0 0 14px 0;word-break:break-word;"></p>
+    <div class="field" style="margin-bottom:12px;">
+      <label for="cm-transfer-mode" style="font-size:12px;font-weight:600;display:block;margin-bottom:6px;" data-i18n="lbl_transfer_mode">Mode de transfert :</label>
+      <select id="cm-transfer-mode" style="width:100%;padding:8px;font-size:13px;border-radius:6px;">
+        <option value="symlink" data-i18n="opt_mode_symlink">Symlink (instantané)</option>
+        <option value="download" data-i18n="opt_mode_download">Téléchargement réel (copie locale)</option>
+        <option value="auto" data-i18n="opt_mode_auto">Auto (selon le service)</option>
+      </select>
+      <small id="cm-ddl-note" class="hint" style="display:none;color:#d29922;margin-top:6px;" data-i18n="cm_ddl_mode_locked">Les liens DDL directs utilisent toujours le téléchargement réel. Vous pouvez néanmoins changer leur service et redémarrer.</small>
+    </div>
+    <div class="field" style="margin-bottom:12px;">
+      <label for="cm-category" style="font-size:12px;font-weight:600;display:block;margin-bottom:6px;" data-i18n="cm_lbl_category">Service / Catégorie de destination :</label>
+      <select id="cm-category" style="width:100%;padding:8px;font-size:13px;border-radius:6px;">
+        <option value="__keep__" data-i18n="cm_keep_category">— Conserver le service actuel —</option>
+        __SERVICES_OPTIONS__
+      </select>
+    </div>
+    <div class="chk-line" style="margin-top:10px;padding:10px;background:var(--bg-subpanel);border:1px solid var(--border-muted);border-radius:6px;">
+      <input type="checkbox" id="cm-reset-dl" checked onchange="updateChangeModeBtnLabel()">
+      <label for="cm-reset-dl" data-i18n="cm_opt_reset" style="font-size:12px;font-weight:600;">Réinitialiser et redémarrer le téléchargement (supprime les anciens fichiers / symlinks locaux)</label>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
+      <button type="button" class="btn-sec" onclick="closeChangeModeModal()" data-i18n="btn_cancel">Annuler</button>
+      <button type="button" id="cm-confirm-btn" class="btn-main" onclick="confirmChangeMode()" data-i18n="cm_btn_apply">Appliquer & redémarrer</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal Onboarding Premier Lancement -->
 <div id="onboarding-modal" class="modal-bg" style="display:none; z-index: 1000;">
   <div class="modal onboarding-modal-box">
@@ -2193,8 +2226,8 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.29"></script>
-<script src="/static/js/queue.js?v=2.19.23"></script>
+<script src="/static/js/i18n.js?v=2.19.30"></script>
+<script src="/static/js/queue.js?v=2.19.24"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
