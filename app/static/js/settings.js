@@ -14,6 +14,7 @@ function onFinderDefaultSearchModeChange(val) {
     if (mainSel && mainSel.value !== val) {
       mainSel.value = val;
     }
+    if (typeof updateFinderModeUI === 'function') updateFinderModeUI();
   } catch (e) {}
 }
 window.onFinderDefaultSearchModeChange = onFinderDefaultSearchModeChange;

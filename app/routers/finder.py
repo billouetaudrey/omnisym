@@ -25,12 +25,11 @@ router = APIRouter(prefix="/api/finder", tags=["finder"])
 @router.get("/config")
 async def get_finder_config():
     cfg = load_finder_config()
-    safe_cfg = dict(cfg)
-    safe_cfg["has_torrent_sources"] = bool(parse_torrent_sources(str(cfg.get("torrent_sources") or "")))
-    safe_cfg.pop("torrent_sources", None)
+    out_cfg = dict(cfg)
+    out_cfg["has_torrent_sources"] = bool(parse_torrent_sources(str(cfg.get("torrent_sources") or "")))
     return JSONResponse(
         {
-            "config": safe_cfg,
+            "config": out_cfg,
             "available_engines": AVAILABLE_ENGINES,
         }
     )

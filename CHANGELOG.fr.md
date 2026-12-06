@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.21] — 2026-12-06
+
+### Amélioré
+- **Onglet Recherche : Pagination (10/page), masquage DDL en mode Torrent & gestion des sources personnelles** :
+  - Ajout de la pagination des résultats dans le Finder (**10 résultats par page** par défaut avec sélecteur `10 / 25 / 50 / Tous`) et augmentation de la collecte sur les sources torrent personnelles jusqu'à 40 fiches par recherche.
+  - Masquage automatique de la barre des paramètres DDL (`site:` / RSS) lorsque le mode **Magnets & Torrents** est sélectionné.
+  - Affichage en clair et gestion multi-lignes des sources torrent personnelles (ajout, modification et suppression depuis *Paramètres > 4. Finder* et directement via les pastilles de l'onglet *Recherche*, stockées uniquement dans votre `finder_config.json` local).
+
 ## [2.19.20] — 2026-12-06
 
 ### Ajouté

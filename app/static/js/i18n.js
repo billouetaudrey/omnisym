@@ -111,11 +111,15 @@ const TRANSLATIONS = {
     finder_rss_feeds: "📡 Flux RSS sources (URLs séparées par des virgules)",
     ph_finder_rss_feeds: "Ex: https://exemple.com/feed/ (URLs séparées par des virgules)",
     hint_finder_rss_feeds: "Flux XML publics interrogés en complément lors des recherches (pages 1 à 3) avec filtrage local par titre.",
-    finder_use_private_sources: "🔒 Sources privées",
-    tip_finder_private_sources: "Inclure vos sources torrent privées configurées dans Paramètres > Finder",
-    finder_torrent_sources: "🔒 Sources Torrent privées (URLs avec {query})",
-    ph_finder_torrent_sources: "Ex: https://exemple.tld/s/{query} (URLs séparées par des virgules)",
-    hint_finder_torrent_sources: "URLs privées interrogées directement en mode Torrent/Tout (stockées uniquement localement / OMNISYM_TORRENT_SOURCES, jamais envoyées aux moteurs publics).",
+    finder_use_private_sources: "Sources Torrent personnelles",
+    tip_finder_private_sources: "Inclure vos sources torrent personnelles configurées dans votre instance",
+    finder_torrent_sources: "Sources Torrent personnelles (URLs avec {query})",
+    ph_finder_torrent_sources: "Ex: https://exemple.tld/s/{query}",
+    hint_finder_torrent_sources: "URLs personnelles interrogées directement en mode Torrent/Tout (stockées uniquement localement dans finder_config.json / OMNISYM_TORRENT_SOURCES, jamais dans le dépôt public).",
+    btn_add_torrent_source: "+ Ajouter une source",
+    finder_no_torrent_sources: "Aucune source personnelle configurée. Cliquez sur « + Ajouter une source ».",
+    finder_per_page: "Par page :",
+    opt_all: "Tous",
     btn_open_source_page: "Ouvrir la page ↗",
     finder_region: "Région",
     finder_safesearch: "Filtre parental",
@@ -772,11 +776,15 @@ const TRANSLATIONS = {
     finder_rss_feeds: "📡 RSS Source Feeds (comma-separated URLs)",
     ph_finder_rss_feeds: "Ex: https://example.com/feed/ (comma-separated URLs)",
     hint_finder_rss_feeds: "Public XML RSS feeds queried during search (pages 1 to 3) with local title keyword filtering.",
-    finder_use_private_sources: "🔒 Private sources",
-    tip_finder_private_sources: "Include your private torrent sources configured in Settings > Finder",
-    finder_torrent_sources: "🔒 Private Torrent Sources (URLs with {query})",
-    ph_finder_torrent_sources: "Ex: https://example.tld/s/{query} (comma-separated URLs)",
-    hint_finder_torrent_sources: "Private URLs queried directly in Torrent/All mode (stored strictly locally / OMNISYM_TORRENT_SOURCES, never sent to public search engines).",
+    finder_use_private_sources: "Personal Torrent Sources",
+    tip_finder_private_sources: "Include personal torrent sources configured in your local instance",
+    finder_torrent_sources: "Personal Torrent Sources (URLs with {query})",
+    ph_finder_torrent_sources: "Ex: https://example.tld/s/{query}",
+    hint_finder_torrent_sources: "Personal URLs queried directly in Torrent/All mode (stored strictly locally in finder_config.json / OMNISYM_TORRENT_SOURCES, never in the public repo).",
+    btn_add_torrent_source: "+ Add source",
+    finder_no_torrent_sources: "No personal torrent source configured. Click '+ Add source'.",
+    finder_per_page: "Per page:",
+    opt_all: "All",
     btn_open_source_page: "Open page ↗",
     finder_region: "Region",
     finder_safesearch: "SafeSearch",
@@ -1483,6 +1491,12 @@ function setLanguage(lang) {
   if (typeof renderSourceChipsFor === 'function') {
     renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
     renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
+  }
+  if (typeof renderTorrentSourcesUI === 'function') {
+    renderTorrentSourcesUI();
+  }
+  if (typeof finderLastResults !== 'undefined' && Array.isArray(finderLastResults) && finderLastResults.length > 0 && typeof renderFinderResultsList === 'function') {
+    renderFinderResultsList(finderLastResults);
   }
 
   updateSelection();

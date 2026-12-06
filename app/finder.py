@@ -420,12 +420,16 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
             "title": page_title,
             "snippet": page_item.get("snippet", ""),
             "engines": engines,
-            "source_url": "" if page_item.get("is_private") else page_url,
+            "source_url": page_url,
         })
         return extracted
 
     is_private = bool(page_item.get("is_private"))
-    priv_snippet = page_item.get("snippet") or "Source torrent privée"
+    if is_private:
+        src_host = urlparse(page_url).netloc.lower()
+        priv_snippet = page_item.get("snippet") or (f"Trouvé sur : {page_url}" if src_host else "Source torrent personnelle")
+    else:
+        priv_snippet = ""
 
     headers = {
         "User-Agent": user_agent,
@@ -463,7 +467,7 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
                 "title": real_title,
                 "snippet": priv_snippet if is_private else f"Trouvé sur : {page_url}",
                 "engines": engines,
-                "source_url": "" if is_private else page_url,
+                "source_url": page_url,
                 "alive": True,
                 "verified": True,
                 "status": "Magnet OK",
@@ -486,7 +490,7 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
                     "title": real_title,
                     "snippet": priv_snippet if is_private else f"Trouvé sur : {page_url}",
                     "engines": engines,
-                    "source_url": "" if is_private else page_url,
+                    "source_url": page_url,
                 })
 
         if not extracted:
@@ -509,7 +513,7 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
                     "title": real_title,
                     "snippet": priv_snippet if is_private else f"InfoHash reconstruit depuis : {page_url}",
                     "engines": engines,
-                    "source_url": "" if is_private else page_url,
+                    "source_url": page_url,
                     "alive": True,
                     "verified": True,
                     "status": "Hash -> Magnet",
@@ -1198,7 +1202,8 @@ def fetch_custom_torrent_source_pages(
     if resp.status_code >= 400:
         return [], [], f"HTTP {resp.status_code}"
 
-    priv_engines = ["🔒 Source privée"]
+    src_host = urlparse(search_url).netloc.lower() or "Source perso"
+    priv_engines = [src_host]
     direct_items: List[Dict[str, Any]] = []
     seen_direct: Set[str] = set()
 
@@ -1212,9 +1217,9 @@ def fetch_custom_torrent_source_pages(
                 "kind": "magnet",
                 "detected_name": parse_magnet_name(clean_mag) or query or f"Magnet {btih[:10]}",
                 "title": parse_magnet_name(clean_mag) or query,
-                "snippet": "Source torrent privée",
+                "snippet": f"Trouvé sur : {search_url}",
                 "engines": priv_engines,
-                "source_url": "",
+                "source_url": search_url,
                 "is_private": True,
                 "alive": True,
                 "verified": True,
@@ -1280,7 +1285,7 @@ def fetch_custom_torrent_source_pages(
             cand_by_key[dedup_key] = {
                 "url": full_url,
                 "title": link_text or query,
-                "snippet": "Source torrent privée",
+                "snippet": f"Trouvé sur : {full_url}",
                 "engines": priv_engines,
                 "is_private": True,
                 "_sim": sim,
@@ -1467,26 +1472,29 @@ def execute_finder_search(
 
     if torrent_source_templates and search_mode in ("torrent", "both"):
         priv_pages_to_visit: List[Dict[str, Any]] = []
+        priv_limit = max(max_pages_to_scrape, max_results, 40)
         with ThreadPoolExecutor(max_workers=min(4, len(torrent_source_templates))) as executor:
-            src_futures = [
-                executor.submit(fetch_custom_torrent_source_pages, tpl, query, timeout, ua, max_pages_to_scrape)
+            src_futures = {
+                executor.submit(fetch_custom_torrent_source_pages, tpl, query, timeout, ua, priv_limit): tpl
                 for tpl in torrent_source_templates
-            ]
+            }
             for fut in as_completed(src_futures):
+                tpl = src_futures[fut]
+                src_host = urlparse(tpl).netloc.lower() or "Source perso"
                 try:
                     direct_it, detail_pages, src_err = fut.result()
                     pages_scanned += 1
                     for d_item in direct_it:
                         _merge_candidate(d_item)
                     priv_pages_to_visit.extend(detail_pages)
-                    engine_counts["🔒 Source privée"] = engine_counts.get("🔒 Source privée", 0) + len(direct_it) + len(detail_pages)
-                    if src_err and engine_counts.get("🔒 Source privée", 0) == 0:
-                        engine_errors["🔒 Source privée"] = src_err
+                    engine_counts[src_host] = engine_counts.get(src_host, 0) + len(direct_it) + len(detail_pages)
+                    if src_err and engine_counts.get(src_host, 0) == 0:
+                        engine_errors[src_host] = src_err
                 except Exception as exc:
-                    engine_errors["🔒 Source privée"] = str(exc)
+                    engine_errors[src_host] = str(exc)
 
         if priv_pages_to_visit:
-            priv_to_scrape = priv_pages_to_visit[:max_pages_to_scrape]
+            priv_to_scrape = priv_pages_to_visit[:priv_limit]
             pages_scanned += len(priv_to_scrape)
             with ThreadPoolExecutor(max_workers=max_workers) as executor:
                 futures = [

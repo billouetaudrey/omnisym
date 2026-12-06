@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.21] — 2026-12-06
+
+### Improved
+- **Finder UI: 10-per-Page Pagination, Context-Aware DDL Bar & Personal Source Manager**:
+  - Added client-side pagination to Finder results (**10 items per page** by default with `10 / 25 / 50 / All` selector) and raised custom torrent source extraction limit up to 40 pages per search.
+  - Automatically hides DDL options (`site:` / RSS bar) when **Magnets & Torrents** mode is selected.
+  - Replaced masked input with clear, editable/deletable personal torrent source rows in *Settings > 4. Finder* and interactive edit/delete pills directly in the *Search* tab (stored strictly in local `finder_config.json`).
+
 ## [2.19.20] — 2026-12-06
 
 ### Added

@@ -1762,6 +1762,37 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   gap: 5px;
   border-radius: 6px;
 }
+.torrent-src-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.finder-priv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  background: var(--bg-subpanel);
+  border: 1px solid var(--border-muted);
+  border-radius: 16px;
+  font-size: 11.5px;
+  color: var(--text-main);
+}
+.finder-priv-chip-btn {
+  background: transparent;
+  border: none;
+  padding: 0 3px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1;
+}
+.finder-priv-chip-btn:hover {
+  color: #58a6ff;
+}
+.finder-priv-chip-btn.del:hover {
+  color: #f85149;
+}
 .badge-engine {
   background: rgba(137, 87, 229, 0.15);
   border: 1px solid rgba(137, 87, 229, 0.4);

@@ -3,6 +3,9 @@
 // ==========================================
 let finderLastResults = [];
 let finderLastRejected = [];
+let finderCurrentPage = 1;
+let finderPageSize = 10;
+let finderTorrentSources = [];
 const PRESET_FINDER_SOURCES = ['rapidgator.net', '1fichier.com', 'turbobit.net', 'nitroflare.com', 'katfile.com'];
 
 function parseFinderDomains(raw) {
@@ -114,10 +117,12 @@ async function loadFinderSettings() {
     const verifyCb = document.getElementById('finder_verify_links');
     if (verifyCb && cfg.verify_links !== undefined) verifyCb.checked = !!cfg.verify_links;
 
-    const privWrap = document.getElementById('finder-private-sources-wrap');
-    if (privWrap) {
-      privWrap.style.display = cfg.has_torrent_sources ? 'inline-flex' : 'none';
+    if (cfg.torrent_sources !== undefined) {
+      setTorrentSourcesList(parseTorrentSourcesList(cfg.torrent_sources), false);
+    } else {
+      initTorrentSourcesFromSettingInput();
     }
+    updateFinderModeUI();
 
   } catch (err) {
     console.error('Erreur chargement config finder:', err);
@@ -147,14 +152,171 @@ function getFinderParams() {
   };
 }
 
-function toggleSecretInputVisibility(inputId, btn) {
-  const inp = document.getElementById(inputId);
-  if (!inp) return;
-  const hidden = inp.type === 'password';
-  inp.type = hidden ? 'text' : 'password';
-  if (btn) btn.textContent = hidden ? '🙈' : '👁️';
+function parseTorrentSourcesList(raw) {
+  return String(raw || '')
+    .split(/[,\r\n;]+/)
+    .map(s => s.trim())
+    .filter((v, i, arr) => v && /^https?:\/\//i.test(v) && arr.indexOf(v) === i);
 }
-window.toggleSecretInputVisibility = toggleSecretInputVisibility;
+
+function initTorrentSourcesFromSettingInput() {
+  const hidden = document.getElementById('finder_torrent_sources_setting');
+  if (hidden) {
+    finderTorrentSources = parseTorrentSourcesList(hidden.value);
+  }
+  renderTorrentSourcesUI();
+}
+
+function setTorrentSourcesList(list, persist = false) {
+  finderTorrentSources = (list || [])
+    .map(s => String(s || '').trim())
+    .filter((v, i, arr) => v && /^https?:\/\//i.test(v) && arr.indexOf(v) === i);
+  const hidden = document.getElementById('finder_torrent_sources_setting');
+  if (hidden) hidden.value = finderTorrentSources.join(', ');
+  renderTorrentSourcesUI();
+  if (persist) {
+    fetch('/api/finder/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ torrent_sources: finderTorrentSources.join(', ') })
+    }).catch(err => console.debug('[Finder] Erreur sauvegarde sources perso:', err));
+  }
+}
+
+function renderFinderTorrentSourcePills() {
+  const pillsEl = document.getElementById('finder-torrent-sources-pills');
+  if (!pillsEl) return;
+  if (finderTorrentSources.length === 0) {
+    const emptyTxt = typeof t === 'function' ? t('finder_no_torrent_sources') : 'Aucune source personnelle configurée. Cliquez sur « + Ajouter une source ».';
+    pillsEl.innerHTML = `<span style="font-size:11.5px; color:var(--text-muted);">${esc(emptyTxt)}</span>`;
+    return;
+  }
+  pillsEl.innerHTML = finderTorrentSources.map((srcUrl, idx) => {
+    let shortLbl = srcUrl;
+    try {
+      const u = new URL(srcUrl.replace('{query}', 'test'));
+      shortLbl = u.hostname + (u.pathname && u.pathname !== '/' ? u.pathname.replace('test', '{query}') : '');
+    } catch (e) {}
+    return `
+      <span class="finder-priv-chip" title="${esc(srcUrl)}">
+        <span>🧲 ${esc(shortLbl)}</span>
+        <button type="button" class="finder-priv-chip-btn" onclick="editTorrentSourceAt(${idx})" title="${esc(currentLang === 'en' ? 'Edit' : 'Modifier')}">✏️</button>
+        <button type="button" class="finder-priv-chip-btn del" onclick="removeTorrentSourceAt(${idx})" title="${esc(currentLang === 'en' ? 'Delete' : 'Supprimer')}">✕</button>
+      </span>
+    `;
+  }).join('');
+}
+
+function renderTorrentSourcesUI() {
+  renderFinderTorrentSourcePills();
+
+  // Paramètres > 4. Finder : lignes éditables en clair
+  const rowsEl = document.getElementById('torrent-sources-rows');
+  if (rowsEl) {
+    const ph = typeof t === 'function' ? t('ph_finder_torrent_sources') : 'Ex: https://exemple.tld/s/{query}';
+    if (finderTorrentSources.length === 0) {
+      rowsEl.innerHTML = '';
+    } else {
+      rowsEl.innerHTML = finderTorrentSources.map(srcUrl => `
+        <div class="torrent-src-row">
+          <input type="text" class="torrent-src-input" value="${esc(srcUrl)}" placeholder="${esc(ph)}" oninput="syncTorrentSourcesFromSettingsRows()" style="flex:1;">
+          <button type="button" class="btn-del" onclick="removeTorrentSourceSettingRow(this)" style="padding:7px 12px;" title="${esc(currentLang === 'en' ? 'Remove' : 'Supprimer')}">✕</button>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function addTorrentSourceSettingRow(val = '') {
+  const rowsEl = document.getElementById('torrent-sources-rows');
+  if (!rowsEl) return;
+  const ph = typeof t === 'function' ? t('ph_finder_torrent_sources') : 'Ex: https://exemple.tld/s/{query}';
+  const row = document.createElement('div');
+  row.className = 'torrent-src-row';
+  row.innerHTML = `
+    <input type="text" class="torrent-src-input" value="${esc(val)}" placeholder="${esc(ph)}" oninput="syncTorrentSourcesFromSettingsRows()" style="flex:1;">
+    <button type="button" class="btn-del" onclick="removeTorrentSourceSettingRow(this)" style="padding:7px 12px;" title="${esc(currentLang === 'en' ? 'Remove' : 'Supprimer')}">✕</button>
+  `;
+  rowsEl.appendChild(row);
+  const inp = row.querySelector('input');
+  if (inp && !val) inp.focus();
+  syncTorrentSourcesFromSettingsRows();
+}
+window.addTorrentSourceSettingRow = addTorrentSourceSettingRow;
+
+function removeTorrentSourceSettingRow(btn) {
+  const row = btn ? btn.closest('.torrent-src-row') : null;
+  if (row) row.remove();
+  syncTorrentSourcesFromSettingsRows();
+}
+window.removeTorrentSourceSettingRow = removeTorrentSourceSettingRow;
+
+function syncTorrentSourcesFromSettingsRows() {
+  const inputs = document.querySelectorAll('#torrent-sources-rows .torrent-src-input');
+  const vals = Array.from(inputs).map(i => i.value.trim()).filter(Boolean);
+  finderTorrentSources = vals.filter((v, i, arr) => /^https?:\/\//i.test(v) && arr.indexOf(v) === i);
+  const hidden = document.getElementById('finder_torrent_sources_setting');
+  if (hidden) hidden.value = vals.join(', ');
+  renderFinderTorrentSourcePills();
+}
+window.syncTorrentSourcesFromSettingsRows = syncTorrentSourcesFromSettingsRows;
+
+function addTorrentSourceFromFinder() {
+  const msg = currentLang === 'en'
+    ? 'Enter personal torrent search URL (use {query} for search term):\nExample: https://example.tld/s/{query}'
+    : 'Saisissez l\'URL de recherche torrent (utilisez {query} pour les mots-clés) :\nExemple : https://exemple.tld/s/{query}';
+  const val = prompt(msg, 'https://');
+  if (!val) return;
+  const trimmed = val.trim();
+  if (!/^https?:\/\//i.test(trimmed)) {
+    alert(currentLang === 'en' ? 'URL must start with http:// or https://' : 'L\'URL doit commencer par http:// ou https://');
+    return;
+  }
+  const next = [...finderTorrentSources];
+  if (!next.includes(trimmed)) next.push(trimmed);
+  setTorrentSourcesList(next, true);
+}
+window.addTorrentSourceFromFinder = addTorrentSourceFromFinder;
+
+function editTorrentSourceAt(idx) {
+  const cur = finderTorrentSources[idx];
+  if (!cur) return;
+  const msg = currentLang === 'en' ? 'Edit torrent source URL:' : 'Modifier l\'URL de la source torrent :';
+  const updated = prompt(msg, cur);
+  if (updated === null) return;
+  const trimmed = updated.trim();
+  if (!trimmed) {
+    removeTorrentSourceAt(idx);
+    return;
+  }
+  if (!/^https?:\/\//i.test(trimmed)) {
+    alert(currentLang === 'en' ? 'URL must start with http:// or https://' : 'L\'URL doit commencer par http:// ou https://');
+    return;
+  }
+  const next = [...finderTorrentSources];
+  next[idx] = trimmed;
+  setTorrentSourcesList(next, true);
+}
+window.editTorrentSourceAt = editTorrentSourceAt;
+
+function removeTorrentSourceAt(idx) {
+  const next = finderTorrentSources.filter((_, i) => i !== idx);
+  setTorrentSourcesList(next, true);
+}
+window.removeTorrentSourceAt = removeTorrentSourceAt;
+
+function updateFinderModeUI() {
+  const mode = document.getElementById('finder_search_mode')?.value || 'torrent';
+  const ddlBar = document.getElementById('finder-sources-bar');
+  const torrentBar = document.getElementById('finder-torrent-sources-bar');
+  if (ddlBar) {
+    ddlBar.style.display = (mode === 'hoster' || mode === 'both') ? 'block' : 'none';
+  }
+  if (torrentBar) {
+    torrentBar.style.display = (mode === 'torrent' || mode === 'both') ? 'block' : 'none';
+  }
+}
+window.updateFinderModeUI = updateFinderModeUI;
 
 async function saveFinderDefaultSettings() {
   const p = getFinderParams();
@@ -162,6 +324,7 @@ async function saveFinderDefaultSettings() {
     search_mode: p.search_mode,
     site_filter: p.site_filter,
     rss_feeds: p.rss_feeds,
+    torrent_sources: finderTorrentSources.join(', '),
     region: p.region,
     safesearch: p.safesearch,
     max_results: p.max_results,
@@ -244,6 +407,7 @@ async function runFinderSearch() {
 
     finderLastResults = data.results || [];
     finderLastRejected = data.rejected || [];
+    finderCurrentPage = 1;
 
     const statsEl = document.getElementById('finder-stats');
     if (statsEl) {
@@ -376,15 +540,63 @@ function renderFinderItemCard(item, index, isRejected = false) {
 
 function renderFinderResultsList(results) {
   const container = document.getElementById('finder-results-list');
+  const pagEl = document.getElementById('finder-pagination');
   if (!container) return;
 
   if (!results || results.length === 0) {
     container.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-muted); background:var(--bg-subpanel); border-radius:8px;">${currentLang === 'en' ? 'No valid results matching your criteria.' : 'Aucun résultat valide correspondant à vos critères.'}</div>`;
+    if (pagEl) {
+      pagEl.style.display = 'none';
+      pagEl.innerHTML = '';
+    }
     return;
   }
 
-  container.innerHTML = results.map((item, idx) => renderFinderItemCard(item, idx, false)).join('');
+  const total = results.length;
+  const pageSize = Math.max(1, Number(finderPageSize) || 10);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (finderCurrentPage > totalPages) finderCurrentPage = totalPages;
+  if (finderCurrentPage < 1) finderCurrentPage = 1;
+
+  const startIdx = (finderCurrentPage - 1) * pageSize;
+  const pageItems = results.slice(startIdx, startIdx + pageSize);
+
+  container.innerHTML = pageItems.map((item, localIdx) => renderFinderItemCard(item, startIdx + localIdx, false)).join('');
+
+  if (pagEl) {
+    if (totalPages > 1) {
+      const isFr = (typeof currentLang === 'undefined' || currentLang === 'fr');
+      const prevDisabled = finderCurrentPage <= 1 ? 'disabled' : '';
+      const nextDisabled = finderCurrentPage >= totalPages ? 'disabled' : '';
+      pagEl.style.display = 'flex';
+      pagEl.innerHTML = `
+        <button type="button" class="btn-nav" ${prevDisabled} onclick="changeFinderPage(${finderCurrentPage - 1})">◀ ${isFr ? 'Précédent' : 'Previous'}</button>
+        <span class="wanted-page-indicator">${isFr ? `Page <strong>${finderCurrentPage}</strong> / <strong>${totalPages}</strong> (${total} résultats)` : `Page <strong>${finderCurrentPage}</strong> of <strong>${totalPages}</strong> (${total} results)`}</span>
+        <button type="button" class="btn-nav" ${nextDisabled} onclick="changeFinderPage(${finderCurrentPage + 1})">${isFr ? 'Suivant' : 'Next'} ▶</button>
+      `;
+    } else {
+      pagEl.style.display = 'none';
+      pagEl.innerHTML = '';
+    }
+  }
 }
+
+function changeFinderPage(newPage) {
+  if (newPage < 1) return;
+  finderCurrentPage = newPage;
+  renderFinderResultsList(finderLastResults);
+  const card = document.getElementById('finder-results-card');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+window.changeFinderPage = changeFinderPage;
+
+function onFinderPageSizeChange(val) {
+  const parsed = parseInt(val, 10);
+  finderPageSize = (!Number.isNaN(parsed) && parsed > 0) ? parsed : 10;
+  finderCurrentPage = 1;
+  renderFinderResultsList(finderLastResults);
+}
+window.onFinderPageSizeChange = onFinderPageSizeChange;
 
 function renderFinderRejectedList(rejected) {
   const container = document.getElementById('finder-rejected-list');
@@ -552,6 +764,7 @@ function onFinderSearchModeChange(val) {
     return;
   }
   if (!val || !['torrent', 'hoster', 'both'].includes(val)) return;
+  updateFinderModeUI();
   try {
     localStorage.setItem('omnisym_finder_search_mode', val);
     const defModeSel = document.getElementById('finder_default_search_mode');
@@ -580,5 +793,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (e) {}
   renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
   renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
+  initTorrentSourcesFromSettingInput();
+  updateFinderModeUI();
 });
 
