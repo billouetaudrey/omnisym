@@ -370,6 +370,10 @@
           <span id="finder-spinner" style="display:none;">⏳</span>
           <span>🔍</span> <span data-i18n="btn_finder_search">Rechercher</span>
         </button>
+        <label id="finder-private-sources-wrap" class="engine-chip" style="display:none; padding:7px 11px;" title="Inclure vos sources torrent privées configurées dans Paramètres > Finder" data-i18n-title="tip_finder_private_sources">
+          <input type="checkbox" id="finder_use_private_sources" checked>
+          <span data-i18n="finder_use_private_sources">🔒 Sources privées</span>
+        </label>
       </div>
 
       <!-- Sélecteur multi-sources (site:) & chips rapides -->
@@ -959,6 +963,15 @@
                   <label for="finder_rss_feeds_setting" data-i18n="finder_rss_feeds">📡 Flux RSS sources (URLs séparées par des virgules)</label>
                   <input type="text" id="finder_rss_feeds_setting" name="finder_rss_feeds" value="__FINDER_CFG_RSS_FEEDS__" placeholder="Ex: https://exemple.com/feed/ (URLs séparées par des virgules)" data-i18n-placeholder="ph_finder_rss_feeds">
                   <small class="hint" data-i18n="hint_finder_rss_feeds">Flux XML publics interrogés en complément lors des recherches (pages 1 à 3) avec filtrage local par titre.</small>
+                </div>
+
+                <div class="field">
+                  <label for="finder_torrent_sources_setting" data-i18n="finder_torrent_sources">🔒 Sources Torrent privées (URLs avec {query})</label>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <input type="password" id="finder_torrent_sources_setting" name="finder_torrent_sources" value="__FINDER_CFG_TORRENT_SOURCES__" placeholder="Ex: https://exemple.tld/s/{query} (URLs séparées par des virgules)" data-i18n-placeholder="ph_finder_torrent_sources" style="flex:1;">
+                    <button type="button" class="btn-sec" onclick="toggleSecretInputVisibility('finder_torrent_sources_setting', this)" title="Afficher / masquer" style="padding:6px 10px;font-size:12px;">👁️</button>
+                  </div>
+                  <small class="hint" data-i18n="hint_finder_torrent_sources">URLs privées interrogées directement en mode Torrent/Tout (stockées uniquement localement / OMNISYM_TORRENT_SOURCES, jamais envoyées aux moteurs publics).</small>
                 </div>
 
                 <div class="field">
@@ -2163,12 +2176,12 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.27"></script>
+<script src="/static/js/i18n.js?v=2.19.28"></script>
 <script src="/static/js/queue.js?v=2.19.23"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
-<script src="/static/js/finder.js?v=2.19.26"></script>
+<script src="/static/js/finder.js?v=2.19.27"></script>
 <script src="/static/js/wanted.js?v=2.19.18"></script>
 <script src="/static/js/speedtest.js?v=2.19.18"></script>
 <script src="/static/js/updater.js?v=2.19.21"></script>

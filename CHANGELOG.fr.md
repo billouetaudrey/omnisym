@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.20] — 2026-12-06
+
+### Ajouté
+- **Sources Torrent privées configurables (`torrent_sources`) dans le Finder** :
+  - Ajout d'un champ masqué (avec bouton afficher/masquer `👁️`) dans *Paramètres > 4. Finder* (et variable `OMNISYM_TORRENT_SOURCES`) permettant de renseigner des modèles d'URL privés avec `{query}` (stockés uniquement localement dans `finder_config.json`, jamais envoyés aux moteurs publics).
+  - Case à cocher discrète **`🔒 Sources privées`** dans l'onglet *Recherche* (affichée uniquement lorsqu'une source privée est configurée) et extraction automatique des liens `magnet:` / `.torrent` en mode **Torrents** ou **Tout** via `fetch_custom_torrent_source_pages()`.
+
 ## [2.19.19] — 2026-12-06
 
 ### Corrigé

@@ -13,6 +13,7 @@ from app.config import logger
 from app.finder import (
     AVAILABLE_ENGINES,
     load_finder_config,
+    parse_torrent_sources,
     run_finder_search_async,
     save_finder_config,
 )
@@ -24,9 +25,12 @@ router = APIRouter(prefix="/api/finder", tags=["finder"])
 @router.get("/config")
 async def get_finder_config():
     cfg = load_finder_config()
+    safe_cfg = dict(cfg)
+    safe_cfg["has_torrent_sources"] = bool(parse_torrent_sources(str(cfg.get("torrent_sources") or "")))
+    safe_cfg.pop("torrent_sources", None)
     return JSONResponse(
         {
-            "config": cfg,
+            "config": safe_cfg,
             "available_engines": AVAILABLE_ENGINES,
         }
     )
@@ -76,6 +80,7 @@ async def api_finder_search(payload: Dict[str, Any] = Body(...)):
         min_similarity = 10
 
     verify_links = bool(payload.get("verify_links", cfg.get("verify_links", True)))
+    use_private_sources = bool(payload.get("use_private_sources", True))
 
     try:
         timeout = int(payload.get("timeout") or cfg.get("timeout", 8))
@@ -93,6 +98,7 @@ async def api_finder_search(payload: Dict[str, Any] = Body(...)):
             search_mode=search_mode,
             site_filter=site_filter,
             rss_feeds=rss_feeds,
+            use_private_sources=use_private_sources,
             engines=engines,
             region=region,
             safesearch=safesearch,

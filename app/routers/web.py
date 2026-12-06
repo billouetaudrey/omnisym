@@ -1058,6 +1058,7 @@ async def update_settings(
     finder_default_search_mode: Optional[str] = Form("torrent"),
     finder_site_filter: Optional[str] = Form(None),
     finder_rss_feeds: Optional[str] = Form(None),
+    finder_torrent_sources: Optional[str] = Form(None),
     finder_region: Optional[str] = Form(None),
     finder_safesearch: Optional[str] = Form(None),
     finder_max_results: Optional[int] = Form(None),
@@ -1245,6 +1246,8 @@ async def update_settings(
                 f_cfg["site_filter"] = finder_site_filter.strip()
             if finder_rss_feeds is not None:
                 f_cfg["rss_feeds"] = finder_rss_feeds.strip()
+            if finder_torrent_sources is not None:
+                f_cfg["torrent_sources"] = finder_torrent_sources.strip()
             if finder_region:
                 f_cfg["region"] = finder_region.strip()
             if finder_safesearch:
@@ -1723,6 +1726,7 @@ async def web_dashboard(request: Request, saved: Optional[str] = None):
         .replace("__FINDER_ENGINES_CHECKBOXES__", finder_engines_html)
         .replace("__FINDER_CFG_SITE_FILTER__", html.escape(str(f_cfg.get("site_filter", "rapidgator.net"))))
         .replace("__FINDER_CFG_RSS_FEEDS__", html.escape(str(f_cfg.get("rss_feeds", ""))))
+        .replace("__FINDER_CFG_TORRENT_SOURCES__", html.escape(str(f_cfg.get("torrent_sources", ""))))
         .replace("__FINDER_CFG_REGION_FR_SELECTED__", "selected" if f_cfg.get("region", "fr-fr") == "fr-fr" else "")
         .replace("__FINDER_CFG_REGION_US_SELECTED__", "selected" if f_cfg.get("region") == "us-en" else "")
         .replace("__FINDER_CFG_SAFESEARCH_OFF_SELECTED__", "selected" if f_cfg.get("safesearch", "off") == "off" else "")

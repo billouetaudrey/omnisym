@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.20] — 2026-12-06
+
+### Added
+- **Private Configurable Torrent Sources (`torrent_sources`) in Finder**:
+  - Added a masked input field (with `👁️` reveal toggle) under *Settings > 4. Finder* (and `OMNISYM_TORRENT_SOURCES` env var) for private `{query}` search URL templates (stored strictly locally in `finder_config.json`, never sent to public search engines).
+  - Added a discreet **`🔒 Private sources`** toggle in the *Search* tab (shown only when configured) with automatic `magnet:` / `.torrent` extraction in **Torrent** and **All** modes via `fetch_custom_torrent_source_pages()`.
+
 ## [2.19.19] — 2026-12-06
 
 ### Fixed

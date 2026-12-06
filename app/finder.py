@@ -60,6 +60,7 @@ DEFAULT_FINDER_CONFIG: Dict[str, Any] = {
     "search_mode": "torrent",
     "site_filter": "rapidgator.net",
     "rss_feeds": "",
+    "torrent_sources": os.getenv("OMNISYM_TORRENT_SOURCES", "").strip(),
     "trawl_url": os.getenv("TRAWL_URL", "http://127.0.0.1:8191/v1"),
     "engines": ["lite", "yahoo", "yandex", "brave"],
     "safesearch": "off",
@@ -186,6 +187,8 @@ def load_finder_config() -> Dict[str, Any]:
                     merged["region"] = "fr-fr"
                 if not merged.get("engines"):
                     merged["engines"] = list(DEFAULT_FINDER_CONFIG["engines"])
+                if not str(merged.get("torrent_sources") or "").strip():
+                    merged["torrent_sources"] = os.getenv("OMNISYM_TORRENT_SOURCES", "").strip()
                 return merged
         except Exception as exc:
             logger.warning(f"Impossible de lire finder_config.json: {exc}")
@@ -402,7 +405,7 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
             "title": page_title,
             "snippet": page_item.get("snippet", ""),
             "engines": engines,
-            "source_url": page_url,
+            "source_url": "" if page_item.get("is_private") else page_url,
             "alive": True,
             "verified": True,
             "status": "Magnet OK",
@@ -417,9 +420,12 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
             "title": page_title,
             "snippet": page_item.get("snippet", ""),
             "engines": engines,
-            "source_url": page_url,
+            "source_url": "" if page_item.get("is_private") else page_url,
         })
         return extracted
+
+    is_private = bool(page_item.get("is_private"))
+    priv_snippet = page_item.get("snippet") or "Source torrent privée"
 
     headers = {
         "User-Agent": user_agent,
@@ -455,9 +461,9 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
                 "kind": "magnet",
                 "detected_name": mag_name,
                 "title": real_title,
-                "snippet": f"Trouvé sur : {page_url}",
+                "snippet": priv_snippet if is_private else f"Trouvé sur : {page_url}",
                 "engines": engines,
-                "source_url": page_url,
+                "source_url": "" if is_private else page_url,
                 "alive": True,
                 "verified": True,
                 "status": "Magnet OK",
@@ -478,9 +484,9 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
                     "kind": "torrent",
                     "detected_name": t_name,
                     "title": real_title,
-                    "snippet": f"Trouvé sur : {page_url}",
+                    "snippet": priv_snippet if is_private else f"Trouvé sur : {page_url}",
                     "engines": engines,
-                    "source_url": page_url,
+                    "source_url": "" if is_private else page_url,
                 })
 
         if not extracted:
@@ -501,9 +507,9 @@ def extract_torrents_from_page(page_item: Dict[str, Any], query: str, timeout: i
                     "kind": "magnet",
                     "detected_name": guess_name,
                     "title": real_title,
-                    "snippet": f"InfoHash reconstruit depuis : {page_url}",
+                    "snippet": priv_snippet if is_private else f"InfoHash reconstruit depuis : {page_url}",
                     "engines": engines,
-                    "source_url": page_url,
+                    "source_url": "" if is_private else page_url,
                     "alive": True,
                     "verified": True,
                     "status": "Hash -> Magnet",
@@ -1129,6 +1135,168 @@ def fetch_and_parse_rss_feed(
     return results, None, pages_fetched
 
 
+def parse_torrent_sources(raw: str) -> List[str]:
+    """Découpe une liste d'URLs/modèles de recherche torrent privés séparés par virgules ou retours à la ligne."""
+    urls: List[str] = []
+    for part in re.split(r"[,\r\n;]+", raw or ""):
+        u = part.strip()
+        if not u:
+            continue
+        if u.lower().startswith(("http://", "https://")) and u not in urls:
+            urls.append(u)
+    return urls
+
+
+def _build_custom_torrent_search_url(template: str, query: str) -> str:
+    """Remplace {query} dans un modèle d'URL de recherche torrent (encodage adapté chemin vs query string)."""
+    from urllib.parse import quote
+    clean_q = (query or "").strip()
+    if "{raw_query}" in template:
+        template = template.replace("{raw_query}", clean_q)
+    if "{query}" in template:
+        q_idx = template.find("?")
+        placeholder_idx = template.find("{query}")
+        encoded = quote_plus(clean_q) if (q_idx != -1 and placeholder_idx > q_idx) else quote(clean_q, safe="")
+        return template.replace("{query}", encoded)
+    if template.endswith(("=", "/")):
+        encoded = quote_plus(clean_q) if "?" in template else quote(clean_q, safe="")
+        return template + encoded
+    sep = "&" if "?" in template else "?"
+    return f"{template}{sep}s={quote_plus(clean_q)}"
+
+
+_CUSTOM_TORRENT_NAV_SKIP = (
+    "/signin", "/signup", "/login", "/register", "/logout",
+    "/dmca", "/privacy", "/terms", "/contact", "/faq", "/about",
+    "/home", "/trends", "/community", "/upload", "/u/", "/user/", "/profile/",
+)
+
+
+def fetch_custom_torrent_source_pages(
+    template_url: str,
+    query: str,
+    timeout: int,
+    user_agent: str,
+    max_pages: int = 18,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Optional[str]]:
+    """
+    Interroge directement une URL de recherche torrent privée configurée localement :
+    retourne (liens_directs, pages_fiches_a_analyser, erreur).
+    """
+    search_url = _build_custom_torrent_search_url(template_url, query)
+    headers = {
+        "User-Agent": user_agent,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,fr;q=0.8",
+    }
+    try:
+        resp = requests.get(search_url, headers=headers, timeout=timeout, allow_redirects=True)
+    except Exception as exc:
+        return [], [], f"Erreur réseau ({type(exc).__name__})"
+
+    raw_html = resp.text or ""
+    if resp.status_code >= 400:
+        return [], [], f"HTTP {resp.status_code}"
+
+    priv_engines = ["🔒 Source privée"]
+    direct_items: List[Dict[str, Any]] = []
+    seen_direct: Set[str] = set()
+
+    for raw_mag in re.findall(r"""magnet:\?xt=urn:btih:[a-zA-Z0-9]{32,40}[^\s"'<>]*""", raw_html, flags=re.I):
+        clean_mag = enrich_magnet_trackers(raw_mag)
+        btih = extract_btih_from_magnet(clean_mag)
+        if btih and btih not in seen_direct:
+            seen_direct.add(btih)
+            direct_items.append({
+                "url": clean_mag,
+                "kind": "magnet",
+                "detected_name": parse_magnet_name(clean_mag) or query or f"Magnet {btih[:10]}",
+                "title": parse_magnet_name(clean_mag) or query,
+                "snippet": "Source torrent privée",
+                "engines": priv_engines,
+                "source_url": "",
+                "is_private": True,
+                "alive": True,
+                "verified": True,
+                "status": "Magnet OK",
+            })
+
+    soup = BeautifulSoup(raw_html, "html.parser")
+    base_parsed = urlparse(search_url)
+    base_host = base_parsed.netloc.lower()
+    cand_by_key: Dict[str, Dict[str, Any]] = {}
+
+    for a_tag in soup.find_all("a", href=True):
+        href = a_tag["href"].strip()
+        if not href or href.startswith(("#", "javascript:", "mailto:", "magnet:")):
+            continue
+        full_url = urljoin(search_url, href)
+        if re.search(r"\.torrent(?:\?|$)", full_url, flags=re.I):
+            k_tor = canonical_url_key(full_url)
+            if k_tor not in seen_direct:
+                seen_direct.add(k_tor)
+                t_txt = a_tag.get_text(" ", strip=True)
+                direct_items.append({
+                    "url": full_url,
+                    "kind": "torrent",
+                    "detected_name": extract_filename_from_url(full_url) or t_txt or query,
+                    "title": t_txt or query,
+                    "snippet": "Source torrent privée",
+                    "engines": priv_engines,
+                    "source_url": "",
+                    "is_private": True,
+                })
+            continue
+
+        p_url = urlparse(full_url)
+        if p_url.scheme not in ("http", "https") or p_url.netloc.lower() != base_host:
+            continue
+        path_l = p_url.path.lower()
+        if not path_l or path_l == "/" or path_l == base_parsed.path.lower():
+            continue
+        if any(skip in path_l for skip in _CUSTOM_TORRENT_NAV_SKIP):
+            continue
+        if re.search(r"\.(?:css|js|png|jpe?g|gif|svg|webp|ico|woff2?)(?:\?|$)", path_l):
+            continue
+
+        link_text = re.sub(r"\s+", " ", a_tag.get_text(" ", strip=True))
+        if not link_text:
+            link_text = str(a_tag.get("title") or "").strip()
+
+        looks_detail = bool(
+            re.search(r"/(?:t|torrent|torrents|release|details|view|item)/", path_l)
+            or re.search(r"(?:^|&)(?:id|tid|topic)=", p_url.query.lower())
+        )
+        sim = compute_similarity(query, f"{link_text} {p_url.path}")
+        if not looks_detail and sim < 15:
+            continue
+        if len(link_text) < 4 and sim < 10:
+            continue
+
+        # Déduplication par chemin si les paramètres ne servent qu'au tracking de recherche (ex: ?sk=...&sp=...)
+        has_id_query = bool(re.search(r"(?:^|&)(?:id|tid|topic|t)=", p_url.query.lower()))
+        dedup_key = f"{p_url.netloc.lower()}{p_url.path}?{p_url.query}" if has_id_query else f"{p_url.netloc.lower()}{p_url.path}"
+        if dedup_key not in cand_by_key:
+            cand_by_key[dedup_key] = {
+                "url": full_url,
+                "title": link_text or query,
+                "snippet": "Source torrent privée",
+                "engines": priv_engines,
+                "is_private": True,
+                "_sim": sim,
+            }
+        else:
+            if len(link_text) > len(cand_by_key[dedup_key]["title"]) and not re.match(r"^\d+\s+(?:min|hour|day|sec)", link_text, re.I):
+                cand_by_key[dedup_key]["title"] = link_text
+                cand_by_key[dedup_key]["_sim"] = max(cand_by_key[dedup_key]["_sim"], sim)
+
+    detail_pages = list(cand_by_key.values())
+    detail_pages.sort(key=lambda x: x.get("_sim", 0), reverse=True)
+    for d in detail_pages:
+        d.pop("_sim", None)
+    return direct_items, detail_pages[:max_pages], None
+
+
 def build_search_queries(query: str, mode: str, site_filter: str) -> Tuple[List[str], List[str]]:
     clean_q = query.strip()
     spaced_q = re.sub(r"[._-]+", " ", clean_q).strip()
@@ -1158,6 +1326,7 @@ def execute_finder_search(
     search_mode: str = "torrent",
     site_filter: str = "rapidgator.net",
     rss_feeds: Optional[str] = None,
+    use_private_sources: bool = True,
     engines: Optional[List[str]] = None,
     region: str = "fr-fr",
     safesearch: str = "off",
@@ -1174,6 +1343,7 @@ def execute_finder_search(
     active_engines = engines or cfg.get("engines") or DEFAULT_FINDER_CONFIG["engines"]
     eff_rss_raw = rss_feeds if rss_feeds is not None else str(cfg.get("rss_feeds") or "")
     rss_urls = parse_rss_feeds_list(eff_rss_raw)
+    torrent_source_templates = parse_torrent_sources(str(cfg.get("torrent_sources") or "")) if use_private_sources else []
     trawl_url = str(cfg.get("trawl_url") or DEFAULT_FINDER_CONFIG["trawl_url"]).strip()
 
     site_domains = parse_site_domains(site_filter)
@@ -1294,6 +1464,38 @@ def execute_finder_search(
             for fut in as_completed(futures):
                 for found_item in fut.result():
                     _merge_candidate(found_item)
+
+    if torrent_source_templates and search_mode in ("torrent", "both"):
+        priv_pages_to_visit: List[Dict[str, Any]] = []
+        with ThreadPoolExecutor(max_workers=min(4, len(torrent_source_templates))) as executor:
+            src_futures = [
+                executor.submit(fetch_custom_torrent_source_pages, tpl, query, timeout, ua, max_pages_to_scrape)
+                for tpl in torrent_source_templates
+            ]
+            for fut in as_completed(src_futures):
+                try:
+                    direct_it, detail_pages, src_err = fut.result()
+                    pages_scanned += 1
+                    for d_item in direct_it:
+                        _merge_candidate(d_item)
+                    priv_pages_to_visit.extend(detail_pages)
+                    engine_counts["🔒 Source privée"] = engine_counts.get("🔒 Source privée", 0) + len(direct_it) + len(detail_pages)
+                    if src_err and engine_counts.get("🔒 Source privée", 0) == 0:
+                        engine_errors["🔒 Source privée"] = src_err
+                except Exception as exc:
+                    engine_errors["🔒 Source privée"] = str(exc)
+
+        if priv_pages_to_visit:
+            priv_to_scrape = priv_pages_to_visit[:max_pages_to_scrape]
+            pages_scanned += len(priv_to_scrape)
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = [
+                    executor.submit(extract_torrents_from_page, page, query, timeout, ua)
+                    for page in priv_to_scrape
+                ]
+                for fut in as_completed(futures):
+                    for found_item in fut.result():
+                        _merge_candidate(found_item)
 
     candidates_list = list(merged_candidates.values())
     checked_items = []

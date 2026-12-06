@@ -114,6 +114,11 @@ async function loadFinderSettings() {
     const verifyCb = document.getElementById('finder_verify_links');
     if (verifyCb && cfg.verify_links !== undefined) verifyCb.checked = !!cfg.verify_links;
 
+    const privWrap = document.getElementById('finder-private-sources-wrap');
+    if (privWrap) {
+      privWrap.style.display = cfg.has_torrent_sources ? 'inline-flex' : 'none';
+    }
+
   } catch (err) {
     console.error('Erreur chargement config finder:', err);
   }
@@ -137,9 +142,19 @@ function getFinderParams() {
     min_similarity: parseInt(document.getElementById('finder_min_sim')?.value || '10', 10),
     timeout: parseInt(document.getElementById('finder_timeout')?.value || '8', 10),
     verify_links: !!document.getElementById('finder_verify_links')?.checked,
+    use_private_sources: document.getElementById('finder_use_private_sources') ? !!document.getElementById('finder_use_private_sources').checked : true,
     engines: selectedEngines
   };
 }
+
+function toggleSecretInputVisibility(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const hidden = inp.type === 'password';
+  inp.type = hidden ? 'text' : 'password';
+  if (btn) btn.textContent = hidden ? '🙈' : '👁️';
+}
+window.toggleSecretInputVisibility = toggleSecretInputVisibility;
 
 async function saveFinderDefaultSettings() {
   const p = getFinderParams();
