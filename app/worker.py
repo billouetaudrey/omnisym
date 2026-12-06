@@ -527,7 +527,8 @@ async def background_worker() -> None:
                     # 2. Timeout métadonnées magnet (lorsque le nom reste un hash ou en attente)
                     magnet_timeout = int(settings_db.get("magnet_timeout", 300))
                     added_on = int(item.get("added_on") or now_ts)
-                    age = now_ts - added_on
+                    metadata_since = int(item.get("metadata_since") or added_on)
+                    age = now_ts - metadata_since
                     is_waiting_metadata = (
                         status_code != 4
                         and not item.get("is_debrided")

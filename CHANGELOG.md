@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.19] — 2026-12-06
+
+### Fixed
+- **Retry & Resume Timers Reset for Failed/Paused Torrents**:
+  - Reset `last_progress_ts`, `last_downloaded_bytes`, `metadata_since`, `deleted_on_ad`, and stale `is_debrided`/`debrid_cached` flags inside `qb_torrents_retry()` and `qb_torrents_resume()`.
+  - Fixes immediate `Timeout téléchargement (15 min)` / `Timeout métadonnées` re-triggering right after clicking **Retry** on a failed torrent.
+
 ## [2.19.18] — 2026-12-02
 
 ### Added

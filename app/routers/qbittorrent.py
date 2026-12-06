@@ -429,6 +429,8 @@ async def qb_torrents_resume(hashes: str = Form(...)):
                 torrents_db[h]["state"] = "downloading"
                 torrents_db[h]["error_msg"] = ""
                 torrents_db[h]["ready_since"] = now_ts
+                torrents_db[h]["last_progress_ts"] = float(now_ts)
+                torrents_db[h]["metadata_since"] = now_ts
                 torrents_db[h]["rclone_retry_attempt"] = 0
                 torrents_db[h]["rclone_next_retry_ts"] = 0.0
                 torrents_db[h]["retry_status"] = ""
@@ -449,6 +451,9 @@ async def qb_torrents_retry(hashes: str = Form(...)):
                     item = torrents_db[h]
                     item["error_msg"] = ""
                     item["ready_since"] = now_ts
+                    item["last_progress_ts"] = float(now_ts)
+                    item["last_downloaded_bytes"] = 0
+                    item["metadata_since"] = now_ts
                     item["missing_count"] = 0
                     item["rclone_retry_attempt"] = 0
                     item["rclone_next_retry_ts"] = 0.0
@@ -458,10 +463,15 @@ async def qb_torrents_retry(hashes: str = Form(...)):
                         item["download_url"] = ""
                     else:
                         old_ad_id = item.get("ad_id")
+                        was_deleted_on_ad = bool(item.get("deleted_on_ad"))
+                        item["deleted_on_ad"] = False
+                        item["is_debrided"] = False
+                        item["debrid_cached"] = False
+                        item["progress"] = 0.0
                         # Retenter le débridage AllDebrid depuis le magnet
                         mag = item.get("magnet_uri") or f"magnet:?xt=urn:btih:{h}&dn={item.get('name') or h}"
                         try:
-                            if old_ad_id and str(old_ad_id).isdigit():
+                            if old_ad_id and str(old_ad_id).isdigit() and not was_deleted_on_ad:
                                 try:
                                     await alldebrid_delete_magnet(client, int(old_ad_id))
                                 except Exception:
@@ -475,11 +485,14 @@ async def qb_torrents_retry(hashes: str = Form(...)):
                                 item["is_debrided"] = is_rdy
                                 item["debrid_cached"] = is_rdy
                                 item["cloud_status"] = "Débridé (Cache)" if is_rdy else "En attente débridage"
+                                item["state"] = "downloading"
                                 logger.info(f"Relance débridage AllDebrid [{h[:8]}] -> nouvel ID={item['ad_id']} (ready={is_rdy})")
+                            else:
+                                item["state"] = "downloading"
                         except Exception as e:
                             logger.warning(f"Échec ré-upload magnet pour {h[:8]} lors du retry: {e}")
-                        item["state"] = "downloading"
-                        item["progress"] = 0.0
+                            item["state"] = "error"
+                            item["error_msg"] = f"Échec relance Debrid : {e}"
             save_state()
     return PlainTextResponse("Ok.")
 

@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.19] — 2026-12-06
+
+### Corrigé
+- **Relance (`retry`) et reprise (`resume`) des torrents en erreur / en pause** :
+  - Réinitialisation de `last_progress_ts`, `last_downloaded_bytes`, `metadata_since`, `deleted_on_ad` et des flags `is_debrided`/`debrid_cached` lors d'un `retry` ([`qb_torrents_retry()`](app/routers/qbittorrent.py)) ou `resume` ([`qb_torrents_resume()`](app/routers/qbittorrent.py)).
+  - Corrige l'échec immédiat `Timeout téléchargement (15 min) : torrent bloqué sans progression/seeder sur Debrid` (et `Timeout métadonnées`) juste après avoir cliqué sur **Relancer**.
+
 ## [2.19.18] — 2026-12-02
 
 ### Ajouté
