@@ -127,6 +127,7 @@ def copy_chunked_with_limit(
     progress_callback: Optional[Callable[[int, int, float], None]] = None,
     total_expected: int = 0,
     already_copied: int = 0,
+    timing_out: Optional[List[float]] = None,
 ) -> int:
     """
     Copie src vers dst par blocs (chunks) avec limitation de vitesse,
@@ -144,6 +145,7 @@ def copy_chunked_with_limit(
     bytes_since_evict = 0
     copied = 0
     t_start = time.time()
+    t_first_byte: Optional[float] = None
     last_callback_time = t_start
     last_callback_bytes = 0
 
@@ -156,6 +158,9 @@ def copy_chunked_with_limit(
             buf = fsrc.read(chunk_size)
             if not buf:
                 break
+            if t_first_byte is None:
+                t_first_byte = time.time()
+                last_callback_time = t_first_byte
             fdst.write(buf)
             buf_len = len(buf)
             copied += buf_len
@@ -204,8 +209,13 @@ def copy_chunked_with_limit(
             except Exception:
                 pass
 
+    t_copy_end = time.time()
+    effective_start = t_first_byte if t_first_byte is not None else t_start
+    if timing_out is not None:
+        timing_out.append(max(0.001, t_copy_end - effective_start))
+
     if progress_callback:
-        total_time = max(0.001, time.time() - t_start)
+        total_time = max(0.001, t_copy_end - effective_start)
         instant_speed = copied / total_time
         progress_callback(already_copied + copied, total_expected, instant_speed)
 
@@ -347,6 +357,7 @@ def materialize_files_for_torrent(
     created_paths: List[str] = []
     total_copied_bytes = 0
     t_transfer_start = time.time()
+    copy_durations: List[float] = []
     info_h = str(entry.get("hash") or "")[:8]
 
     total_expected_bytes = int(entry.get("size") or sum(f.stat().st_size for f in source_files if f.exists()))
@@ -399,6 +410,7 @@ def materialize_files_for_torrent(
                 progress_callback=progress_callback,
                 total_expected=total_expected_bytes,
                 already_copied=already_copied,
+                timing_out=copy_durations,
             )
             if tmp_dst.exists():
                 os.replace(tmp_dst, dst)
@@ -417,7 +429,7 @@ def materialize_files_for_torrent(
             dst = target_dir / src.name
             bytes_copied = _transfer(src, dst, 0)
             total_copied_bytes += bytes_copied
-            duration = max(0.001, time.time() - t_transfer_start)
+            duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
             return str(dst), [str(dst)], total_copied_bytes, duration
 
         for src in source_files:
@@ -426,7 +438,7 @@ def materialize_files_for_torrent(
             total_copied_bytes += bytes_copied
             created_paths.append(str(dst))
 
-        duration = max(0.001, time.time() - t_transfer_start)
+        duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
         return str(target_dir), created_paths, total_copied_bytes, duration
 
     if len(source_files) == 1:
@@ -434,7 +446,7 @@ def materialize_files_for_torrent(
         dst = target_dir / src.name
         bytes_copied = _transfer(src, dst, 0)
         total_copied_bytes += bytes_copied
-        duration = max(0.001, time.time() - t_transfer_start)
+        duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
         return str(dst), [str(dst)], total_copied_bytes, duration
 
     release_dir = target_dir / clean_root_name
@@ -445,7 +457,7 @@ def materialize_files_for_torrent(
         total_copied_bytes += bytes_copied
         created_paths.append(str(dst))
 
-    duration = max(0.001, time.time() - t_transfer_start)
+    duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
     return str(release_dir), created_paths, total_copied_bytes, duration
 
 
@@ -530,6 +542,7 @@ def download_http_file_chunked(
     bytes_since_evict = 0
     copied = 0
     t_start = time.time()
+    t_first_byte: Optional[float] = None
     last_callback_time = t_start
     last_callback_bytes = 0
 
@@ -557,6 +570,9 @@ def download_http_file_chunked(
                     chunk_start = time.time()
                     if not chunk:
                         continue
+                    if t_first_byte is None:
+                        t_first_byte = time.time()
+                        last_callback_time = t_first_byte
                     fdst.write(chunk)
                     buf_len = len(chunk)
                     copied += buf_len
@@ -602,15 +618,18 @@ def download_http_file_chunked(
                     except Exception:
                         pass
 
+    t_dl_end = time.time()
+    effective_start = t_first_byte if t_first_byte is not None else t_start
+
     if progress_callback:
-        total_time = max(0.001, time.time() - t_start)
+        total_time = max(0.001, t_dl_end - effective_start)
         instant_speed = copied / total_time
         progress_callback(copied, total_expected, instant_speed)
 
     if dst.exists() or dst.is_symlink():
         dst.unlink()
     os.replace(tmp_dst, dst)
-    duration = max(0.001, time.time() - t_start)
+    duration = max(0.001, t_dl_end - effective_start)
     return copied, duration
 
 
