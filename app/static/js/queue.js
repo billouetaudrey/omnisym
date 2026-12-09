@@ -1247,20 +1247,21 @@ async function refreshQueue() {
       const globalStat = data.global_download_stat;
       const statBar = document.getElementById('last-download-stat-bar');
       if (statBar) {
-        const hasGlobal = Boolean(globalStat && Number(globalStat.count) > 0 && Number(globalStat.avg_speed) > 0);
+        const hasGlobal = Boolean(globalStat && Number(globalStat.count) > 1 && Number(globalStat.avg_speed) > 0);
         const hasLast = Boolean(lastStat && lastStat.name && Number(lastStat.avg_speed) > 0);
         if (hasGlobal || hasLast) {
           statBar.style.display = 'flex';
+          statBar.style.justifyContent = hasGlobal ? 'space-between' : 'flex-end';
+          const gGroupEl = document.getElementById('global-dl-stat-group');
+          if (gGroupEl) gGroupEl.style.display = hasGlobal ? 'inline-flex' : 'none';
           const gLblEl = document.getElementById('global-dl-avg-label');
           const gSpdEl = document.getElementById('global-dl-avg-speed');
-          if (gLblEl && gSpdEl) {
-            const cnt = hasGlobal ? Number(globalStat.count) : 0;
-            if (currentLang === 'en') {
-              gLblEl.textContent = `Global average (${cnt} ${cnt > 1 ? 'files' : 'file'}):`;
-            } else {
-              gLblEl.textContent = `Moyenne globale (${cnt} ${cnt > 1 ? 'fichiers' : 'fichier'}) :`;
-            }
-            gSpdEl.textContent = hasGlobal ? formatSpeed(globalStat.avg_speed) : '--';
+          if (hasGlobal && gLblEl && gSpdEl) {
+            const cnt = Number(globalStat.count);
+            gLblEl.textContent = currentLang === 'en'
+              ? `Global average (${cnt} files):`
+              : `Moyenne globale (${cnt} fichiers) :`;
+            gSpdEl.textContent = formatSpeed(globalStat.avg_speed);
           }
 
           const lLblEl = document.getElementById('last-dl-avg-label');
