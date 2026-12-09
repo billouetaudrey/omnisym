@@ -36,6 +36,8 @@ from app.state import (, get_ddl_download_dir, set_ddl_download_dir
     torrents_db,
 )
 
+from app.state import get_ddl_download_dir, set_ddl_download_dir
+
 router = APIRouter()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
