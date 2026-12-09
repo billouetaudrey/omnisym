@@ -56,6 +56,29 @@ def _update_global_download_stat(size_bytes: int, duration_sec: float) -> None:
     }
 
 
+_worker_wake_event: Optional[asyncio.Event] = None
+
+
+def wake_worker() -> None:
+    if _worker_wake_event is not None:
+        _worker_wake_event.set()
+
+
+async def _sleep_or_wake(timeout: float) -> bool:
+    global _worker_wake_event
+    if _worker_wake_event is None:
+        _worker_wake_event = asyncio.Event()
+    if _worker_wake_event.is_set():
+        _worker_wake_event.clear()
+        return True
+    try:
+        await asyncio.wait_for(_worker_wake_event.wait(), timeout=max(0.1, float(timeout)))
+        _worker_wake_event.clear()
+        return True
+    except asyncio.TimeoutError:
+        return False
+
+
 async def background_worker() -> None:
     logger.info("Worker OmniSym actif et en écoute.")
     copying_hashes: Set[str] = set()
@@ -458,7 +481,7 @@ async def background_worker() -> None:
                     ]
 
                 if not active_items or not settings_db.get("api_key"):
-                    await asyncio.sleep(poll_interval)
+                    await _sleep_or_wake(poll_interval)
                     continue
 
                 max_concurrent = max(1, int(settings_db.get("max_concurrent_downloads", 3)))
@@ -811,4 +834,4 @@ async def background_worker() -> None:
             except Exception as exc:
                 logger.error(f"Erreur boucle worker : {exc}", exc_info=True)
 
-            await asyncio.sleep(poll_interval)
+            await _sleep_or_wake(poll_interval)

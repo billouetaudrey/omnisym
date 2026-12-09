@@ -1,3 +1,4 @@
+from app.worker import wake_worker
 import asyncio
 import hashlib
 import html
@@ -1775,3 +1776,20 @@ async def reset_global_download_stats():
         }
         save_state()
     return {"ok": True}
+
+
+@router.post("/api/queue/scan-rclone")
+async def api_scan_rclone_now():
+    """Invalide le cache FUSE du dossier rclone et réveille immédiatement le worker."""
+    mount_dir = Path(str(settings_db.get("rclone_mount_dir") or "/mnt/alldebrid/magnets"))
+    entries_count = 0
+    mount_ok = False
+    try:
+        if mount_dir.exists():
+            entries = await asyncio.to_thread(os.listdir, mount_dir)
+            entries_count = len(entries)
+            mount_ok = True
+    except OSError as exc:
+        logger.warning(f"Scan rclone manuel ({mount_dir}) : {exc}")
+    wake_worker()
+    return {"ok": True, "mount_ok": mount_ok, "entries": entries_count}

@@ -1945,3 +1945,35 @@ async function forceSyncQueue() {
   }
 }
 
+
+
+async function forceRcloneScan() {
+  const btn = document.getElementById('btn-scan-rclone');
+  const icon = document.getElementById('scan-rclone-icon');
+  const text = document.getElementById('scan-rclone-text');
+  if (btn) btn.disabled = true;
+  if (icon) icon.textContent = '⏳';
+  if (text) text.textContent = currentLang === 'en' ? 'Scanning...' : 'Scan en cours...';
+  try {
+    const res = await fetch('/api/queue/scan-rclone', { method: 'POST' });
+    const data = await res.json();
+    if (icon) icon.textContent = data.mount_ok ? '✅' : '⚠️';
+    if (text) {
+      text.textContent = currentLang === 'en'
+        ? `Scanned (${data.entries || 0})`
+        : `Scanné (${data.entries || 0})`;
+    }
+    if (typeof fetchQueue === 'function') {
+      setTimeout(() => fetchQueue(), 400);
+    }
+  } catch (e) {
+    if (icon) icon.textContent = '❌';
+    if (text) text.textContent = currentLang === 'en' ? 'Scan error' : 'Erreur scan';
+  } finally {
+    setTimeout(() => {
+      if (btn) btn.disabled = false;
+      if (icon) icon.textContent = '⚡';
+      if (text) text.textContent = currentLang === 'en' ? 'Scan rclone' : 'Scanner rclone';
+    }, 1800);
+  }
+}

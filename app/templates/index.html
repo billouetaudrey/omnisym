@@ -233,6 +233,9 @@
         <button type="button" class="btn-sec q-btn-compact" id="btn-force-sync" onclick="forceSyncQueue()" title="Forcer le rafraîchissement immédiat (Arr &amp; Débrideur)" data-i18n-title="tip_force_refresh">
           <span id="force-sync-icon">🔄</span> <span id="force-sync-text" data-i18n="btn_force_refresh">Rafraîchir (Arr / Débrideur)</span>
         </button>
+        <button type="button" id="btn-scan-rclone" onclick="forceRcloneScan()" class="btn-secondary" style="padding:6px 11px;font-size:12px;display:inline-flex;align-items:center;gap:5px;" title="Forcer le rescan immédiat du montage rclone sans attendre la fin du décompte">
+          <span id="scan-rclone-icon">⚡</span> <span id="scan-rclone-text" data-i18n="btn_scan_rclone">Scanner rclone</span>
+        </button>
         <button type="button" class="btn-sec q-btn-compact" id="btn-q-expand-all" onclick="expandAllQueueGroups()" title="Tout déplier" data-i18n-title="q_expand_all">
           <span>📂</span> <span data-i18n="q_expand_all">Tout déplier</span>
         </button>
@@ -2250,7 +2253,7 @@
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
 <script src="/static/js/i18n.js?v=2.19.30"></script>
-<script src="/static/js/queue.js?v=2.19.29"></script>
+<script src="/static/js/queue.js?v=2.19.30"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
