@@ -907,6 +907,13 @@ function formatSpeed(bytesPerSec) {
 let lastDlNameRevealed = null;
 let serverHideLastDlName = true;
 
+async function resetGlobalDownloadStats() {
+  try {
+    await fetch('/api/stats/reset', { method: 'POST' });
+    if (typeof fetchQueue === 'function') fetchQueue();
+  } catch (e) {}
+}
+
 function updateLastDlDisplay() {
   const isRevealed = lastDlNameRevealed !== null ? lastDlNameRevealed : !serverHideLastDlName;
   const infoEl = document.getElementById('last-dl-info-revealed');
@@ -1237,20 +1244,43 @@ async function refreshQueue() {
         }
       }
       const lastStat = data.last_download_stat;
+      const globalStat = data.global_download_stat;
       const statBar = document.getElementById('last-download-stat-bar');
       if (statBar) {
-        if (lastStat && lastStat.name && lastStat.avg_speed) {
+        const hasGlobal = Boolean(globalStat && Number(globalStat.count) > 0 && Number(globalStat.avg_speed) > 0);
+        const hasLast = Boolean(lastStat && lastStat.name && Number(lastStat.avg_speed) > 0);
+        if (hasGlobal || hasLast) {
           statBar.style.display = 'flex';
+          const gLblEl = document.getElementById('global-dl-avg-label');
+          const gSpdEl = document.getElementById('global-dl-avg-speed');
+          if (gLblEl && gSpdEl) {
+            const cnt = hasGlobal ? Number(globalStat.count) : 0;
+            if (currentLang === 'en') {
+              gLblEl.textContent = `Global average (${cnt} ${cnt > 1 ? 'files' : 'file'}):`;
+            } else {
+              gLblEl.textContent = `Moyenne globale (${cnt} ${cnt > 1 ? 'fichiers' : 'fichier'}) :`;
+            }
+            gSpdEl.textContent = hasGlobal ? formatSpeed(globalStat.avg_speed) : '--';
+          }
+
+          const lLblEl = document.getElementById('last-dl-avg-label');
+          if (lLblEl) {
+            lLblEl.textContent = currentLang === 'en' ? 'Last file average:' : 'Moyenne dernier fichier :';
+          }
           const nameEl = document.getElementById('last-dl-name');
           const detailsEl = document.getElementById('last-dl-details');
           const speedEl = document.getElementById('last-dl-speed');
-          if (nameEl) nameEl.textContent = lastStat.name;
-          if (detailsEl) {
-            const sizeStr = formatSize(lastStat.size || 0);
-            const durStr = lastStat.duration ? `${lastStat.duration}s` : '';
-            detailsEl.textContent = `(${sizeStr}${durStr ? (currentLang === 'en' ? ' in ' : ' en ') + durStr : ''})`;
+          if (hasLast) {
+            if (nameEl) nameEl.textContent = lastStat.name;
+            if (detailsEl) {
+              const sizeStr = formatSize(lastStat.size || 0);
+              const durStr = lastStat.duration ? `${lastStat.duration}s` : '';
+              detailsEl.textContent = `(${sizeStr}${durStr ? (currentLang === 'en' ? ' in ' : ' en ') + durStr : ''})`;
+            }
+            if (speedEl) speedEl.textContent = formatSpeed(lastStat.avg_speed);
+          } else {
+            if (speedEl) speedEl.textContent = '--';
           }
-          if (speedEl) speedEl.textContent = formatSpeed(lastStat.avg_speed);
           updateLastDlDisplay();
         } else {
           statBar.style.display = 'none';

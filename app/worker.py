@@ -38,6 +38,24 @@ class TransferAbortedError(Exception):
     """Levée lorsque le transfert en cours est annulé suite à une modification ou réinitialisation."""
 
 
+def _update_global_download_stat(size_bytes: int, duration_sec: float) -> None:
+    if size_bytes <= 0 or duration_sec <= 0:
+        return
+    g_stat = settings_db.get("global_download_stat")
+    if not isinstance(g_stat, dict):
+        g_stat = {"count": 0, "total_bytes": 0, "total_duration": 0.0, "avg_speed": 0}
+    g_count = int(g_stat.get("count") or 0) + 1
+    g_bytes = int(g_stat.get("total_bytes") or 0) + int(size_bytes)
+    g_dur = float(g_stat.get("total_duration") or 0.0) + float(duration_sec)
+    g_avg = int(g_bytes / g_dur) if g_dur > 0 else 0
+    settings_db["global_download_stat"] = {
+        "count": g_count,
+        "total_bytes": g_bytes,
+        "total_duration": round(g_dur, 2),
+        "avg_speed": g_avg,
+    }
+
+
 async def background_worker() -> None:
     logger.info("Worker OmniSym actif et en écoute.")
     copying_hashes: Set[str] = set()
@@ -119,6 +137,7 @@ async def background_worker() -> None:
                             "avg_speed": avg_speed,
                             "timestamp": now_done,
                         }
+                        _update_global_download_stat(total_copied, duration)
                     if mode == "download" and settings_db.get("delete_on_dl_complete") and ad_id and settings_db.get("api_key"):
                         await alldebrid_delete_magnet(http_client, ad_id)
                         deleted_on_ad = True
@@ -305,6 +324,7 @@ async def background_worker() -> None:
                         "avg_speed": avg_speed,
                         "timestamp": now_done,
                     }
+                    _update_global_download_stat(total_copied, duration)
                     cur_item.update(
                         {
                             "name": clean_name,

@@ -70,6 +70,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "throttle_cpu_threshold": int(os.getenv("THROTTLE_CPU_THRESHOLD", "0")),
     "hide_last_download_name": os.getenv("HIDE_LAST_DOWNLOAD_NAME", "true").lower() == "true",
     "last_download_stat": {},
+    "global_download_stat": {"count": 0, "total_bytes": 0, "total_duration": 0.0, "avg_speed": 0},
     "allowed_exts": ".mkv,.mp4,.avi,.mov,.wmv,.m4v,.ts,.webm,.srt,.ass,.ssa,.sub,.vtt",
     "ignored_exts": os.getenv("IGNORED_EXTS", ".nfo,.jpg,.jpeg,.png,.txt,.exe,.html,.url,.lnk,.website"),
     "username": os.getenv("PYRDT_USER", "").strip(),

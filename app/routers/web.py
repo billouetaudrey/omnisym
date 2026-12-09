@@ -164,6 +164,7 @@ async def ui_queue_feed():
             for h, item in items_sorted
         ]
         last_stat = dict(settings_db.get("last_download_stat", {}))
+        global_stat = dict(settings_db.get("global_download_stat", {}))
         max_concurrent = int(settings_db.get("max_concurrent_downloads", 3))
         active_dl_count = sum(
             1 for it in torrents_db.values()
@@ -185,6 +186,7 @@ async def ui_queue_feed():
             "items": payload,
             "api_health": dict(api_health),
             "last_download_stat": last_stat,
+            "global_download_stat": global_stat,
             "download_speed_limit": float(settings_db.get("download_speed_limit", 0)),
             "max_concurrent_downloads": max_concurrent,
             "active_downloads_count": active_dl_count,
@@ -1760,3 +1762,16 @@ async def web_dashboard(request: Request, saved: Optional[str] = None):
         .replace("__CHECKED_TG_DISK_SPACE__", "checked" if s.get("telegram_notify_disk_space", True) else "")
     )
     return HTMLResponse(page)
+
+
+@router.post("/api/stats/reset")
+async def reset_global_download_stats():
+    async with state_lock:
+        settings_db["global_download_stat"] = {
+            "count": 0,
+            "total_bytes": 0,
+            "total_duration": 0.0,
+            "avg_speed": 0,
+        }
+        save_state()
+    return {"ok": True}
