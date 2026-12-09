@@ -42,7 +42,39 @@ def get_services_config() -> Dict[str, Dict[str, str]]:
                     subpath = old_ddl
             settings_db["services"]["ddl"] = {"mode": "download", "subpath": subpath}
         settings_db["_ddl_service_migrated"] = True
+    if not settings_db.get("_ddl_svc_init"):
+        if not any(k.lower() == "ddl" for k in settings_db["services"]):
+            old_d = str(settings_db.get("ddl_download_dir") or "").strip()
+            base = Path(str(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL"))
+            sub = "DDL"
+            if old_d:
+                try:
+                    rel = Path(old_d).relative_to(base)
+                    sub = str(rel) if str(rel) != "." else old_d
+                except ValueError:
+                    sub = old_d
+            settings_db["services"]["ddl"] = {"mode": "download", "subpath": sub}
+        settings_db["_ddl_svc_init"] = True
     return settings_db["services"]
+
+
+def get_ddl_download_dir() -> Path:
+    svcs = get_services_config()
+    k = next((x for x in svcs if x.lower() == "ddl"), "ddl")
+    return resolve_service(k)[1]
+
+
+def set_ddl_download_dir(new_dir: Path) -> None:
+    svcs = get_services_config()
+    base = Path(settings_db["download_base_dir"])
+    try:
+        rel = new_dir.relative_to(base)
+        sub = str(rel) if str(rel) != "." else str(new_dir)
+    except ValueError:
+        sub = str(new_dir)
+    k = next((x for x in svcs if x.lower() == "ddl"), "ddl")
+    svcs[k] = {"mode": svcs.get(k, {}).get("mode", "download"), "subpath": sub}
+    settings_db["ddl_download_dir"] = str(new_dir)
 
 
 def get_ddl_download_dir() -> Path:
