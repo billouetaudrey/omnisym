@@ -1233,7 +1233,7 @@ async function refreshQueue() {
       const lastStat = data.last_download_stat;
       const statBar = document.getElementById('last-download-stat-bar');
       if (statBar) {
-        if (!window._omnisymHasActiveSpeed && lastStat && lastStat.name && lastStat.avg_speed) {
+        if (lastStat && lastStat.name && lastStat.avg_speed) {
           statBar.style.display = 'flex';
           const nameEl = document.getElementById('last-dl-name');
           const detailsEl = document.getElementById('last-dl-details');
