@@ -963,11 +963,17 @@ function renderQueue(items) {
   // Calcul et mise à jour des débits globaux en temps réel
   const totalCloudSpeed = allItems.reduce((acc, it) => acc + (!isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.cloud_speed) || 0) : 0), 0);
   const totalLocalSpeed = allItems.reduce((acc, it) => acc + (isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.dlspeed) || 0) : 0), 0);
+  window._omnisymHasActiveSpeed = (totalLocalSpeed > 0 || totalCloudSpeed > 0);
 
   const elCloud = document.getElementById('global-cloud-speed-val');
   if (elCloud) elCloud.textContent = formatSpeed(totalCloudSpeed);
   const elLocal = document.getElementById('global-local-speed-val');
   if (elLocal) elLocal.textContent = formatSpeed(totalLocalSpeed);
+
+  const pillCloud = document.getElementById('pill-global-cloud');
+  if (pillCloud) pillCloud.classList.toggle('is-active', totalCloudSpeed > 0);
+  const pillLocal = document.getElementById('pill-global-local');
+  if (pillLocal) pillLocal.classList.toggle('is-active', totalLocalSpeed > 0);
 
   // Mise à jour des options du menu déroulant avec les compteurs
   updateOptionText('opt-filter-all', `${t('q_filter_all') || 'Tous'} (${counts.all})`);
@@ -1227,7 +1233,7 @@ async function refreshQueue() {
       const lastStat = data.last_download_stat;
       const statBar = document.getElementById('last-download-stat-bar');
       if (statBar) {
-        if (lastStat && lastStat.name && lastStat.avg_speed) {
+        if (!window._omnisymHasActiveSpeed && lastStat && lastStat.name && lastStat.avg_speed) {
           statBar.style.display = 'flex';
           const nameEl = document.getElementById('last-dl-name');
           const detailsEl = document.getElementById('last-dl-details');

@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="512x512" href="/static/icons/icon-512.png">
 
-  <link rel="stylesheet" href="/static/css/style.css?v=2.19.26">
+  <link rel="stylesheet" href="/static/css/style.css?v=2.19.25">
   <script>
     (function() {
       const serverTheme = document.documentElement.getAttribute('data-theme') || '__UI_THEME__';
@@ -134,22 +134,32 @@
         <button class="btn-sec" onclick="purgeCompleted()" data-i18n="btn_purge_completed">Purger terminés</button>
       </div>
     </div>
-    <!-- Résumé de vitesse du dernier téléchargement terminé -->
-    <div id="last-download-stat-bar" style="display:none;margin-bottom:12px;padding:9px 14px;background:var(--bg-subpanel);border:1px solid var(--border-muted);border-radius:8px;font-size:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+    <!-- Bandeau principal des débits en temps réel -->
+    <div id="queue-global-speeds" class="global-speed-indicator live-speed-banner">
+      <span class="global-speed-pill local" id="pill-global-local" title="Débit global de téléchargement local" data-i18n-title="tip_global_local_speed">
+        📥 <span data-i18n="lbl_local_speed">DL Local&nbsp;:</span> <strong id="global-local-speed-val">0 Mo/s</strong>
+      </span>
+      <span class="global-speed-pill cloud" id="pill-global-cloud" title="Débit global de débridage cloud AllDebrid" data-i18n-title="tip_global_cloud_speed">
+        ☁️ <span data-i18n="lbl_cloud_speed">Débridage&nbsp;:</span> <strong id="global-cloud-speed-val">0 Mo/s</strong>
+      </span>
+    </div>
+
+    <!-- Résumé discret du dernier téléchargement terminé (masqué si transfert actif) -->
+    <div id="last-download-stat-bar" class="last-dl-subtle-bar" style="display:none;margin-bottom:10px;padding:5px 12px;background:transparent;border:1px solid var(--border-muted);border-radius:6px;font-size:11.5px;color:var(--text-muted);opacity:0.82;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
       <div style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;">
-        <span style="color:#58a6ff;font-weight:700;">⚡ <span data-i18n="lbl_last_download">Dernier téléchargement :</span></span>
-        <span id="last-dl-toggle-btn" onclick="toggleLastDlName()" style="cursor:pointer;padding:2px 8px;background:var(--bg-card);border:1px dashed var(--border-muted);border-radius:4px;color:var(--text-muted);font-size:11px;user-select:none;display:inline-flex;align-items:center;gap:4px;" title="Cliquer pour afficher / masquer le nom" data-i18n-title="tip_toggle_name">
+        <span style="font-weight:600;">⚡ <span data-i18n="lbl_last_download">Dernier téléchargement :</span></span>
+        <span id="last-dl-toggle-btn" onclick="toggleLastDlName()" style="cursor:pointer;padding:1px 6px;background:var(--bg-card);border:1px dashed var(--border-muted);border-radius:4px;color:var(--text-muted);font-size:10.5px;user-select:none;display:inline-flex;align-items:center;gap:4px;" title="Cliquer pour afficher / masquer le nom" data-i18n-title="tip_toggle_name">
           <span id="last-dl-toggle-icon">👁️</span>
           <span id="last-dl-toggle-text" data-i18n="lbl_show_last_dl">Afficher le nom</span>
         </span>
         <span id="last-dl-info-revealed" style="display:none;align-items:center;gap:6px;">
-          <span id="last-dl-name" style="font-weight:600;color:var(--text-bright);"></span>
+          <span id="last-dl-name" style="font-weight:600;color:var(--text-main);"></span>
           <span id="last-dl-details" style="color:var(--text-muted);"></span>
         </span>
       </div>
       <div>
-        <span style="color:var(--text-muted);margin-right:4px;" data-i18n="lbl_avg_speed">Vitesse moyenne :</span>
-        <span style="font-weight:800;color:#3fb950;font-size:13px;" id="last-dl-speed"></span>
+        <span style="margin-right:4px;" data-i18n="lbl_avg_speed">Vitesse moyenne :</span>
+        <span style="font-weight:600;color:var(--text-muted);font-size:11.5px;" id="last-dl-speed"></span>
       </div>
     </div>
 
@@ -197,14 +207,6 @@
         </div>
       </div>
 
-      <div id="queue-global-speeds" class="global-speed-indicator">
-        <span class="global-speed-pill cloud" id="pill-global-cloud" title="Débit global de débridage cloud AllDebrid" data-i18n-title="tip_global_cloud_speed">
-          ☁️ <span data-i18n="lbl_cloud_speed">Débridage&nbsp;:</span> <strong id="global-cloud-speed-val">0 Mo/s</strong>
-        </span>
-        <span class="global-speed-pill local" id="pill-global-local" title="Débit global de téléchargement local" data-i18n-title="tip_global_local_speed">
-          📥 <span data-i18n="lbl_local_speed">DL Local&nbsp;:</span> <strong id="global-local-speed-val">0 Mo/s</strong>
-        </span>
-      </div>
 
       <div class="queue-grouping-tools">
         <button type="button" class="btn-sec q-btn-compact" id="btn-force-sync" onclick="forceSyncQueue()" title="Forcer le rafraîchissement immédiat (Arr &amp; Débrideur)" data-i18n-title="tip_force_refresh">
@@ -2227,7 +2229,7 @@
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
 <script src="/static/js/i18n.js?v=2.19.30"></script>
-<script src="/static/js/queue.js?v=2.19.24"></script>
+<script src="/static/js/queue.js?v=2.19.25"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
