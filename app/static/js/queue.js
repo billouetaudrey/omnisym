@@ -224,7 +224,7 @@ function updateHeaderStatus(items, apiHealth) {
   const activeSym = activeItems.filter(t => t.transfer_mode !== 'download' && isItemDebrided(t));
 
   const totalCloudSpeed = (items || []).reduce((acc, it) => acc + (!isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.cloud_speed) || 0) : 0), 0);
-  const totalLocalSpeed = (items || []).reduce((acc, it) => acc + (isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.dlspeed) || 0) : 0), 0);
+  const totalLocalSpeed = (items || []).reduce((acc, it) => acc + (isItemDebrided(it) && !INACTIVE_SPEED_STATES.has(it.state) ? (Number(it.dlspeed) || 0) : 0), 0);
 
   const apiOk = Boolean(apiHealth && apiHealth.ok);
   const apiBaseLabel = (apiHealth && apiHealth.label) || (apiOk ? t('api_test_ok') : t('api_test_err'));
@@ -648,7 +648,7 @@ function renderGroupHeaderRow(groupId, groupIcon, groupTitle, count, badgeClass 
   let timeBadges = '';
   if (itemsList && itemsList.length > 0) {
     const isTransferGroup = groupId === 'downloading' || groupId === 'debriding' || (groupId.startsWith('mode_') && (groupId.includes('download') || groupId.includes('ddl'))) || (groupId.startsWith('cat_'));
-    const activeTransfers = itemsList.filter(it => it.state === 'copying' || (!isItemDebrided(it) && it.state === 'downloading') || (Number(it.dlspeed) || 0) > 0 || (Number(it.cloud_speed) || 0) > 0);
+    const activeTransfers = groupId === 'queued' ? [] : itemsList.filter(it => getActiveItemSpeed(it) > 0 || it.state === 'copying' || (!isItemDebrided(it) && it.state === 'downloading'));
 
     if (activeTransfers.length > 0) {
       const nowSec = Math.floor(Date.now() / 1000);
@@ -736,7 +736,7 @@ function renderQueueRow(item, checkedSet, groupId = '') {
   if (!isDebrided && (state === 'downloading' || state === 'queued')) {
     const spd = Number(item.cloud_speed) || 0;
     speedTag = `<span class="speed-tag cloud" title="${esc(t('tip_cloud_speed') || 'Débit de débridage cloud')}">☁️ ${formatSpeed(spd)}</span>`;
-  } else if (isDebrided && (state === 'copying' || (item.dlspeed && item.dlspeed > 0))) {
+  } else if (isDebrided && state === 'copying') {
     const spd = Number(item.dlspeed) || 0;
     speedTag = `<span class="speed-tag local" title="${esc(t('tip_local_speed') || 'Débit téléchargement local')}">📥 ${formatSpeed(spd)}</span>`;
   }
@@ -886,6 +886,12 @@ function copyId(txt) {
   if (navigator.clipboard) navigator.clipboard.writeText(txt);
 }
 
+const INACTIVE_SPEED_STATES = new Set(['queued', 'pausedDL', 'error', 'pausedUP', 'stalledUP', 'checkingDL', 'resolving']);
+function getActiveItemSpeed(it) {
+  if (!it || INACTIVE_SPEED_STATES.has(it.state)) return 0;
+  return isItemDebrided(it) ? (Number(it.dlspeed) || 0) : (Number(it.cloud_speed) || 0);
+}
+
 function formatSpeed(bytesPerSec) {
   if (!bytesPerSec || bytesPerSec <= 0) return currentLang === 'en' ? '0 MB/s' : '0 Mo/s';
   const mbs = bytesPerSec / (1024 * 1024);
@@ -962,7 +968,7 @@ function renderQueue(items) {
 
   // Calcul et mise à jour des débits globaux en temps réel
   const totalCloudSpeed = allItems.reduce((acc, it) => acc + (!isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.cloud_speed) || 0) : 0), 0);
-  const totalLocalSpeed = allItems.reduce((acc, it) => acc + (isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.dlspeed) || 0) : 0), 0);
+  const totalLocalSpeed = allItems.reduce((acc, it) => acc + (isItemDebrided(it) && !INACTIVE_SPEED_STATES.has(it.state) ? (Number(it.dlspeed) || 0) : 0), 0);
   window._omnisymHasActiveSpeed = (totalLocalSpeed > 0 || totalCloudSpeed > 0);
 
   const elCloud = document.getElementById('global-cloud-speed-val');
@@ -1036,7 +1042,7 @@ function renderQueue(items) {
     for (const [cat, catItems] of catMap.entries()) {
       const gId = 'cat_' + cat.replace(/[^a-zA-Z0-9_-]/g, '_');
       const gTitle = `${t('q_grp_cat_prefix') || 'Catégorie :'} ${cat}`;
-      const groupSpeed = catItems.reduce((sum, it) => sum + (isItemDebrided(it) ? (Number(it.dlspeed) || 0) : (Number(it.cloud_speed) || 0)), 0);
+      const groupSpeed = catItems.reduce((sum, it) => sum + getActiveItemSpeed(it), 0);
       html += renderGroupHeaderRow(gId, '📁', gTitle, catItems.length, 'run', groupSpeed, catItems);
       html += catItems.map(it => renderQueueRow(it, checkedSet, gId)).join('');
     }
@@ -1055,7 +1061,7 @@ function renderQueue(items) {
     for (const [mKey, mData] of Object.entries(modeMap)) {
       if (mData.items.length === 0) continue;
       const gId = 'mode_' + mKey;
-      const groupSpeed = mData.items.reduce((sum, it) => sum + (isItemDebrided(it) ? (Number(it.dlspeed) || 0) : (Number(it.cloud_speed) || 0)), 0);
+      const groupSpeed = mData.items.reduce((sum, it) => sum + getActiveItemSpeed(it), 0);
       html += renderGroupHeaderRow(gId, mData.icon, mData.title, mData.items.length, 'run', groupSpeed, mData.items);
       html += mData.items.map(it => renderQueueRow(it, checkedSet, gId)).join('');
     }
@@ -1090,7 +1096,7 @@ function renderQueue(items) {
       const list = groupBuckets[def.id] || [];
       if (list.length === 0) continue;
       const gTitle = t(def.labelKey) || def.defaultLabel;
-      const groupSpeed = list.reduce((sum, it) => sum + (isItemDebrided(it) ? (Number(it.dlspeed) || 0) : (Number(it.cloud_speed) || 0)), 0);
+      const groupSpeed = list.reduce((sum, it) => sum + getActiveItemSpeed(it), 0);
       html += renderGroupHeaderRow(def.id, def.icon, gTitle, list.length, def.badgeCls, groupSpeed, list);
       html += list.map(it => renderQueueRow(it, checkedSet, def.id)).join('');
     }
