@@ -24,7 +24,7 @@ from app.config import APP_VERSION, DEFAULT_SERVICES, DEFAULT_SETTINGS, GITHUB_U
 from app.providers import SUPPORTED_PROVIDERS, get_provider, normalize_provider_name
 from app.storage import get_auto_cpu_threshold, get_disk_usage_info
 from app.updater import check_for_updates, perform_update
-from app.state import (, get_ddl_download_dir, set_ddl_download_dir
+from app.state import (
     api_health,
     get_arr_instances,
     get_services_config,

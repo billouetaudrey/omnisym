@@ -19,6 +19,8 @@ from app.finder import (
 )
 from app.state import resolve_service, save_state, settings_db, state_lock, torrents_db
 
+from app.state import get_ddl_download_dir
+
 router = APIRouter(prefix="/api/finder", tags=["finder"])
 
 
@@ -269,9 +271,8 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                     info_hash = hashlib.sha1(raw_url.encode("utf-8")).hexdigest()
                     raw_fname = Path(raw_url.split("?")[0]).name or hint_name or "fichier_ddl"
                     clean_item_name = sanitize_filename(hint_name or raw_fname) or "fichier_ddl"
-                    ddl_cfg_dir = settings_db.get("ddl_download_dir")
-                    if ddl_cfg_dir and cat in ("direct", "torrent-direct", ""):
-                        ddl_save_dir = Path(ddl_cfg_dir)
+                    if cat in ("direct", "torrent-direct", "ddl", ""):
+                        ddl_save_dir = get_ddl_download_dir()
                     else:
                         ddl_save_dir = save_dir
 
