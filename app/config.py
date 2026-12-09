@@ -25,6 +25,7 @@ DEFAULT_SERVICES: Dict[str, Dict[str, str]] = {
     "whisparr": {"mode": "download", "subpath": "whisparr"},
     "prowlarr": {"mode": "symlink", "subpath": "prowlarr"},
     "torrent-direct": {"mode": "download", "subpath": "Torrent-Direct"},
+    "ddl": {"mode": "download", "subpath": "DDL"},
 }
 
 DEFAULT_ARR_INSTANCES: List[Dict[str, str]] = [

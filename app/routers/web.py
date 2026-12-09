@@ -24,7 +24,7 @@ from app.config import APP_VERSION, DEFAULT_SERVICES, DEFAULT_SETTINGS, GITHUB_U
 from app.providers import SUPPORTED_PROVIDERS, get_provider, normalize_provider_name
 from app.storage import get_auto_cpu_threshold, get_disk_usage_info
 from app.updater import check_for_updates, perform_update
-from app.state import (
+from app.state import (, get_ddl_download_dir, set_ddl_download_dir
     api_health,
     get_arr_instances,
     get_services_config,
@@ -402,13 +402,12 @@ async def api_upload_torrent(
         if ddl_destination and ddl_destination.strip():
             ddl_save_dir = Path(ddl_destination.strip())
         else:
-            custom_ddl_dir = settings_db.get("ddl_download_dir")
-            ddl_save_dir = Path(custom_ddl_dir) if custom_ddl_dir else save_dir
+            ddl_save_dir = get_ddl_download_dir()
         ddl_save_dir.mkdir(parents=True, exist_ok=True)
 
         if str(ddl_remember_default).lower() in ("true", "1", "on"):
             async with state_lock:
-                settings_db["ddl_download_dir"] = str(ddl_save_dir)
+                set_ddl_download_dir(ddl_save_dir)
                 save_state()
             logger.info(f"Nouveau dossier DDL par défaut retenu : {ddl_save_dir}")
 
@@ -611,8 +610,7 @@ async def api_upload_ddl(
     if destination and destination.strip():
         save_dir = Path(destination.strip())
     else:
-        custom_ddl_dir = settings_db.get("ddl_download_dir")
-        save_dir = Path(custom_ddl_dir) if custom_ddl_dir else configured_dir
+        save_dir = get_ddl_download_dir()
     save_dir.mkdir(parents=True, exist_ok=True)
 
     sub_mode = (subfolder_mode or settings_db.get("default_subfolder_mode", "none")).strip().lower()
@@ -624,7 +622,7 @@ async def api_upload_ddl(
 
     if str(remember_default).lower() in ("true", "1", "on"):
         async with state_lock:
-            settings_db["ddl_download_dir"] = str(save_dir)
+            set_ddl_download_dir(save_dir)
             save_state()
         logger.info(f"Nouveau dossier DDL par défaut retenu : {save_dir}")
 
@@ -809,8 +807,7 @@ async def pwa_share_target(
     if not added_name:
         urls = re.findall(r"(https?://[^\s\"'<>]+)", raw_text, re.IGNORECASE)
         if urls:
-            custom_ddl_dir = settings_db.get("ddl_download_dir")
-            ddl_save_dir = Path(custom_ddl_dir) if custom_ddl_dir else save_dir
+            ddl_save_dir = get_ddl_download_dir()
             ddl_save_dir.mkdir(parents=True, exist_ok=True)
             now_ts = int(time.time())
             for u in urls:
@@ -1060,7 +1057,7 @@ async def update_settings(
     system_resource_protection: Optional[str] = Form(None),
     throttle_cpu_threshold: int = Form(0),
     disk_free_threshold_gb: Optional[float] = Form(20.0),
-    ddl_download_dir: str = Form("/mnt/virtual/Medias/DL/DDL"),
+    ddl_download_dir: Optional[str] = Form(None),
     hide_last_download_name: Optional[str] = Form(None),
     check_updates_enabled: Optional[str] = Form(None),
     enable_queue_tab: Optional[str] = Form(None),
@@ -1228,7 +1225,10 @@ async def update_settings(
             settings_db["sonarr_api_key"] = sonarr_api_key.strip()
             settings_db["whisparr_url"] = whisparr_url.strip() or "http://127.0.0.1:6969"
             settings_db["whisparr_api_key"] = whisparr_api_key.strip()
-        settings_db["ddl_download_dir"] = ddl_download_dir.strip() or "/mnt/virtual/Medias/DL/DDL"
+        if ddl_download_dir and ddl_download_dir.strip():
+            set_ddl_download_dir(Path(ddl_download_dir.strip()))
+        else:
+            settings_db["ddl_download_dir"] = str(get_ddl_download_dir())
         clean_sub_mode = default_subfolder_mode.strip().lower()
         if clean_sub_mode not in ("none", "auto", "manual"):
             clean_sub_mode = "none"
@@ -1718,7 +1718,7 @@ async def web_dashboard(request: Request, saved: Optional[str] = None):
         .replace("__SONARR_API_KEY__", html.escape(s.get("sonarr_api_key", "")))
         .replace("__WHISPARR_URL__", html.escape(s.get("whisparr_url", "http://127.0.0.1:6969")))
         .replace("__WHISPARR_API_KEY__", html.escape(s.get("whisparr_api_key", "")))
-        .replace("__DDL_DOWNLOAD_DIR__", html.escape(str(s.get("ddl_download_dir", "/mnt/virtual/Medias/DL/DDL"))))
+        .replace("__DDL_DOWNLOAD_DIR__", html.escape(str(get_ddl_download_dir())))
         .replace("__DEFAULT_SUBFOLDER_MODE__", html.escape(str(s.get("default_subfolder_mode", "none"))))
         .replace("__DEFAULT_SUBFOLDER_CUSTOM__", html.escape(str(s.get("default_subfolder_custom", ""))))
         .replace("__SELECTED_SUBFOLDER_NONE__", "selected" if s.get("default_subfolder_mode", "none") == "none" else "")
