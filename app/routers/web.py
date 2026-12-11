@@ -1790,3 +1790,53 @@ async def reset_global_download_stats():
         }
         save_state()
     return {"ok": True}
+
+import os as _os
+from pathlib import Path as _Path
+from fastapi import Body as _Body, Query as _Query
+from fastapi.responses import JSONResponse as _JSONResponse
+
+
+@router.get("/api/fs/browse")
+async def api_fs_browse(path: str = _Query("")):
+    dl_base = str(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL")
+    sym_base = str(settings_db.get("symlinks_base_dir") or "/mnt/virtual/Medias")
+    raw = (path or "").strip()
+    target = _Path(raw) if raw else _Path(dl_base)
+    if not target.exists() or not target.is_dir():
+        for cand in (target.parent, _Path(dl_base), _Path(sym_base), _Path("/mnt"), _Path("/")):
+            if cand.exists() and cand.is_dir():
+                target = cand
+                break
+    target = target.resolve()
+    dirs = []
+    try:
+        for entry in sorted(_os.scandir(target), key=lambda e: e.name.lower()):
+            if entry.is_dir() and not entry.name.startswith("."):
+                dirs.append({"name": entry.name, "path": str(_Path(entry.path))})
+    except PermissionError:
+        pass
+    parent = str(target.parent) if target != target.parent else None
+    roots = []
+    for label, p in [("DL", dl_base), ("Symlinks", sym_base), ("Medias", "/mnt/virtual/Medias"), ("/mnt", "/mnt")]:
+        if p and _Path(p).exists() and all(r["path"] != str(_Path(p).resolve()) for r in roots):
+            roots.append({"label": label, "path": str(_Path(p).resolve())})
+    return {
+        "current": str(target),
+        "parent": parent,
+        "dirs": dirs,
+        "roots": roots,
+        "dl_base": str(_Path(dl_base).resolve()) if _Path(dl_base).exists() else dl_base,
+        "sym_base": str(_Path(sym_base).resolve()) if _Path(sym_base).exists() else sym_base,
+    }
+
+
+@router.post("/api/fs/mkdir")
+async def api_fs_mkdir(payload: dict = _Body(...)):
+    parent = _Path(str(payload.get("parent") or "")).resolve()
+    name = str(payload.get("name") or "").strip().replace("/", "_")
+    if not name or name in (".", "..") or not parent.is_dir():
+        return _JSONResponse({"ok": False, "error": "Dossier invalide"}, status_code=400)
+    new_dir = parent / name
+    new_dir.mkdir(parents=True, exist_ok=True)
+    return {"ok": True, "path": str(new_dir)}
