@@ -1812,7 +1812,7 @@ async def api_fs_browse(path: str = _Query("")):
     dirs = []
     try:
         for entry in sorted(_os.scandir(target), key=lambda e: e.name.lower()):
-            if entry.is_dir() and not entry.name.startswith("."):
+            if entry.is_dir():
                 dirs.append({"name": entry.name, "path": str(_Path(entry.path))})
     except PermissionError:
         pass
