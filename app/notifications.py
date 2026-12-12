@@ -462,7 +462,7 @@ class TelegramNotifier:
                     out.append(it.strip())
             if out:
                 return out
-        return ["torrent-direct", "radarr", "sonarr"]
+        return []
 
     async def _prompt_tg_service(self, chat_id: str) -> None:
         svcs = list(self._get_tg_service_names())

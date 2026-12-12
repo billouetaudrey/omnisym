@@ -1131,8 +1131,6 @@ async def update_settings(
                     "mode": "download" if s_mode == "download" else "symlink",
                     "subpath": raw_sub or clean_name,
                 }
-    if not new_services:
-        new_services = {k: dict(v) for k, v in DEFAULT_SERVICES.items()}
 
     new_arr_instances: List[Dict[str, str]] = []
     if arr_types and arr_names:

@@ -21,40 +21,14 @@ api_health: Dict[str, Any] = {
 
 def get_services_config() -> Dict[str, Dict[str, str]]:
     svcs = settings_db.get("services")
-    if not isinstance(svcs, dict) or not svcs:
+    if not isinstance(svcs, dict):
         old_modes = settings_db.get("service_modes")
         if isinstance(old_modes, dict) and old_modes:
             settings_db["services"] = {
                 k: {"mode": v, "subpath": k} for k, v in old_modes.items()
             }
         else:
-            settings_db["services"] = {k: dict(v) for k, v in DEFAULT_SERVICES.items()}
-    if not settings_db.get("_ddl_service_migrated"):
-        if not any(k.lower() == "ddl" for k in settings_db["services"]):
-            old_ddl = str(settings_db.get("ddl_download_dir") or "").strip()
-            base = Path(str(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL"))
-            subpath = "DDL"
-            if old_ddl:
-                try:
-                    rel = Path(old_ddl).relative_to(base)
-                    subpath = str(rel) if str(rel) != "." else old_ddl
-                except ValueError:
-                    subpath = old_ddl
-            settings_db["services"]["ddl"] = {"mode": "download", "subpath": subpath}
-        settings_db["_ddl_service_migrated"] = True
-    if not settings_db.get("_ddl_svc_init"):
-        if not any(k.lower() == "ddl" for k in settings_db["services"]):
-            old_d = str(settings_db.get("ddl_download_dir") or "").strip()
-            base = Path(str(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL"))
-            sub = "DDL"
-            if old_d:
-                try:
-                    rel = Path(old_d).relative_to(base)
-                    sub = str(rel) if str(rel) != "." else old_d
-                except ValueError:
-                    sub = old_d
-            settings_db["services"]["ddl"] = {"mode": "download", "subpath": sub}
-        settings_db["_ddl_svc_init"] = True
+            settings_db["services"] = {}
     return settings_db["services"]
 
 
@@ -200,7 +174,7 @@ def load_state() -> None:
             saved_settings = data.get("settings", {})
             for k, v in DEFAULT_SETTINGS.items():
                 if k == "services":
-                    if isinstance(saved_settings.get("services"), dict) and saved_settings["services"]:
+                    if isinstance(saved_settings.get("services"), dict):
                         settings_db["services"] = {
                             sk: {
                                 "mode": "download" if sv.get("mode") == "download" else "symlink",
@@ -209,17 +183,13 @@ def load_state() -> None:
                             for sk, sv in saved_settings["services"].items()
                             if isinstance(sv, dict)
                         }
-                        if "torrent-direct" not in settings_db["services"] and "direct" not in settings_db["services"]:
-                            settings_db["services"]["torrent-direct"] = dict(DEFAULT_SERVICES["torrent-direct"])
                     elif isinstance(saved_settings.get("service_modes"), dict) and saved_settings["service_modes"]:
                         settings_db["services"] = {
                             sk: {"mode": sm, "subpath": sk}
                             for sk, sm in saved_settings["service_modes"].items()
                         }
-                        if "torrent-direct" not in settings_db["services"] and "direct" not in settings_db["services"]:
-                            settings_db["services"]["torrent-direct"] = dict(DEFAULT_SERVICES["torrent-direct"])
                     else:
-                        settings_db["services"] = {k2: dict(v2) for k2, v2 in DEFAULT_SERVICES.items()}
+                        settings_db["services"] = {}
                 elif k == "arr_instances":
                     if isinstance(saved_settings.get("arr_instances"), list):
                         settings_db["arr_instances"] = [

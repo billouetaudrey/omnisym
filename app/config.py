@@ -19,14 +19,7 @@ APP_VERSION = "2.19.22"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
-DEFAULT_SERVICES: Dict[str, Dict[str, str]] = {
-    "tv-sonarr": {"mode": "symlink", "subpath": "tv-sonarr"},
-    "radarr": {"mode": "symlink", "subpath": "radarr"},
-    "whisparr": {"mode": "download", "subpath": "whisparr"},
-    "prowlarr": {"mode": "symlink", "subpath": "prowlarr"},
-    "torrent-direct": {"mode": "download", "subpath": "Torrent-Direct"},
-    "ddl": {"mode": "download", "subpath": "DDL"},
-}
+DEFAULT_SERVICES: Dict[str, Dict[str, str]] = {}
 
 DEFAULT_ARR_INSTANCES: List[Dict[str, str]] = [
     {

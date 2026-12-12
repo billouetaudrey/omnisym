@@ -132,7 +132,7 @@ function openOnboarding(force = false) {
       addObServiceRow('tv-sonarr', 'symlink', 'tv-sonarr');
       addObServiceRow('radarr', 'symlink', 'radarr');
       addObServiceRow('tv-whisparr', 'download', 'tv-whisparr');
-      addObServiceRow('torrent-direct', 'download', 'Torrent-Direct');
+      // addObServiceRow('torrent-direct', 'download', 'Torrent-Direct');
     }
   }
 
