@@ -1944,3 +1944,22 @@ async function forceSyncQueue() {
     }, 2500);
   }
 }
+
+function syncDelModeRadios(mode) {
+  const f = document.getElementById('opt-del-files');
+  const a = document.getElementById('opt-del-ad');
+  if (f) f.checked = (mode === 'local' || mode === 'both');
+  if (a) a.checked = (mode === 'magnet' || mode === 'both');
+}
+window.addEventListener('DOMContentLoaded', () => {
+  const m = document.getElementById('del-modal');
+  if (!m) return;
+  new MutationObserver(() => {
+    const f = document.getElementById('opt-del-files');
+    const a = document.getElementById('opt-del-ad');
+    const mode = (!f?.checked && a?.checked) ? 'magnet' : (f?.checked && !a?.checked) ? 'local' : 'both';
+    const r = document.getElementById('opt-del-mode-' + mode);
+    if (r) r.checked = true;
+    syncDelModeRadios(mode);
+  }).observe(m, { attributes: true, attributeFilter: ['class', 'style'] });
+});

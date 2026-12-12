@@ -1824,13 +1824,21 @@
   <div class="modal">
     <h3 data-i18n="modal_title">Options de suppression</h3>
     <p id="del-modal-desc" style="color:#8b949e;font-size:13px;margin:0 0 14px 0;"></p>
-    <div class="chk-line">
+    <div style="display:none;">
       <input type="checkbox" id="opt-del-files" __CHECKED_AUTO__>
-      <label for="opt-del-files" data-i18n="opt_del_files">Supprimer aussi les fichiers / liens symboliques locaux</label>
+      <input type="checkbox" id="opt-del-ad" __CHECKED_DEL__>
     </div>
     <div class="chk-line">
-      <input type="checkbox" id="opt-del-ad" __CHECKED_DEL__>
-      <label for="opt-del-ad" data-i18n="opt_del_ad">Supprimer aussi le magnet sur AllDebrid</label>
+      <input type="radio" name="opt-del-mode" id="opt-del-mode-magnet" value="magnet" onchange="syncDelModeRadios(this.value)">
+      <label for="opt-del-mode-magnet">Supprimer uniquement le magnet</label>
+    </div>
+    <div class="chk-line">
+      <input type="radio" name="opt-del-mode" id="opt-del-mode-local" value="local" onchange="syncDelModeRadios(this.value)">
+      <label for="opt-del-mode-local">Supprimer uniquement le fichier local</label>
+    </div>
+    <div class="chk-line">
+      <input type="radio" name="opt-del-mode" id="opt-del-mode-both" value="both" checked onchange="syncDelModeRadios(this.value)">
+      <label for="opt-del-mode-both">Supprimer les deux</label>
     </div>
     <div class="chk-line" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border-muted);">
       <input type="checkbox" id="opt-del-remember">
@@ -2243,7 +2251,7 @@
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
 <script src="/static/js/i18n.js?v=2.19.33"></script>
-<script src="/static/js/queue.js?v=2.19.33"></script>
+<script src="/static/js/queue.js?v=2.19.34"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
