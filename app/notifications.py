@@ -394,6 +394,88 @@ class TelegramNotifier:
         reply_markup = self._build_dead_links_keyboard(alert_id, scanner_url, include_actions=True)
         await self.send_message(text, reply_markup=reply_markup)
 
+    async def _prompt_tg_service(self) -> None:
+        from app.state import get_services_config
+        svcs = list(get_services_config().keys())
+        rows, row = [], []
+        for s in svcs:
+            row.append({"text": f"📂 {s}", "callback_data": f"tgdl:svc:{s}"})
+            if len(row) == 2:
+                rows.append(row)
+                row = []
+        if row:
+            rows.append(row)
+        rows.append([{"text": "❌ Annuler", "callback_data": "tgdl:cancel"}])
+        cmds = "\n".join(f"• <code>/service {html.escape(s)}</code>" for s in svcs)
+        await self.send_message(
+            "📂 <b>Choisis le service de destination :</b>\n"
+            "Appuie sur un bouton ou réponds avec :\n" + cmds,
+            reply_markup={"inline_keyboard": rows},
+        )
+
+    async def handle_tgdl_message(self, client: httpx.AsyncClient, bot_token: str, chat_id: str, text: str, doc: Any) -> bool:
+        sessions = getattr(self, "_tg_dl_sessions", None)
+        if sessions is None:
+            self._tg_dl_sessions = sessions = {}
+        sess = sessions.get(chat_id)
+        parts = text.split(None, 1) if text else []
+        cmd = parts[0].split("@")[0].lower() if parts else ""
+        arg = parts[1].strip() if len(parts) > 1 else ""
+
+        if cmd in ("/cancel", "/annuler"):
+            sessions.pop(chat_id, None)
+            await self.send_message("❌ Opération annulée.")
+            return True
+
+        if cmd == "/dl":
+            mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", arg, re.I)
+            urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", arg, re.I) if not u.lower().endswith(".torrent")]
+            if mags or urls:
+                sessions[chat_id] = {"step": "awaiting_service", "magnets": mags, "urls": urls}
+                await self._prompt_tg_service()
+            else:
+                sessions[chat_id] = {"step": "awaiting_link"}
+                await self.send_message("🔗 <b>Quel lien veux-tu télécharger ?</b>\nEnvoie l'URL DDL, le <code>magnet:?</code> ou un <code>.torrent</code> (ou /annuler).")
+            return True
+
+        if cmd == "/service":
+            if not sess or sess.get("step") != "awaiting_service":
+                await self.send_message("⚠️ Aucun lien en attente. Envoie d'abord <code>/dl &lt;lien&gt;</code>.")
+                return True
+            if not arg:
+                await self._prompt_tg_service()
+                return True
+            from app.state import get_services_config
+            svcs = list(get_services_config().keys())
+            matched = next((s for s in svcs if s.lower() == arg.lower()), None)
+            if not matched:
+                opts = ", ".join(f"<code>{html.escape(s)}</code>" for s in svcs)
+                await self.send_message(f"❌ Service inconnu : <code>{html.escape(arg)}</code>\nDisponibles : {opts}")
+                return True
+            sessions.pop(chat_id, None)
+            await self._execute_tg_download(client, matched, sess)
+            return True
+
+        if sess and sess.get("step") == "awaiting_link":
+            if doc and doc.get("file_name", "").lower().endswith(".torrent"):
+                fi = await client.get(f"https://api.telegram.org/bot{bot_token}/getFile?file_id={doc.get('file_id')}")
+                if fi.status_code == 200:
+                    fp = fi.json().get("result", {}).get("file_path")
+                    dl = await client.get(f"https://api.telegram.org/file/bot{bot_token}/{fp}")
+                    if dl.status_code == 200:
+                        sessions[chat_id] = {"step": "awaiting_service", "torrent": (doc.get("file_name"), dl.content)}
+                        await self._prompt_tg_service()
+                        return True
+            mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", text, re.I)
+            urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", text, re.I) if not u.lower().endswith(".torrent")]
+            if mags or urls:
+                sessions[chat_id] = {"step": "awaiting_service", "magnets": mags, "urls": urls}
+                await self._prompt_tg_service()
+            else:
+                await self.send_message("⚠️ Aucun lien valide détecté. Envoie une URL, un <code>magnet:?</code> ou /annuler.")
+            return True
+        return False
+
     async def handle_callback_query(
         self,
         bot_token: str,
