@@ -422,6 +422,31 @@ class TelegramNotifier:
         cmd = parts[0].split("@")[0].lower() if parts else ""
         arg = parts[1].strip() if len(parts) > 1 else ""
 
+        if cmd in ("/help", "/aide", "/start"):
+            from app.state import get_services_config
+            svcs = ", ".join(f"<code>{html.escape(s)}</code>" for s in get_services_config().keys())
+            await self.send_message(
+                "🤖 <b>OmniSym — Commandes Telegram</b>\n\n"
+                "• <code>/dl &lt;lien&gt;</code> — Prépare un lien (DDL ou magnet) et demande le service\n"
+                "• <code>/dl</code> — Mode interactif (envoie ensuite le lien ou un <code>.torrent</code>)\n"
+                "• <code>/service &lt;nom&gt;</code> — Choisit le service de destination\n"
+                "• <code>/services</code> — Liste les services et leurs dossiers\n"
+                "• <code>/annuler</code> — Annule l'action en cours\n"
+                "• <code>/help</code> — Affiche cette aide\n\n"
+                f"📂 <b>Services actifs :</b> {svcs or 'Aucun'}\n"
+                "💡 <i>Un lien ou .torrent envoyé seul sans commande part directement dans <code>torrent-direct</code>.</i>"
+            )
+            return True
+
+        if cmd == "/services":
+            from app.state import get_services_config
+            lines = []
+            for s in get_services_config().keys():
+                m, d = resolve_service(s)
+                lines.append(f"• <code>{html.escape(s)}</code> ({m}) → <code>{html.escape(str(d))}</code>")
+            await self.send_message("📂 <b>Services OmniSym :</b>\n\n" + ("\n".join(lines) if lines else "Aucun service configuré."))
+            return True
+
         if cmd in ("/cancel", "/annuler"):
             sessions.pop(chat_id, None)
             await self.send_message("❌ Opération annulée.")
