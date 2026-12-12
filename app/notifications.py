@@ -422,23 +422,50 @@ class TelegramNotifier:
                 return True
             if cfg_chat_id.startswith("-"):
                 try:
-                    r = await self._get_client().get(
-                        f"https://api.telegram.org/bot{bot_token}/getChatMember",
-                        params={"chat_id": cfg_chat_id, "user_id": sender_user_id},
-                    )
+                    async with httpx.AsyncClient(timeout=10.0) as c:
+                        r = await c.get(
+                            f"https://api.telegram.org/bot{bot_token}/getChatMember",
+                            params={"chat_id": cfg_chat_id, "user_id": sender_user_id},
+                        )
+                    logger.info(f"Telegram getChatMember({sender_user_id}) -> {r.status_code}: {r.text[:160]}")
                     if r.status_code == 200 and r.json().get("result", {}).get("status") in ("creator", "administrator", "member", "restricted"):
                         auth.add(sender_user_id)
                         async with state_lock:
                             settings_db["telegram_owner_id"] = sender_user_id
                             save_state()
                         return True
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning(f"Erreur Telegram getChatMember: {exc}")
+        logger.info(f"Message Telegram ignoré (chat={sender_chat_id}, type={chat_type}, user={sender_user_id})")
         return False
 
+    def _get_tg_service_names(self) -> List[str]:
+        try:
+            import app.state as _st
+            if hasattr(_st, "get_services_config"):
+                cfg = _st.get_services_config()
+                if isinstance(cfg, dict):
+                    return list(cfg.keys())
+        except Exception:
+            pass
+        svcs = settings_db.get("services")
+        if isinstance(svcs, dict):
+            return list(svcs.keys())
+        if isinstance(svcs, list):
+            out = []
+            for it in svcs:
+                if isinstance(it, dict):
+                    n = str(it.get("name") or it.get("category") or it.get("id") or "").strip()
+                    if n:
+                        out.append(n)
+                elif isinstance(it, str) and it.strip():
+                    out.append(it.strip())
+            if out:
+                return out
+        return ["torrent-direct", "radarr", "sonarr"]
+
     async def _prompt_tg_service(self, chat_id: str) -> None:
-        from app.state import get_services_config
-        svcs = list(get_services_config().keys())
+        svcs = list(self._get_tg_service_names())
         rows, row = [], []
         for s in svcs:
             row.append({"text": f"📂 {s}", "callback_data": f"tgdl:svc:{s}"})
@@ -465,8 +492,7 @@ class TelegramNotifier:
         arg = parts[1].strip() if len(parts) > 1 else ""
 
         if cmd in ("/help", "/aide", "/start"):
-            from app.state import get_services_config
-            svcs = ", ".join(f"<code>{html.escape(s)}</code>" for s in get_services_config().keys())
+            svcs = ", ".join(f"<code>{html.escape(s)}</code>" for s in self._get_tg_service_names())
             await self.send_to_chat(
                 chat_id,
                 "🤖 <b>OmniSym — Commandes Telegram</b>\n\n"
@@ -482,8 +508,7 @@ class TelegramNotifier:
             return True
 
         if cmd == "/services":
-            from app.state import get_services_config
-            lines = [f"• <code>{html.escape(s)}</code> ({m}) → <code>{html.escape(str(d))}</code>" for s in get_services_config().keys() for m, d in [resolve_service(s)]]
+            lines = [f"• <code>{html.escape(s)}</code> ({m}) → <code>{html.escape(str(d))}</code>" for s in self._get_tg_service_names() for m, d in [resolve_service(s)]]
             await self.send_to_chat(chat_id, "📂 <b>Services OmniSym :</b>\n\n" + ("\n".join(lines) if lines else "Aucun service configuré."))
             return True
 
@@ -510,8 +535,7 @@ class TelegramNotifier:
             if not arg:
                 await self._prompt_tg_service(chat_id)
                 return True
-            from app.state import get_services_config
-            svcs = list(get_services_config().keys())
+            svcs = list(self._get_tg_service_names())
             matched = next((s for s in svcs if s.lower() == arg.lower()), None)
             if not matched:
                 opts = ", ".join(f"<code>{html.escape(s)}</code>" for s in svcs)
@@ -1217,10 +1241,11 @@ async def run_telegram_listener() -> None:
                                 except Exception as exc:
                                     await notifier.send_to_chat(sender_chat_id, f"❌ <b>Erreur ajout DDL :</b> <code>{html.escape(str(exc))}</code>")
                 else:
+                    logger.warning(f"Erreur HTTP getUpdates Telegram ({resp.status_code}): {resp.text[:200]}")
                     await asyncio.sleep(5)
         except asyncio.CancelledError:
             logger.info("Arrêt de l'écouteur Telegram.")
             break
         except Exception as e:
-            logger.debug(f"Erreur getUpdates Telegram: {e}")
+            logger.error(f"Erreur listener Telegram: {e}", exc_info=True)
             await asyncio.sleep(6)
