@@ -1113,6 +1113,8 @@ async def run_telegram_listener() -> None:
                             continue
 
                         text = str(msg.get("text") or msg.get("caption") or "").strip()
+                        if text:
+                            logger.info(f"Telegram msg reçu (chat={sender_chat_id}): {text[:40]}")
                         doc = msg.get("document")
 
                         cat = "torrent-direct"
