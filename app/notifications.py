@@ -664,6 +664,9 @@ class TelegramNotifier:
 
         data = str(cb.get("data") or "").strip()
         msg_id = cb_msg.get("message_id")
+        if data.startswith("tgdl:"):
+            await self._handle_tgdl_callback(bot_token, sender_chat_id, cb_id, msg_id, data)
+            return
         if not data.startswith("dl:"):
             await self.answer_callback_query(bot_token, cb_id)
             return
@@ -1116,6 +1119,8 @@ async def run_telegram_listener() -> None:
                         if text:
                             logger.info(f"Telegram msg reçu (chat={sender_chat_id}): {text[:40]}")
                         doc = msg.get("document")
+                        if await notifier.handle_tgdl_message(client, bot_token, sender_chat_id, text, doc):
+                            continue
 
                         cat = "torrent-direct"
                         cfg_mode, configured_dir = resolve_service(cat)
