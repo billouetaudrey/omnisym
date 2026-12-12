@@ -158,11 +158,11 @@ class TelegramNotifier:
         parse_mode: str = "HTML",
         disable_web_page_preview: bool = True,
         reply_markup: Optional[Dict[str, Any]] = None,
+        target_chat_id: Optional[str] = None,
     ) -> bool:
-        """Modifie un message Telegram existant (idéal pour la barre de progression ou les actions inline)."""
         enabled = settings_db.get("telegram_enabled", False)
         bot_token = str(settings_db.get("telegram_bot_token", "")).strip()
-        chat_id = str(settings_db.get("telegram_chat_id", "")).strip()
+        chat_id = str(target_chat_id or settings_db.get("telegram_chat_id", "")).strip()
 
         if not enabled or not bot_token or not chat_id or not message_id:
             return False
@@ -394,7 +394,49 @@ class TelegramNotifier:
         reply_markup = self._build_dead_links_keyboard(alert_id, scanner_url, include_actions=True)
         await self.send_message(text, reply_markup=reply_markup)
 
-    async def _prompt_tg_service(self) -> None:
+    async def send_to_chat(self, target_chat_id: str, text: str, reply_markup: Optional[Dict[str, Any]] = None) -> bool:
+        bot_token = str(settings_db.get("telegram_bot_token", "")).strip()
+        cid = str(target_chat_id or settings_db.get("telegram_chat_id", "")).strip()
+        if not settings_db.get("telegram_enabled", False) or not bot_token or not cid:
+            return False
+        return await self._dispatch(bot_token, cid, text, reply_markup=reply_markup)
+
+    async def _is_authorized_tg_sender(self, bot_token: str, cfg_chat_id: str, sender_chat_id: str, sender_user_id: str, chat_type: str = "") -> bool:
+        if not cfg_chat_id:
+            return False
+        auth = getattr(self, "_auth_tg_users", None)
+        if auth is None:
+            self._auth_tg_users = auth = set()
+        owner = str(settings_db.get("telegram_owner_id") or "").strip()
+        if owner:
+            auth.add(owner)
+        if sender_chat_id == cfg_chat_id:
+            if sender_user_id and sender_user_id not in auth:
+                auth.add(sender_user_id)
+                async with state_lock:
+                    settings_db["telegram_owner_id"] = sender_user_id
+                    save_state()
+            return True
+        if chat_type == "private" and sender_user_id:
+            if sender_user_id in auth:
+                return True
+            if cfg_chat_id.startswith("-"):
+                try:
+                    r = await self._get_client().get(
+                        f"https://api.telegram.org/bot{bot_token}/getChatMember",
+                        params={"chat_id": cfg_chat_id, "user_id": sender_user_id},
+                    )
+                    if r.status_code == 200 and r.json().get("result", {}).get("status") in ("creator", "administrator", "member", "restricted"):
+                        auth.add(sender_user_id)
+                        async with state_lock:
+                            settings_db["telegram_owner_id"] = sender_user_id
+                            save_state()
+                        return True
+                except Exception:
+                    pass
+        return False
+
+    async def _prompt_tg_service(self, chat_id: str) -> None:
         from app.state import get_services_config
         svcs = list(get_services_config().keys())
         rows, row = [], []
@@ -407,9 +449,9 @@ class TelegramNotifier:
             rows.append(row)
         rows.append([{"text": "❌ Annuler", "callback_data": "tgdl:cancel"}])
         cmds = "\n".join(f"• <code>/service {html.escape(s)}</code>" for s in svcs)
-        await self.send_message(
-            "📂 <b>Choisis le service de destination :</b>\n"
-            "Appuie sur un bouton ou réponds avec :\n" + cmds,
+        await self.send_to_chat(
+            chat_id,
+            "📂 <b>Choisis le service de destination :</b>\nAppuie sur un bouton ou réponds avec :\n" + cmds,
             reply_markup={"inline_keyboard": rows},
         )
 
@@ -425,7 +467,8 @@ class TelegramNotifier:
         if cmd in ("/help", "/aide", "/start"):
             from app.state import get_services_config
             svcs = ", ".join(f"<code>{html.escape(s)}</code>" for s in get_services_config().keys())
-            await self.send_message(
+            await self.send_to_chat(
+                chat_id,
                 "🤖 <b>OmniSym — Commandes Telegram</b>\n\n"
                 "• <code>/dl &lt;lien&gt;</code> — Prépare un lien (DDL ou magnet) et demande le service\n"
                 "• <code>/dl</code> — Mode interactif (envoie ensuite le lien ou un <code>.torrent</code>)\n"
@@ -434,22 +477,19 @@ class TelegramNotifier:
                 "• <code>/annuler</code> — Annule l'action en cours\n"
                 "• <code>/help</code> — Affiche cette aide\n\n"
                 f"📂 <b>Services actifs :</b> {svcs or 'Aucun'}\n"
-                "💡 <i>Un lien ou .torrent envoyé seul sans commande part directement dans <code>torrent-direct</code>.</i>"
+                "💡 <i>Un lien ou .torrent envoyé seul sans commande part directement dans <code>torrent-direct</code>.</i>",
             )
             return True
 
         if cmd == "/services":
             from app.state import get_services_config
-            lines = []
-            for s in get_services_config().keys():
-                m, d = resolve_service(s)
-                lines.append(f"• <code>{html.escape(s)}</code> ({m}) → <code>{html.escape(str(d))}</code>")
-            await self.send_message("📂 <b>Services OmniSym :</b>\n\n" + ("\n".join(lines) if lines else "Aucun service configuré."))
+            lines = [f"• <code>{html.escape(s)}</code> ({m}) → <code>{html.escape(str(d))}</code>" for s in get_services_config().keys() for m, d in [resolve_service(s)]]
+            await self.send_to_chat(chat_id, "📂 <b>Services OmniSym :</b>\n\n" + ("\n".join(lines) if lines else "Aucun service configuré."))
             return True
 
         if cmd in ("/cancel", "/annuler"):
             sessions.pop(chat_id, None)
-            await self.send_message("❌ Opération annulée.")
+            await self.send_to_chat(chat_id, "❌ Opération annulée.")
             return True
 
         if cmd == "/dl":
@@ -457,28 +497,28 @@ class TelegramNotifier:
             urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", arg, re.I) if not u.lower().endswith(".torrent")]
             if mags or urls:
                 sessions[chat_id] = {"step": "awaiting_service", "magnets": mags, "urls": urls}
-                await self._prompt_tg_service()
+                await self._prompt_tg_service(chat_id)
             else:
                 sessions[chat_id] = {"step": "awaiting_link"}
-                await self.send_message("🔗 <b>Quel lien veux-tu télécharger ?</b>\nEnvoie l'URL DDL, le <code>magnet:?</code> ou un <code>.torrent</code> (ou /annuler).")
+                await self.send_to_chat(chat_id, "🔗 <b>Quel lien veux-tu télécharger ?</b>\nEnvoie l'URL DDL, le <code>magnet:?</code> ou un <code>.torrent</code> (ou /annuler).")
             return True
 
         if cmd == "/service":
             if not sess or sess.get("step") != "awaiting_service":
-                await self.send_message("⚠️ Aucun lien en attente. Envoie d'abord <code>/dl &lt;lien&gt;</code>.")
+                await self.send_to_chat(chat_id, "⚠️ Aucun lien en attente. Envoie d'abord <code>/dl &lt;lien&gt;</code>.")
                 return True
             if not arg:
-                await self._prompt_tg_service()
+                await self._prompt_tg_service(chat_id)
                 return True
             from app.state import get_services_config
             svcs = list(get_services_config().keys())
             matched = next((s for s in svcs if s.lower() == arg.lower()), None)
             if not matched:
                 opts = ", ".join(f"<code>{html.escape(s)}</code>" for s in svcs)
-                await self.send_message(f"❌ Service inconnu : <code>{html.escape(arg)}</code>\nDisponibles : {opts}")
+                await self.send_to_chat(chat_id, f"❌ Service inconnu : <code>{html.escape(arg)}</code>\nDisponibles : {opts}")
                 return True
             sessions.pop(chat_id, None)
-            await self._execute_tg_download(client, matched, sess)
+            await self._execute_tg_download(client, chat_id, matched, sess)
             return True
 
         if sess and sess.get("step") == "awaiting_link":
@@ -489,17 +529,100 @@ class TelegramNotifier:
                     dl = await client.get(f"https://api.telegram.org/file/bot{bot_token}/{fp}")
                     if dl.status_code == 200:
                         sessions[chat_id] = {"step": "awaiting_service", "torrent": (doc.get("file_name"), dl.content)}
-                        await self._prompt_tg_service()
+                        await self._prompt_tg_service(chat_id)
                         return True
             mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", text, re.I)
             urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", text, re.I) if not u.lower().endswith(".torrent")]
             if mags or urls:
                 sessions[chat_id] = {"step": "awaiting_service", "magnets": mags, "urls": urls}
-                await self._prompt_tg_service()
+                await self._prompt_tg_service(chat_id)
             else:
-                await self.send_message("⚠️ Aucun lien valide détecté. Envoie une URL, un <code>magnet:?</code> ou /annuler.")
+                await self.send_to_chat(chat_id, "⚠️ Aucun lien valide détecté. Envoie une URL, un <code>magnet:?</code> ou /annuler.")
             return True
         return False
+
+    async def _handle_tgdl_callback(self, bot_token: str, chat_id: str, cb_id: str, msg_id: Any, data: str) -> None:
+        sessions = getattr(self, "_tg_dl_sessions", {})
+        if data == "tgdl:cancel":
+            sessions.pop(chat_id, None)
+            await self.answer_callback_query(bot_token, cb_id, "Annulé")
+            if msg_id:
+                await self.edit_message(int(msg_id), "❌ Téléchargement annulé.", reply_markup={"inline_keyboard": []}, target_chat_id=chat_id)
+            return
+        if data.startswith("tgdl:svc:"):
+            svc = data.split(":", 2)[2]
+            sess = sessions.pop(chat_id, None)
+            if not sess:
+                await self.answer_callback_query(bot_token, cb_id, "Session expirée, renvoyez /dl.")
+                return
+            await self.answer_callback_query(bot_token, cb_id, f"Lancement sur {svc}...")
+            if msg_id:
+                await self.edit_message(int(msg_id), f"⏳ Lancement sur <b>{html.escape(svc)}</b>...", reply_markup={"inline_keyboard": []}, target_chat_id=chat_id)
+            await self._execute_tg_download(self._get_client(), chat_id, svc, sess)
+
+    async def _execute_tg_download(self, client: httpx.AsyncClient, chat_id: str, cat: str, sess: Dict[str, Any]) -> None:
+        cfg_mode, configured_dir = resolve_service(cat)
+        configured_dir.mkdir(parents=True, exist_ok=True)
+        if sess.get("torrent"):
+            fname, raw_bytes = sess["torrent"]
+            info_hash, parsed_name = parse_torrent_bytes(raw_bytes)
+            ad_data = await alldebrid_upload_file(client, fname, raw_bytes)
+            ad_id = int(ad_data["id"]) if str(ad_data.get("id")).isdigit() else ad_data.get("id")
+            ad_name = ad_data.get("name") or parsed_name
+            info_hash = str(ad_data.get("hash") or info_hash).strip().lower()
+            async with state_lock:
+                torrents_db[info_hash] = {
+                    "hash": info_hash, "ad_id": ad_id, "name": ad_name, "magnet_uri": "",
+                    "category": cat, "transfer_mode": cfg_mode, "save_path": str(configured_dir),
+                    "content_path": str(configured_dir / sanitize_filename(ad_name)),
+                    "linked_paths": [], "size": int(ad_data.get("size") or 0), "progress": 0.0,
+                    "state": "downloading", "added_on": int(time.time()), "completion_on": -1,
+                    "deleted_on_ad": False, "error_msg": "", "is_debrided": bool(ad_data.get("ready")),
+                    "debrid_cached": bool(ad_data.get("ready")), "seeders": 0,
+                    "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
+                }
+                save_state()
+            await self.send_to_chat(chat_id, f"⚡ <b>.torrent lancé ({html.escape(cat)}) !</b>\n• <code>{html.escape(ad_name)}</code>")
+        for mag in sess.get("magnets") or []:
+            try:
+                info_hash, parsed_name = parse_magnet_uri(mag)
+                ad_data = await alldebrid_upload_magnet(client, mag)
+                ad_id = int(ad_data["id"]) if str(ad_data.get("id")).isdigit() else ad_data.get("id")
+                ad_name = ad_data.get("name") or parsed_name
+                info_hash = str(ad_data.get("hash") or info_hash).strip().lower()
+                async with state_lock:
+                    torrents_db[info_hash] = {
+                        "hash": info_hash, "ad_id": ad_id, "name": ad_name, "magnet_uri": mag,
+                        "category": cat, "transfer_mode": cfg_mode, "save_path": str(configured_dir),
+                        "content_path": str(configured_dir / sanitize_filename(ad_name)),
+                        "linked_paths": [], "size": int(ad_data.get("size") or 0), "progress": 0.0,
+                        "state": "downloading", "added_on": int(time.time()), "completion_on": -1,
+                        "deleted_on_ad": False, "error_msg": "", "is_debrided": bool(ad_data.get("ready")),
+                        "debrid_cached": bool(ad_data.get("ready")), "seeders": 0,
+                        "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
+                    }
+                    save_state()
+                await self.send_to_chat(chat_id, f"⚡ <b>Magnet lancé ({html.escape(cat)}) !</b>\n• <code>{html.escape(ad_name)}</code>")
+            except Exception as exc:
+                await self.send_to_chat(chat_id, f"❌ <b>Erreur magnet :</b> <code>{html.escape(str(exc))}</code>")
+        for u in sess.get("urls") or []:
+            try:
+                info_hash = hashlib.sha1(u.encode("utf-8")).hexdigest()
+                raw_fname = Path(u.split("?")[0]).name or "fichier_ddl"
+                async with state_lock:
+                    torrents_db[info_hash] = {
+                        "hash": info_hash, "ad_id": "DDL", "name": sanitize_filename(raw_fname) or "fichier_ddl",
+                        "category": cat, "transfer_mode": "download", "save_path": str(configured_dir),
+                        "content_path": str(configured_dir / sanitize_filename(raw_fname)),
+                        "linked_paths": [], "size": 0, "progress": 0.0, "state": "resolving",
+                        "added_on": int(time.time()), "completion_on": -1, "deleted_on_ad": False,
+                        "missing_count": 0, "is_ddl": True, "original_url": u, "password": "",
+                        "download_url": "", "error_msg": "",
+                    }
+                    save_state()
+                await self.send_to_chat(chat_id, f"⚡ <b>DDL lancé ({html.escape(cat)}) !</b>\n• <b>Fichier</b> : <code>{html.escape(raw_fname)}</code>\n• <b>Dossier</b> : <code>{html.escape(str(configured_dir))}</code>")
+            except Exception as exc:
+                await self.send_to_chat(chat_id, f"❌ <b>Erreur DDL :</b> <code>{html.escape(str(exc))}</code>")
 
     async def handle_callback_query(
         self,
@@ -511,7 +634,8 @@ class TelegramNotifier:
         cb_msg = cb.get("message") or {}
         sender_chat_id = str(cb_msg.get("chat", {}).get("id", ""))
         sender_user_id = str(cb.get("from", {}).get("id", ""))
-        if sender_chat_id != chat_id and sender_user_id != chat_id:
+        sender_chat_type = str(cb_msg.get("chat", {}).get("type", ""))
+        if not await self._is_authorized_tg_sender(bot_token, chat_id, sender_chat_id, sender_user_id, sender_chat_type):
             return
 
         data = str(cb.get("data") or "").strip()
@@ -959,7 +1083,9 @@ async def run_telegram_listener() -> None:
 
                         # Sécurité stricte : ignorer les messages qui ne viennent pas du chat_id autorisé
                         sender_chat_id = str(msg.get("chat", {}).get("id", ""))
-                        if sender_chat_id != chat_id:
+                        sender_chat_type = str(msg.get("chat", {}).get("type", ""))
+                        sender_user_id = str((msg.get("from") or {}).get("id", ""))
+                        if not await notifier._is_authorized_tg_sender(bot_token, chat_id, sender_chat_id, sender_user_id, sender_chat_type):
                             continue
 
                         text = str(msg.get("text") or msg.get("caption") or "").strip()
@@ -1011,7 +1137,7 @@ async def run_telegram_listener() -> None:
                                             "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
                                         }
                                         save_state()
-                                    await notifier.send_message(f"⚡ <b>Fichier .torrent reçu via Telegram !</b>\n\n• <b>Nom</b> : <code>{html.escape(ad_name)}</code>\n• <b>Mode</b> : {cfg_mode}")
+                                    await notifier.send_to_chat(sender_chat_id, f"⚡ <b>Fichier .torrent reçu via Telegram !</b>\n\n• <b>Nom</b> : <code>{html.escape(ad_name)}</code>\n• <b>Mode</b> : {cfg_mode}")
 
                         # Cas 2 : Magnet ou Lien URL dans le texte
                         if text:
@@ -1051,9 +1177,9 @@ async def run_telegram_listener() -> None:
                                             "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
                                         }
                                         save_state()
-                                    await notifier.send_message(f"⚡ <b>Magnet reçu via Telegram !</b>\n\n• <b>Nom</b> : <code>{html.escape(ad_name)}</code>\n• <b>Statut</b> : En cours de débridage ({cfg_mode})")
+                                    await notifier.send_to_chat(sender_chat_id, f"⚡ <b>Magnet reçu via Telegram !</b>\n\n• <b>Nom</b> : <code>{html.escape(ad_name)}</code>\n• <b>Statut</b> : En cours de débridage ({cfg_mode})")
                                 except Exception as exc:
-                                    await notifier.send_message(f"❌ <b>Erreur ajout magnet :</b> <code>{html.escape(str(exc))}</code>")
+                                    await notifier.send_to_chat(sender_chat_id, f"❌ <b>Erreur ajout magnet :</b> <code>{html.escape(str(exc))}</code>")
 
                             urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", text, re.IGNORECASE) if not u.lower().endswith(".torrent")]
                             for u in urls:
@@ -1087,9 +1213,9 @@ async def run_telegram_listener() -> None:
                                             "error_msg": "",
                                         }
                                         save_state()
-                                    await notifier.send_message(f"⚡ <b>Lien DDL reçu via Telegram !</b>\n\n• <b>Fichier</b> : <code>{html.escape(raw_fname)}</code>\n• <b>Statut</b> : Résolution lancée")
+                                    await notifier.send_to_chat(sender_chat_id, f"⚡ <b>Lien DDL reçu via Telegram !</b>\n\n• <b>Fichier</b> : <code>{html.escape(raw_fname)}</code>\n• <b>Statut</b> : Résolution lancée")
                                 except Exception as exc:
-                                    await notifier.send_message(f"❌ <b>Erreur ajout DDL :</b> <code>{html.escape(str(exc))}</code>")
+                                    await notifier.send_to_chat(sender_chat_id, f"❌ <b>Erreur ajout DDL :</b> <code>{html.escape(str(exc))}</code>")
                 else:
                     await asyncio.sleep(5)
         except asyncio.CancelledError:
