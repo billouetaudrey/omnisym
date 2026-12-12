@@ -482,6 +482,22 @@ class TelegramNotifier:
             reply_markup={"inline_keyboard": rows},
         )
 
+    def _get_default_tg_service(self) -> str:
+        val = str(settings_db.get("telegram_default_service") or "").strip()
+        if not val:
+            return ""
+        svcs = self._get_tg_service_names()
+        return next((s for s in svcs if s.lower() == val.lower()), "")
+
+    def _extract_tg_custom_dir(self, text: str):
+        s = (text or "").lstrip()
+        m = re.match(r'^(?:"([^"]+)"|“([^”]+)”|«\s*([^»]+?)\s*»|\'([^\']+)\')(?:\s+(.*))?$', s, re.S)
+        if not m:
+            return "", text
+        folder = next((g for g in m.groups()[:4] if g is not None), "").strip()
+        rest = (m.group(5) or "").strip()
+        return folder, rest
+
     async def handle_tgdl_message(self, client: httpx.AsyncClient, bot_token: str, chat_id: str, text: str, doc: Any) -> bool:
         sessions = getattr(self, "_tg_dl_sessions", None)
         if sessions is None:
@@ -493,22 +509,77 @@ class TelegramNotifier:
 
         if cmd in ("/help", "/aide", "/start"):
             svcs = ", ".join(f"<code>{html.escape(s)}</code>" for s in self._get_tg_service_names())
+            def_svc = self._get_default_tg_service()
+            def_line = f"⭐ <b>Service par défaut :</b> <code>{html.escape(def_svc)}</code>\n" if def_svc else "⭐ <b>Service par défaut :</b> <i>Aucun (demande à chaque envoi)</i>\n"
+            direct_target = def_svc or "torrent-direct"
             await self.send_to_chat(
                 chat_id,
                 "🤖 <b>OmniSym — Commandes Telegram</b>\n\n"
-                "• <code>/dl &lt;lien&gt;</code> — Prépare un lien (DDL ou magnet) et demande le service\n"
-                "• <code>/dl</code> — Mode interactif (envoie ensuite le lien ou un <code>.torrent</code>)\n"
+                "• <code>/dl &lt;lien&gt;</code> — Télécharge sur le service par défaut\n"
+                "• <code>/dl \"dossier\" &lt;lien&gt;</code> — Force un dossier de destination\n"
+                "• <code>/dl &lt;service&gt; [\"dossier\"] &lt;lien&gt;</code> — Cible un service et/ou un dossier\n"
+                "• <code>/dl [service] [\"dossier\"]</code> — Mode interactif (envoie ensuite le lien ou <code>.torrent</code>)\n"
+                "• <code>/default &lt;service&gt;</code> — Définit le service par défaut (<code>/default off</code> pour retirer)\n"
                 "• <code>/service &lt;nom&gt;</code> — Choisit le service de destination\n"
                 "• <code>/services</code> — Liste les services et leurs dossiers\n"
                 "• <code>/annuler</code> — Annule l'action en cours\n"
                 "• <code>/help</code> — Affiche cette aide\n\n"
+                f"{def_line}"
                 f"📂 <b>Services actifs :</b> {svcs or 'Aucun'}\n"
-                "💡 <i>Un lien ou .torrent envoyé seul sans commande part directement dans <code>torrent-direct</code>.</i>",
+                f"💡 <i>Un lien ou .torrent envoyé seul sans commande part dans <code>{html.escape(direct_target)}</code>.</i>",
+            )
+            return True
+
+        if cmd == "/default":
+            svcs = list(self._get_tg_service_names())
+            if not arg:
+                cur = self._get_default_tg_service()
+                opts = ", ".join(f"<code>{html.escape(s)}</code>" for s in svcs) or "Aucun"
+                if cur:
+                    m, d = resolve_service(cur)
+                    await self.send_to_chat(
+                        chat_id,
+                        f"⭐ <b>Service par défaut actuel :</b> <code>{html.escape(cur)}</code> ({m}) → <code>{html.escape(str(d))}</code>\n"
+                        f"• Changer : <code>/default &lt;service&gt;</code>\n"
+                        f"• Désactiver : <code>/default off</code>\n"
+                        f"📂 Disponibles : {opts}",
+                    )
+                else:
+                    await self.send_to_chat(
+                        chat_id,
+                        f"ℹ️ Aucun service par défaut configuré (le bot demande à chaque envoi).\n"
+                        f"• Définir : <code>/default &lt;service&gt;</code>\n"
+                        f"📂 Disponibles : {opts}",
+                    )
+                return True
+            if arg.lower() in ("off", "none", "aucun", "reset", "clear"):
+                async with state_lock:
+                    settings_db["telegram_default_service"] = ""
+                    save_state()
+                await self.send_to_chat(chat_id, "✅ Service par défaut désactivé : le bot redemandera le service à chaque <code>/dl</code>.")
+                return True
+            matched = next((s for s in svcs if s.lower() == arg.lower()), None)
+            if not matched:
+                opts = ", ".join(f"<code>{html.escape(s)}</code>" for s in svcs) or "Aucun"
+                await self.send_to_chat(chat_id, f"❌ Service inconnu : <code>{html.escape(arg)}</code>\nDisponibles : {opts}")
+                return True
+            async with state_lock:
+                settings_db["telegram_default_service"] = matched
+                save_state()
+            m, d = resolve_service(matched)
+            await self.send_to_chat(
+                chat_id,
+                f"⭐ <b>Service par défaut enregistré :</b> <code>{html.escape(matched)}</code> ({m}) → <code>{html.escape(str(d))}</code>",
             )
             return True
 
         if cmd == "/services":
-            lines = [f"• <code>{html.escape(s)}</code> ({m}) → <code>{html.escape(str(d))}</code>" for s in self._get_tg_service_names() for m, d in [resolve_service(s)]]
+            def_svc = self._get_default_tg_service()
+            lines = [
+                f"• <code>{html.escape(s)}</code>{' ⭐' if s == def_svc else ''} ({m}) → <code>{html.escape(str(d))}</code>"
+                for s in self._get_tg_service_names()
+                for m, d in [resolve_service(s)]
+            ]
             await self.send_to_chat(chat_id, "📂 <b>Services OmniSym :</b>\n\n" + ("\n".join(lines) if lines else "Aucun service configuré."))
             return True
 
@@ -518,14 +589,39 @@ class TelegramNotifier:
             return True
 
         if cmd == "/dl":
-            mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", arg, re.I)
-            urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", arg, re.I) if not u.lower().endswith(".torrent")]
+            svcs = list(self._get_tg_service_names())
+            explicit_svc = ""
+            custom_dir, rest_arg = self._extract_tg_custom_dir(arg)
+            if rest_arg:
+                sub_parts = rest_arg.split(None, 1)
+                cand = sub_parts[0].strip()
+                matched_svc = next((s for s in svcs if s.lower() == cand.lower()), None)
+                if matched_svc:
+                    explicit_svc = matched_svc
+                    rest_arg = sub_parts[1].strip() if len(sub_parts) > 1 else ""
+                    if not custom_dir:
+                        custom_dir, rest_arg = self._extract_tg_custom_dir(rest_arg)
+
+            mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", rest_arg, re.I)
+            urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", rest_arg, re.I) if not u.lower().endswith(".torrent")]
+            target_svc = explicit_svc or self._get_default_tg_service()
+
             if mags or urls:
-                sessions[chat_id] = {"step": "awaiting_service", "magnets": mags, "urls": urls}
-                await self._prompt_tg_service(chat_id)
+                payload = {"magnets": mags, "urls": urls, "custom_dir": custom_dir}
+                if target_svc:
+                    await self._execute_tg_download(client, chat_id, target_svc, payload)
+                else:
+                    sessions[chat_id] = {"step": "awaiting_service", **payload}
+                    await self._prompt_tg_service(chat_id)
             else:
-                sessions[chat_id] = {"step": "awaiting_link"}
-                await self.send_to_chat(chat_id, "🔗 <b>Quel lien veux-tu télécharger ?</b>\nEnvoie l'URL DDL, le <code>magnet:?</code> ou un <code>.torrent</code> (ou /annuler).")
+                sessions[chat_id] = {"step": "awaiting_link", "target_service": target_svc, "custom_dir": custom_dir}
+                hints = []
+                if target_svc:
+                    hints.append(f"service : <code>{html.escape(target_svc)}</code>")
+                if custom_dir:
+                    hints.append(f"dossier : <code>{html.escape(custom_dir)}</code>")
+                hint_str = f" ({', '.join(hints)})" if hints else ""
+                await self.send_to_chat(chat_id, f"🔗 <b>Quel lien veux-tu télécharger ?</b>{hint_str}\nEnvoie l'URL DDL, le <code>magnet:?</code> ou un <code>.torrent</code> (ou /annuler).")
             return True
 
         if cmd == "/service":
@@ -546,27 +642,40 @@ class TelegramNotifier:
             return True
 
         if sess and sess.get("step") == "awaiting_link":
+            target_svc = sess.get("target_service") or self._get_default_tg_service()
+            extra_dir, clean_text = self._extract_tg_custom_dir(text)
+            custom_dir = extra_dir or str(sess.get("custom_dir") or "")
             if doc and doc.get("file_name", "").lower().endswith(".torrent"):
                 fi = await client.get(f"https://api.telegram.org/bot{bot_token}/getFile?file_id={doc.get('file_id')}")
                 if fi.status_code == 200:
                     fp = fi.json().get("result", {}).get("file_path")
                     dl = await client.get(f"https://api.telegram.org/file/bot{bot_token}/{fp}")
                     if dl.status_code == 200:
-                        sessions[chat_id] = {"step": "awaiting_service", "torrent": (doc.get("file_name"), dl.content)}
-                        await self._prompt_tg_service(chat_id)
+                        payload = {"torrent": (doc.get("file_name"), dl.content), "custom_dir": custom_dir}
+                        if target_svc:
+                            sessions.pop(chat_id, None)
+                            await self._execute_tg_download(client, chat_id, target_svc, payload)
+                        else:
+                            sessions[chat_id] = {"step": "awaiting_service", **payload}
+                            await self._prompt_tg_service(chat_id)
                         return True
-            mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", text, re.I)
-            urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", text, re.I) if not u.lower().endswith(".torrent")]
+            mags = re.findall(r"(magnet:\?[^\s\"'<>]+)", clean_text, re.I)
+            urls = [u for u in re.findall(r"(https?://[^\s\"'<>]+)", clean_text, re.I) if not u.lower().endswith(".torrent")]
             if mags or urls:
-                sessions[chat_id] = {"step": "awaiting_service", "magnets": mags, "urls": urls}
-                await self._prompt_tg_service(chat_id)
+                payload = {"magnets": mags, "urls": urls, "custom_dir": custom_dir}
+                if target_svc:
+                    sessions.pop(chat_id, None)
+                    await self._execute_tg_download(client, chat_id, target_svc, payload)
+                else:
+                    sessions[chat_id] = {"step": "awaiting_service", **payload}
+                    await self._prompt_tg_service(chat_id)
             else:
                 await self.send_to_chat(chat_id, "⚠️ Aucun lien valide détecté. Envoie une URL, un <code>magnet:?</code> ou /annuler.")
             return True
         return False
 
     async def _handle_tgdl_callback(self, bot_token: str, chat_id: str, cb_id: str, msg_id: Any, data: str) -> None:
-        sessions = getattr(self, "_tg_dl_sessions", {})
+        sessions = getattr(self, "_tg_dl_sessions", None) or {}
         if data == "tgdl:cancel":
             sessions.pop(chat_id, None)
             await self.answer_callback_query(bot_token, cb_id, "Annulé")
@@ -586,6 +695,14 @@ class TelegramNotifier:
 
     async def _execute_tg_download(self, client: httpx.AsyncClient, chat_id: str, cat: str, sess: Dict[str, Any]) -> None:
         cfg_mode, configured_dir = resolve_service(cat)
+        custom_dir = str(sess.get("custom_dir") or "").strip()
+        if custom_dir:
+            if custom_dir.startswith("/"):
+                configured_dir = Path(custom_dir)
+            else:
+                safe_parts = [part for part in Path(custom_dir).parts if part not in ("", ".", "..")]
+                if safe_parts:
+                    configured_dir = Path(settings_db["download_base_dir"]).joinpath(*safe_parts)
         configured_dir.mkdir(parents=True, exist_ok=True)
         if sess.get("torrent"):
             fname, raw_bytes = sess["torrent"]
@@ -606,7 +723,7 @@ class TelegramNotifier:
                     "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
                 }
                 save_state()
-            await self.send_to_chat(chat_id, f"⚡ <b>.torrent lancé ({html.escape(cat)}) !</b>\n• <code>{html.escape(ad_name)}</code>")
+            await self.send_to_chat(chat_id, f"⚡ <b>.torrent lancé ({html.escape(cat)}) !</b>\n• <code>{html.escape(ad_name)}</code>\n• <b>Dossier</b> : <code>{html.escape(str(configured_dir))}</code>")
         for mag in sess.get("magnets") or []:
             try:
                 info_hash, parsed_name = parse_magnet_uri(mag)
@@ -626,7 +743,7 @@ class TelegramNotifier:
                         "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
                     }
                     save_state()
-                await self.send_to_chat(chat_id, f"⚡ <b>Magnet lancé ({html.escape(cat)}) !</b>\n• <code>{html.escape(ad_name)}</code>")
+                await self.send_to_chat(chat_id, f"⚡ <b>Magnet lancé ({html.escape(cat)}) !</b>\n• <code>{html.escape(ad_name)}</code>\n• <b>Dossier</b> : <code>{html.escape(str(configured_dir))}</code>")
             except Exception as exc:
                 await self.send_to_chat(chat_id, f"❌ <b>Erreur magnet :</b> <code>{html.escape(str(exc))}</code>")
         for u in sess.get("urls") or []:
@@ -1122,7 +1239,7 @@ async def run_telegram_listener() -> None:
                         if await notifier.handle_tgdl_message(client, bot_token, sender_chat_id, text, doc):
                             continue
 
-                        cat = "torrent-direct"
+                        cat = notifier._get_default_tg_service() or "torrent-direct"
                         cfg_mode, configured_dir = resolve_service(cat)
                         configured_dir.mkdir(parents=True, exist_ok=True)
 

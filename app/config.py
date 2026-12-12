@@ -97,6 +97,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "telegram_enabled": os.getenv("TELEGRAM_ENABLED", "false").lower() == "true",
     "telegram_bot_token": os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
     "telegram_chat_id": os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+    "telegram_default_service": "",
     "omnisym_public_url": os.getenv("OMNISYM_PUBLIC_URL", "").strip().rstrip("/"),
     "telegram_notify_scan_start": os.getenv("TELEGRAM_NOTIFY_SCAN_START", "true").lower() == "true",
     "telegram_notify_scan_complete": os.getenv("TELEGRAM_NOTIFY_SCAN_COMPLETE", "true").lower() == "true",
