@@ -512,21 +512,35 @@ class TelegramNotifier:
             def_svc = self._get_default_tg_service()
             def_line = f"⭐ <b>Service par défaut :</b> <code>{html.escape(def_svc)}</code>\n" if def_svc else "⭐ <b>Service par défaut :</b> <i>Aucun (demande à chaque envoi)</i>\n"
             direct_target = def_svc or "torrent-direct"
+            try:
+                await client.post(
+                    f"https://api.telegram.org/bot{bot_token}/setMyCommands",
+                    json={"commands": [
+                        {"command": "dl", "description": "Télécharger ([service] [\"dossier\"] <lien>)"},
+                        {"command": "default", "description": "Voir ou définir le service par défaut"},
+                        {"command": "services", "description": "Lister les services et dossiers"},
+                        {"command": "annuler", "description": "Annuler l'action en cours"},
+                        {"command": "help", "description": "Afficher l'aide détaillée"},
+                    ]},
+                )
+            except Exception:
+                pass
             await self.send_to_chat(
                 chat_id,
                 "🤖 <b>OmniSym — Commandes Telegram</b>\n\n"
                 "• <code>/dl &lt;lien&gt;</code> — Télécharge sur le service par défaut\n"
-                "• <code>/dl \"dossier\" &lt;lien&gt;</code> — Force un dossier de destination\n"
-                "• <code>/dl &lt;service&gt; [\"dossier\"] &lt;lien&gt;</code> — Cible un service et/ou un dossier\n"
-                "• <code>/dl [service] [\"dossier\"]</code> — Mode interactif (envoie ensuite le lien ou <code>.torrent</code>)\n"
+                "• <code>/dl \"Mes Films\" &lt;lien&gt;</code> — Sous-dossier dans <code>DL/</code>\n"
+                "• <code>/dl \"/mnt/12T/Dossier\" &lt;lien&gt;</code> — Chemin absolu libre\n"
+                "• <code>/dl &lt;service&gt; [\"dossier\"] &lt;lien&gt;</code> — Force service et/ou dossier\n"
+                "• <code>/dl [service] [\"dossier\"]</code> — Mode interactif (envoie ensuite lien ou <code>.torrent</code>)\n"
+                "• <code>/default</code> — Affiche le service par défaut actuel\n"
                 "• <code>/default &lt;service&gt;</code> — Définit le service par défaut (<code>/default off</code> pour retirer)\n"
-                "• <code>/service &lt;nom&gt;</code> — Choisit le service de destination\n"
                 "• <code>/services</code> — Liste les services et leurs dossiers\n"
                 "• <code>/annuler</code> — Annule l'action en cours\n"
                 "• <code>/help</code> — Affiche cette aide\n\n"
                 f"{def_line}"
                 f"📂 <b>Services actifs :</b> {svcs or 'Aucun'}\n"
-                f"💡 <i>Un lien ou .torrent envoyé seul sans commande part dans <code>{html.escape(direct_target)}</code>.</i>",
+                f"💡 <i>Un lien ou .torrent envoyé seul part dans <code>{html.escape(direct_target)}</code>.</i>",
             )
             return True
 
