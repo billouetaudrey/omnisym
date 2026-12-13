@@ -34,7 +34,7 @@ https://github.com/user-attachments/assets/4fd94d19-1ca0-4d84-9bb5-a221abcba0c0
 - [📊 Built-in Speedtest Suite](#-built-in-speedtest-suite)
 - [📱 Progressive Web App (PWA)](#-progressive-web-app-pwa)
 - [🧩 Browser Extension & Userscript](#-browser-extension--userscript)
-- [🔔 Telegram Notifications](#-telegram-notifications)
+- [🔔 Telegram Notifications & 2-Way Mobile Bot](#-telegram-notifications--2-way-mobile-bot)
 - [📐 Project Architecture](#-project-architecture)
 - [🤖 Built with Google Gemini](#-built-with-google-gemini)
 - [⚖️ Legal Disclaimer & License](#️-legal-disclaimer--license)
@@ -47,7 +47,7 @@ https://github.com/user-attachments/assets/4fd94d19-1ca0-4d84-9bb5-a221abcba0c0
 * ⚡ **Dual Processing Modes (Per Category)**:
   * **Instant Symlinks**: Create zero-storage symbolic links pointing directly to your rclone cloud mount (stream instantly without duplicating disk space).
   * **Physical Downloads**: Stream files directly to local storage with resume capability, integrity checks, and configurable bandwidth rate-limiting.
-* 🎯 **qBittorrent WebAPI v2 Emulation**: Drop-in replacement for standard torrent clients. Works seamlessly with Sonarr, Radarr, Whisparr, and Prowlarr (categories, speeds, progress, pause/resume, deletion).
+* 🎯 **qBittorrent WebAPI v2 Emulation**: Drop-in replacement for standard torrent clients. Works seamlessly with Sonarr, Radarr, Whisparr, and Prowlarr (clean slate with zero forced default services, custom categories, speeds, progress, pause/resume, deletion).
 * 📥 **DDL Direct Download Manager**: Unlock and download files from major web hosters (1fichier, Rapidgator, Turbobit, Uptobox, etc.) directly into custom local target folders.
 * 🔍 **Smart Media Library & Broken Link Scanner**:
   * **High-Speed Incremental Cache**: Tracks file modification times (`mtime`) and cloud targets in memory, completing scans in **1 to 2 seconds**.
@@ -58,7 +58,7 @@ https://github.com/user-attachments/assets/4fd94d19-1ca0-4d84-9bb5-a221abcba0c0
 * 📊 **Server Speedtest & Diagnostics**: Measure server latency to debrid datacenters and test real upload/download bandwidth (Mbps & MB/s).
 * 📱 **Progressive Web App (PWA)**: Installable standalone app on Android, iOS, Windows, macOS, and Linux with full-screen experience and offline App Shell caching.
 * 🧩 **Chrome Extension & Userscript**: 1-click & native right-click download injection directly to OmniSym for magnets, torrents, and DDL file hosters.
-* 🔔 **Instant Telegram Alerts**: Real-time notifications for completed downloads, average transfer speeds, scan reports, and API errors.
+* 🔔 **2-Way Telegram Bot & Alerts**: Remote download injection via `/dl` (persistent default service routing, per-command service override, and quoted custom target folders), plus real-time notifications for completed downloads, average transfer speeds, scan reports, and API errors.
 * 🎨 **Modern Responsive Web UI**: Mobile, tablet, and desktop friendly, Dark and Light themes, bilingual (English/French), and customizable tab visibility.
 
 ---
@@ -212,7 +212,7 @@ In **Sonarr / Radarr**, go to **Settings** > **Download Clients** > **+** > **qB
 | **Category** | `radarr` (for Radarr) / `tv-sonarr` (for Sonarr) / `whisparr` |
 
 > [!TIP]
-> In OmniSym (**Settings > \*arr Services**), you can toggle whether each category uses **Symlink** (instant zero-disk) or **Real Download** (physical disk copy).
+> OmniSym starts with a **clean slate (0 pre-imposed services)** on fresh installs and factory resets. In **Settings > \*arr Services**, create only the exact services you need and toggle whether each uses **Symlink** (instant zero-disk) or **Real Download** (physical disk copy).
 
 ### 2. Automatic Scanner Webhook
 
@@ -298,6 +298,13 @@ Send downloads directly to your OmniSym instance from any website:
 
 Configure automated alerts and 2-way bot control under **Settings > Notifications**:
 * **2-Way Remote Download Receiver**: Send or share any magnet, DDL link, or `.torrent` file directly to your private Telegram bot from anywhere in the world (works seamlessly on 4G/5G without VPN or port forwarding). OmniSym immediately queues the download and replies with live confirmation!
+* **Smart Bot Commands & Custom Routing**:
+  * `/default <service>` — Set a persistent default destination service (`⭐` in `/services`) for one-shot downloads without extra button prompts (`/default` to inspect, `/default off` to reset).
+  * `/dl <link>` — Queue a magnet or DDL URL immediately using your default service (or choose via inline buttons if none is set).
+  * `/dl <service> <link>` — Route a single download directly to a specific service (`radarr`, `tv-sonarr`, `prowlarr`, etc.).
+  * `/dl "folder" <link>` (or `/dl <service> "folder" <link>`) — Override the destination path on the fly using quotes (supports relative subfolders inside `DOWNLOAD_BASE_DIR` like `"My Movies"` as well as absolute paths like `"/mnt/12T/Archives"`).
+  * `/dl [service] ["folder"]` — Interactive mode awaiting a URL, magnet, or `.torrent` file upload.
+  * `/services`, `/cancel` (`/annuler`), and `/help` — List configured services, cancel active prompts, and register Telegram's `/` command menu.
 * **Automated Alerts**: Real-time notifications for completed downloads (with average speed & file size), scan summaries, broken link alerts, and debrid API quota warnings.
 
 ---

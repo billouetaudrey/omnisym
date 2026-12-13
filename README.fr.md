@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/20a5bdf9-b7cb-40cd-9de1-2d2a5c2cdcc0
 - [📊 Speedtest Réseau & Datacenters](#-speedtest-réseau--datacenters)
 - [📱 Application Progressive Web App (PWA)](#-application-progressive-web-app-pwa)
 - [🧩 Extension Navigateur & Userscript](#-extension-navigateur--userscript)
-- [🔔 Notifications Telegram](#-notifications-telegram)
+- [🔔 Notifications & Contrôleur Telegram Bidirectionnel](#-notifications--contrôleur-telegram-bidirectionnel)
 - [📐 Structure du Projet](#-structure-du-projet)
 - [🤖 Conçu avec Google Gemini](#-conçu-avec-google-gemini)
 - [⚖️ Avertissement Légal & Licence](#️-avertissement-légal--licence)
@@ -45,7 +45,7 @@ https://github.com/user-attachments/assets/20a5bdf9-b7cb-40cd-9de1-2d2a5c2cdcc0
 * ⚡ **Deux modes de récupération par catégorie** :
   * **Mode Symlink** : Création instantanée de liens symboliques pointant vers le montage rclone cloud (zéro espace disque physique consommé).
   * **Mode Téléchargement réel** : Téléchargement physique des fichiers en streaming direct avec reprise, vérification d'intégrité et limitation de débit configurable.
-* 🎯 **Émulation qBittorrent WebAPI v2** : Compatible clé en main avec Sonarr, Radarr, Whisparr et Prowlarr (catégories, gestion des priorités, vitesses, progression, pause/reprise, suppression).
+* 🎯 **Émulation qBittorrent WebAPI v2** : Compatible clé en main avec Sonarr, Radarr, Whisparr et Prowlarr (démarrage propre sans aucun service imposé par défaut, catégories sur mesure, gestion des priorités, vitesses, progression, pause/reprise, suppression).
 * 📥 **Gestionnaire Direct Download (DDL)** : Débridage et téléchargement immédiat de liens d'hébergeurs (1fichier, Rapidgator, Turbobit, Uptobox, etc.) avec choix du dossier de destination.
 * 🔍 **Scanner de Médiathèque & Liens Morts** :
   * Cache incrémental indexé sur la date de modification (`mtime`) : scan de milliers de fichiers en **1 à 2 secondes**.
@@ -56,7 +56,7 @@ https://github.com/user-attachments/assets/20a5bdf9-b7cb-40cd-9de1-2d2a5c2cdcc0
 * 📊 **Test de Débit & Latence Intégré** : Mesure de ping vers l'infrastructure Debrid et serveurs mondiaux, avec calcul de débit montant/descendant (Mbps et Mo/s).
 * 📱 **Application Progressive Web App (PWA)** : Installable en application autonome sur Android, iOS, Windows, macOS et Linux avec affichage plein écran et cache App Shell hors-ligne.
 * 🧩 **Extension Chrome & Userscript** : Ajout en 1 clic et au clic-droit natif vers OmniSym pour les liens magnets, torrents et hébergeurs DDL.
-* 🔔 **Système de Notifications Telegram** : Alertes modulaires (téléchargements terminés, vitesse moyenne, liens orphelins détectés, erreurs serveur).
+* 🔔 **Bot Telegram Bidirectionnel & Alertes** : Ajout de téléchargements à distance via `/dl` (service par défaut configurable, ciblage d'un service à la volée et dossier personnalisé entre guillemets), plus alertes modulaires (téléchargements terminés, vitesse moyenne, liens orphelins détectés, erreurs serveur).
 * 🎨 **Interface Web Moderne** : Responsive pour mobile, tablette et desktop, modes Sombre et Clair, multilingue Français 🇫🇷 / Anglais 🇬🇧, et onglets personnalisables.
 
 ---
@@ -210,7 +210,7 @@ Dans **Sonarr / Radarr**, naviguez vers **Settings** > **Download Clients** > **
 | **Catégorie** | `radarr` (pour Radarr) / `tv-sonarr` (pour Sonarr) / `whisparr` |
 
 > [!TIP]
-> Dans OmniSym (**Paramètres > Services \*arr**), configurez pour chaque catégorie si les fichiers doivent être créés en **Symlink** (instantané) ou en **Téléchargement réel**.
+> OmniSym démarre désormais avec **0 service pré-configuré** lors d'une première installation ou d'une réinitialisation d'usine. Dans **Paramètres > Services \*arr**, ajoutez uniquement vos propres services et choisissez pour chacun entre **Symlink** (instantané) et **Téléchargement réel**.
 
 ### 2. Automatisation du Scanner via Webhook
 
@@ -287,6 +287,13 @@ Envoyez directement vos téléchargements vers votre serveur OmniSym depuis n'im
 
 Configurez un bot Telegram dans **Paramètres > Notifications** pour piloter votre serveur à distance :
 * **Réception et ajout automatique de téléchargements** : Envoyez ou partagez n'importe quel lien magnet, DDL ou fichier `.torrent` directement à votre bot Telegram depuis votre smartphone, où que vous soyez dans le monde (fonctionne en 4G/5G sans VPN ni ouverture de port). OmniSym attrape le téléchargement et vous confirme l'ajout immédiatement en réponse !
+* **Commandes Telegram avancées & routage sur mesure** :
+  * `/default <service>` — Définit un service de destination par défaut persistant (`⭐` dans `/services`) pour lancer vos téléchargements en une seule étape sans clic supplémentaire (`/default` pour consulter, `/default off` pour désactiver).
+  * `/dl <lien>` — Lance immédiatement le magnet ou lien DDL sur votre service par défaut (ou affiche les boutons de choix si aucun service par défaut n'est défini).
+  * `/dl <service> <lien>` — Force ponctuellement un service précis (`radarr`, `tv-sonarr`, `prowlarr`, etc.).
+  * `/dl "dossier" <lien>` (ou `/dl <service> "dossier" <lien>`) — Surcharge le dossier de destination à la volée entre guillemets (accepte un sous-dossier relatif dans `DOWNLOAD_BASE_DIR` comme `"Mes Films"` ou un chemin absolu comme `"/mnt/12T/Archives"`).
+  * `/dl [service] ["dossier"]` — Mode interactif en attente d'un lien, d'un magnet ou d'un fichier `.torrent`.
+  * `/services`, `/annuler` (`/cancel`) et `/help` — Liste les services actifs, annule l'opération en cours et enregistre le menu d'auto-complétion `/` dans Telegram.
 * **Alertes automatiques** : Fin de téléchargement avec vitesse moyenne et taille, rapport d'analyse du scanner de médiathèque, détection de liens orphelins et alertes d'erreurs critiques d'API de débridage.
 
 ---
