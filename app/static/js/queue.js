@@ -1883,68 +1883,71 @@ async function excludeFolderExtensions() {
   await loadFolderFilesBlock();
 }
 
-const DELETE_OPTIONS_BY_TYPE = {
-  torrent: [
-    {
-      value: 'omnisym',
-      label: t('del_opt_omnisym_only') || "Supprimer d'OmniSym uniquement",
-      hint: t('del_hint_omnisym_only') || 'Retire de la file OmniSym (conserve les fichiers locaux et le magnet)',
-      targets: ['OmniSym'],
-    },
-    {
-      value: 'local',
-      label: t('del_opt_local_only') || 'Supprimer en local uniquement',
-      hint: t('del_hint_local_only') || 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
-      targets: ['Local'],
-    },
-    {
-      value: 'local_and_magnets',
-      label: t('del_opt_local_magnets') || 'Supprimer local + magnets',
-      hint: t('del_hint_local_magnets') || 'Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)',
-      targets: ['Local', 'Magnets'],
-    },
-    {
-      value: 'all',
-      label: t('del_label_all_full') || 'Tout supprimer (local + magnets + OmniSym)',
-      hint: t('del_hint_all_full') || 'Suppression complète : fichiers locaux, magnets associés et entrée OmniSym',
-      targets: ['Local', 'Magnets', 'OmniSym'],
-    },
-  ],
-  direct: [
-    {
-      value: 'omnisym',
-      label: "Supprimer d'OmniSym uniquement",
-      hint: t('del_hint_link_omnisym_only') || 'Retire le lien de la file OmniSym (conserve les fichiers locaux)',
-      targets: ['OmniSym'],
-    },
-    {
-      value: 'local',
-      label: 'Supprimer en local uniquement',
-      hint: t('del_hint_link_local_only') || 'Supprime les fichiers sur le disque (conserve le lien dans OmniSym)',
-      targets: ['Local'],
-    },
-    {
-      value: 'both',
-      label: t('del_opt_both_full') || 'Supprimer les deux (local + OmniSym)',
-      hint: t('del_hint_link_both') || "Supprime les fichiers locaux et retire le lien d'OmniSym",
-      targets: ['Local', 'OmniSym'],
-    },
-  ],
-  mixed: [
-    {
-      value: 'omnisym',
-      label: "Supprimer d'OmniSym uniquement",
-      hint: t('del_hint_multi_omnisym_only') || "Retire les éléments d'OmniSym (conserve les fichiers locaux)",
-      targets: ['OmniSym'],
-    },
-    {
-      value: 'local',
-      label: 'Supprimer en local uniquement',
-      hint: 'Supprime les fichiers locaux (conserve les entrées dans OmniSym)',
-      targets: ['Local'],
-    },
-  ],
-};
+function getDeleteOptions(group) {
+  const map = {
+    torrent: [
+      {
+        value: 'omnisym',
+        label: t('del_opt_omnisym_only') || "Supprimer d'OmniSym uniquement",
+        hint: t('del_hint_omnisym_only') || 'Retire de la file OmniSym (conserve les fichiers locaux et le magnet)',
+        targets: ['OmniSym'],
+      },
+      {
+        value: 'local',
+        label: t('del_opt_local_only') || 'Supprimer en local uniquement',
+        hint: t('del_hint_local_only') || 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
+        targets: ['Local'],
+      },
+      {
+        value: 'local_and_magnets',
+        label: t('del_opt_local_magnets') || 'Supprimer local + magnets',
+        hint: t('del_hint_local_magnets') || 'Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)',
+        targets: ['Local', 'Magnets'],
+      },
+      {
+        value: 'all',
+        label: t('del_label_all_full') || 'Tout supprimer (local + magnets + OmniSym)',
+        hint: t('del_hint_all_full') || 'Suppression complète : fichiers locaux, magnets associés et entrée OmniSym',
+        targets: ['Local', 'Magnets', 'OmniSym'],
+      },
+    ],
+    direct: [
+      {
+        value: 'omnisym',
+        label: t('del_opt_omnisym_only') || "Supprimer d'OmniSym uniquement",
+        hint: t('del_hint_link_omnisym_only') || 'Retire le lien de la file OmniSym (conserve les fichiers locaux)',
+        targets: ['OmniSym'],
+      },
+      {
+        value: 'local',
+        label: t('del_opt_local_only') || 'Supprimer en local uniquement',
+        hint: t('del_hint_link_local_only') || 'Supprime les fichiers sur le disque (conserve le lien dans OmniSym)',
+        targets: ['Local'],
+      },
+      {
+        value: 'both',
+        label: t('del_opt_both_full') || 'Supprimer les deux (local + OmniSym)',
+        hint: t('del_hint_link_both') || "Supprime les fichiers locaux et retire le lien d'OmniSym",
+        targets: ['Local', 'OmniSym'],
+      },
+    ],
+    mixed: [
+      {
+        value: 'omnisym',
+        label: t('del_opt_omnisym_only') || "Supprimer d'OmniSym uniquement",
+        hint: t('del_hint_multi_omnisym_only') || "Retire les éléments d'OmniSym (conserve les fichiers locaux)",
+        targets: ['OmniSym'],
+      },
+      {
+        value: 'local',
+        label: t('del_opt_local_only') || 'Supprimer en local uniquement',
+        hint: t('del_hint_multi_local_only') || 'Supprime les fichiers locaux (conserve les entrées dans OmniSym)',
+        targets: ['Local'],
+      },
+    ],
+  };
+  return map[group] || map.torrent;
+}
 
 let pendingDeleteTypeGroup = 'torrent';
 let pendingDeleteConfirmArmed = false;
@@ -1984,7 +1987,7 @@ function onDeleteModeChange() {
 function renderDeleteOptions(group) {
   const container = document.getElementById('del-options-container');
   if (!container) return;
-  const options = DELETE_OPTIONS_BY_TYPE[group] || DELETE_OPTIONS_BY_TYPE.torrent;
+  const options = getDeleteOptions(group);
   const storageKey = 'omnisym_del_mode_' + group;
   const isRemembered = localStorage.getItem('omnisym_del_remember_' + group) === '1';
   const savedMode = isRemembered ? localStorage.getItem(storageKey) : null;
@@ -2024,11 +2027,11 @@ function openDeleteModal(hashes) {
   const badge = document.getElementById('del-type-badge');
   if (badge) {
     if (resolved.group === 'direct') {
-      badge.textContent = 'Lien direct (3 options)';
+      badge.textContent = t('del_type_badge_direct') || 'Lien direct (3 options)';
     } else if (resolved.group === 'mixed') {
-      badge.textContent = 'Sélection mixte (2 options)';
+      badge.textContent = t('del_type_badge_mixed') || 'Sélection mixte (2 options)';
     } else {
-      badge.textContent = 'Magnet / Torrent (4 options)';
+      badge.textContent = t('del_type_badge_torrent') || 'Magnet / Torrent (4 options)';
     }
   }
 
@@ -2077,11 +2080,11 @@ function showDeleteFeedback(msg, isError) {
 async function confirmDelete() {
   if (!pendingDeleteHashes.length) return;
   const selectedMode = getSelectedDeleteMode();
-  const options = DELETE_OPTIONS_BY_TYPE[pendingDeleteTypeGroup] || [];
+  const options = getDeleteOptions(pendingDeleteTypeGroup);
   const optMeta = options.find(o => o.value === selectedMode);
 
   if (!optMeta) {
-    showDeleteFeedback("Veuillez sélectionner une option de suppression valide.", true);
+    showDeleteFeedback(t('del_err_invalid_option') || 'Veuillez sélectionner une option de suppression valide.', true);
     return;
   }
 
@@ -2089,19 +2092,21 @@ async function confirmDelete() {
     pendingDeleteConfirmArmed = true;
     const confirmBox = document.getElementById('del-confirm-box');
     const confirmSummary = document.getElementById('del-confirm-summary');
+    const validateBtnLabel = t('del_btn_validate_final') || 'Valider définitivement';
     if (confirmSummary) {
       const itemsMap = new Map((window.currentQueueItems || []).map(it => [String(it.hash || '').toLowerCase(), it]));
       const totalBytes = pendingDeleteHashes.reduce((acc, h) => {
         const it = itemsMap.get(String(h || '').toLowerCase());
         return acc + (it ? (Number(it.size) || 0) : 0);
       }, 0);
-      const sizeStr = totalBytes > 0 ? ` — volume estimé : ${formatBytesSafe(totalBytes)}` : '';
+      const sizeStr = totalBytes > 0 ? (t('del_size_est', { size: formatBytesSafe(totalBytes) }) || ` — volume estimé : ${formatBytesSafe(totalBytes)}`) : '';
       confirmSummary.textContent =
-        `Vous allez exécuter "${optMeta.label}" (cibles : ${optMeta.targets.join(' + ')}) sur ${pendingDeleteHashes.length} élément(s)${sizeStr}. Cliquez sur "Valider définitivement" pour lancer.`;
+        t('del_confirm_summary', { label: optMeta.label, targets: optMeta.targets.join(' + '), n: pendingDeleteHashes.length, size: sizeStr, btn: validateBtnLabel }) ||
+        `Vous allez exécuter "${optMeta.label}" (cibles : ${optMeta.targets.join(' + ')}) sur ${pendingDeleteHashes.length} élément(s)${sizeStr}. Cliquez sur "${validateBtnLabel}" pour lancer.`;
     }
     if (confirmBox) confirmBox.style.display = 'block';
     const btn = document.getElementById('del-confirm-btn');
-    if (btn) btn.textContent = 'Valider définitivement';
+    if (btn) btn.textContent = validateBtnLabel;
     return;
   }
 
@@ -2141,7 +2146,7 @@ async function confirmDelete() {
     }
 
     if (!res.ok && res.status !== 207) {
-      const errMsg = (data && data.message) ? data.message : `Erreur serveur (HTTP ${res.status})`;
+      const errMsg = (data && data.message) ? data.message : (t('del_err_server', { status: res.status }) || `Erreur serveur (HTTP ${res.status})`);
       pendingDeleteConfirmArmed = false;
       if (btn) {
         btn.disabled = false;
@@ -2165,6 +2170,7 @@ async function confirmDelete() {
         btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
       }
       showDeleteFeedback(
+        t('del_partial_msg', { audit: data.audit_id || '-', fails: failedParts.join(' | ') }) ||
         `Suppression partielle (audit ${data.audit_id || '-'}) — Échecs : ${failedParts.join(' | ')}`,
         false
       );
@@ -2180,7 +2186,7 @@ async function confirmDelete() {
       btn.disabled = false;
       btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
     }
-    showDeleteFeedback(`Erreur réseau lors de la suppression : ${err.message || err}`, true);
+    showDeleteFeedback(t('del_err_network', { err: err.message || err }) || `Erreur réseau lors de la suppression : ${err.message || err}`, true);
   }
 }
 
