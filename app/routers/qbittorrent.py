@@ -373,6 +373,27 @@ def _detect_item_type(item: dict) -> str:
     return "torrent"
 
 
+
+def get_recent_delete_audits(limit: int = 10) -> List[Dict[str, Any]]:
+    import json as _json
+    audit_path = Path("data/delete_audit.jsonl")
+    if not audit_path.exists():
+        return []
+    try:
+        lines = audit_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        out: List[Dict[str, Any]] = []
+        for raw in reversed(lines[-max(1, int(limit)):]):
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                out.append(_json.loads(raw))
+            except Exception:
+                continue
+        return out
+    except Exception:
+        return []
+
 def _write_delete_audit_log(entry: dict) -> None:
     import json as _json
     from datetime import datetime as _dt, timezone as _tz

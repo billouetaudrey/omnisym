@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.43] - 2026-12-15
+### Added & Improved
+- **Group quick actions & slot-wait indicator**: per-group resume/pause controls in group headers and explicit slot-waiting badge on queued items.
+- **Size summary & audit helpers**: estimated size display in delete confirmation, recent audit reader (`get_recent_delete_audits`), and Telegram audit notification method (`notify_delete_audit`).
+
 ## [2.19.42] - 2026-12-15
 ### Fixed
 - **`Queued` slot state for multi-file DDL folders**: when all global slots (`max_concurrent_downloads`) are occupied by an active batch, waiting batches now properly display as `queued` until at least one file acquires a slot.

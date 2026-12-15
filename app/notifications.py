@@ -1387,3 +1387,20 @@ async def run_telegram_listener() -> None:
         except Exception as e:
             logger.error(f"Erreur listener Telegram: {e}", exc_info=True)
             await asyncio.sleep(6)
+
+
+    async def notify_delete_audit(self, audit_entry: Dict[str, Any]) -> None:
+        if not self.enabled:
+            return
+        try:
+            aid = audit_entry.get("audit_id", "-")
+            mode = audit_entry.get("delete_mode", "-")
+            status = audit_entry.get("status", "-")
+            count = len(audit_entry.get("hashes") or [])
+            msg = (
+                f"🗑️ *Audit suppression OmniSym* (`{aid}`)\n"
+                f"• Statut : *{status}* | Mode : `{mode}` ({count} élément(s))"
+            )
+            await self.send_message(msg)
+        except Exception as exc:
+            logger.debug(f"[TG] notify_delete_audit ignoré : {exc}")

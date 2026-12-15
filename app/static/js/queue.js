@@ -668,6 +668,39 @@ function toggleAllQueueGroups() {
   }
 }
 
+function formatBytesSafe(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '0 o';
+  if (typeof formatSize === 'function') return formatSize(n);
+  const units = ['o', 'Ko', 'Mo', 'Go', 'To'];
+  const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
+  return `${(n / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+}
+
+function pauseOrResumeGroup(groupId, action, ev) {
+  if (ev) ev.stopPropagation();
+  const items = Array.isArray(window.currentQueueItems) ? window.currentQueueItems : [];
+  let hashes = [];
+  if (groupId === 'queued') {
+    hashes = items.filter(it => it.state === 'queued').map(it => it.hash);
+  } else if (groupId === 'downloading') {
+    hashes = items.filter(it => ['downloading', 'resolving', 'copying'].includes(it.state)).map(it => it.hash);
+  } else if (groupId === 'paused') {
+    hashes = items.filter(it => it.state === 'pausedDL').map(it => it.hash);
+  } else if (groupId.startsWith('cat_')) {
+    const cat = groupId.slice(4);
+    hashes = items.filter(it => (it.category || '-') === cat).map(it => it.hash);
+  } else if (groupId.startsWith('mode_')) {
+    const m = groupId.slice(5);
+    hashes = items.filter(it => (it.transfer_mode || 'symlink') === m).map(it => it.hash);
+  }
+  hashes = hashes.filter(Boolean);
+  if (!hashes.length) return;
+  if (typeof batchAction === 'function') {
+    batchAction(action, hashes);
+  }
+}
+
 function renderGroupHeaderRow(groupId, groupIcon, groupTitle, count, badgeClass = 'tag', groupSpeed = 0, itemsList = []) {
   const isCollapsed = isGroupCollapsed(groupId);
   const openClass = isCollapsed ? '' : 'open';
@@ -1997,8 +2030,14 @@ async function confirmDelete() {
     const confirmBox = document.getElementById('del-confirm-box');
     const confirmSummary = document.getElementById('del-confirm-summary');
     if (confirmSummary) {
+      const itemsMap = new Map((window.currentQueueItems || []).map(it => [String(it.hash || '').toLowerCase(), it]));
+      const totalBytes = pendingDeleteHashes.reduce((acc, h) => {
+        const it = itemsMap.get(String(h || '').toLowerCase());
+        return acc + (it ? (Number(it.size) || 0) : 0);
+      }, 0);
+      const sizeStr = totalBytes > 0 ? ` — volume estimé : ${formatBytesSafe(totalBytes)}` : '';
       confirmSummary.textContent =
-        `Vous allez exécuter "${optMeta.label}" (cibles : ${optMeta.targets.join(' + ')}) sur ${pendingDeleteHashes.length} élément(s). Cliquez sur "Valider définitivement" pour lancer.`;
+        `Vous allez exécuter "${optMeta.label}" (cibles : ${optMeta.targets.join(' + ')}) sur ${pendingDeleteHashes.length} élément(s)${sizeStr}. Cliquez sur "Valider définitivement" pour lancer.`;
     }
     if (confirmBox) confirmBox.style.display = 'block';
     const btn = document.getElementById('del-confirm-btn');
