@@ -374,84 +374,129 @@ async def background_worker() -> None:
                         elif "error" in ff[file_idx]:
                             ff[file_idx].pop("error", None)
 
-                for idx, rlink in enumerate(ad_links):
-                    cur_check = torrents_db.get(item_id)
-                    if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
-                        raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                folder_concurrency = max(1, min(10, int(settings_db.get("folder_concurrent_files", 3))))
+                idx_queue: asyncio.Queue[int] = asyncio.Queue()
+                for i in range(total_files):
+                    idx_queue.put_nowait(i)
 
-                    file_done = False
-                    last_file_err: Optional[Exception] = None
-                    for attempt in range(2):
-                        cur_check = torrents_db.get(item_id)
-                        if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
-                            raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                done_or_skipped = 0
+                active_speeds: Dict[int, float] = {}
+                active_fracs: Dict[int, float] = {}
+                abort_exc: Optional[Exception] = None
+                last_file_err: Optional[Exception] = None
+
+                def _refresh_folder_progress(label_txt: str = "") -> None:
+                    cur = torrents_db.get(item_id)
+                    if not cur:
+                        return
+                    cur["dlspeed"] = int(sum(active_speeds.values()))
+                    total_frac = done_or_skipped + sum(active_fracs.values())
+                    cur["progress"] = min(0.99, round(total_frac / total_files, 4)) if total_files > 0 else 0.0
+                    if label_txt:
+                        cur["retry_status"] = label_txt
+
+                async def _folder_worker() -> None:
+                    nonlocal total_copied, consecutive_errors, skipped_count, done_or_skipped, abort_exc, last_file_err
+                    while abort_exc is None:
                         try:
-                            f_info = await alldebrid_unlock_link(http_client, rlink, password=ddl_pwd)
-                            fname = sanitize_filename(str(f_info.get("filename") or f"fichier_{idx + 1}")) or f"fichier_{idx + 1}"
-                            rel_sub = str(f_info.get("path") or "").strip().strip("/")
-                            sub_parts = [sanitize_filename(p) for p in rel_sub.split("/") if p and p not in (".", "..")] if rel_sub else []
-                            dst = folder_root.joinpath(*sub_parts, fname)
-                            dst.parent.mkdir(parents=True, exist_ok=True)
-                            exp_sz = int(f_info.get("size") or 0)
-
-                            _set_folder_file_meta(idx, "downloading", fname, exp_sz)
-                            if item_id in torrents_db:
-                                torrents_db[item_id]["retry_status"] = f"Fichier {idx + 1}/{total_files} : {fname}"
-
-                            if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
-                                total_copied += exp_sz
-                                final_linked_paths.append(str(dst))
-                                _set_folder_file_meta(idx, "done", fname, exp_sz)
-                                if item_id in torrents_db:
-                                    torrents_db[item_id]["progress"] = min(0.99, round((idx + 1) / total_files, 4))
-                                file_done = True
-                                consecutive_errors = 0
-                                break
-
-                            f_tmp = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
-                            tmp_file = f_tmp
-
-                            def folder_on_progress(bytes_copied: int, file_exp: int, instant_speed: float, _idx: int = idx):
-                                cur = torrents_db.get(item_id)
-                                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
-                                    raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
-                                cur["dlspeed"] = int(instant_speed)
-                                frac = min(1.0, bytes_copied / file_exp) if file_exp > 0 else 0.0
-                                cur["progress"] = min(0.99, round((_idx + frac) / total_files, 4))
-
-                            copied_f, _ = await asyncio.to_thread(
-                                download_http_file_chunked,
-                                str(f_info["link"]),
-                                dst,
-                                f_tmp,
-                                speed_limit_bytes,
-                                exp_sz,
-                                folder_on_progress,
-                            )
-                            total_copied += copied_f
-                            final_linked_paths.append(str(dst))
-                            _set_folder_file_meta(idx, "done", fname, copied_f or exp_sz)
-                            file_done = True
-                            consecutive_errors = 0
+                            idx = idx_queue.get_nowait()
+                        except asyncio.QueueEmpty:
                             break
-                        except TransferAbortedError:
-                            raise
-                        except Exception as f_err:
-                            last_file_err = f_err
-                            if attempt == 0:
-                                await asyncio.sleep(2.0)
+                        rlink = ad_links[idx]
+                        try:
+                            cur_check = torrents_db.get(item_id)
+                            if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
+                                abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                break
+                            cur_ff = cur_check.get("folder_files")
+                            if isinstance(cur_ff, list) and idx < len(cur_ff) and cur_ff[idx].get("status") == "excluded":
+                                done_or_skipped += 1
+                                continue
 
-                    if not file_done:
-                        skipped_count += 1
-                        consecutive_errors += 1
-                        _set_folder_file_meta(idx, "skipped", err_val=str(last_file_err or "Erreur")[:120])
-                        logger.warning(
-                            f"Fichier ignoré ({idx + 1}/{total_files}) dans {clean_name} : {last_file_err}"
-                        )
-                        if consecutive_errors >= 15:
-                            raise RuntimeError(
-                                f"Trop d'erreurs consécutives ({consecutive_errors}) — dossier interrompu : {last_file_err}"
-                            )
+                            file_done = False
+                            file_err: Optional[Exception] = None
+                            for attempt in range(2):
+                                cur_check = torrents_db.get(item_id)
+                                if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
+                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                    return
+                                try:
+                                    f_info = await alldebrid_unlock_link(http_client, rlink, password=ddl_pwd)
+                                    fname = sanitize_filename(str(f_info.get("filename") or f"fichier_{idx + 1}")) or f"fichier_{idx + 1}"
+                                    rel_sub = str(f_info.get("path") or "").strip().strip("/")
+                                    sub_parts = [sanitize_filename(p) for p in rel_sub.split("/") if p and p not in (".", "..")] if rel_sub else []
+                                    dst = folder_root.joinpath(*sub_parts, fname)
+                                    dst.parent.mkdir(parents=True, exist_ok=True)
+                                    exp_sz = int(f_info.get("size") or 0)
+
+                                    _set_folder_file_meta(idx, "downloading", fname, exp_sz)
+                                    _refresh_folder_progress(f"{done_or_skipped}/{total_files} ({folder_concurrency} //) : {fname}")
+
+                                    if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
+                                        total_copied += exp_sz
+                                        final_linked_paths.append(str(dst))
+                                        _set_folder_file_meta(idx, "done", fname, exp_sz)
+                                        file_done = True
+                                        consecutive_errors = 0
+                                        break
+
+                                    f_tmp = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
+
+                                    def folder_on_progress(bytes_copied: int, file_exp: int, instant_speed: float, _idx: int = idx):
+                                        cur = torrents_db.get(item_id)
+                                        if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
+                                            raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                        active_speeds[_idx] = instant_speed
+                                        active_fracs[_idx] = min(1.0, bytes_copied / file_exp) if file_exp > 0 else 0.0
+                                        _refresh_folder_progress()
+
+                                    copied_f, _ = await asyncio.to_thread(
+                                        download_http_file_chunked,
+                                        str(f_info["link"]),
+                                        dst,
+                                        f_tmp,
+                                        speed_limit_bytes,
+                                        exp_sz,
+                                        folder_on_progress,
+                                    )
+                                    total_copied += copied_f
+                                    final_linked_paths.append(str(dst))
+                                    _set_folder_file_meta(idx, "done", fname, copied_f or exp_sz)
+                                    file_done = True
+                                    consecutive_errors = 0
+                                    break
+                                except TransferAbortedError as t_abort:
+                                    abort_exc = t_abort
+                                    return
+                                except Exception as f_err:
+                                    file_err = f_err
+                                    last_file_err = f_err
+                                    if attempt == 0:
+                                        await asyncio.sleep(2.0)
+                                finally:
+                                    active_speeds.pop(idx, None)
+                                    active_fracs.pop(idx, None)
+
+                            done_or_skipped += 1
+                            if not file_done:
+                                skipped_count += 1
+                                consecutive_errors += 1
+                                _set_folder_file_meta(idx, "skipped", err_val=str(file_err or "Erreur")[:120])
+                                logger.warning(
+                                    f"Fichier ignoré ({idx + 1}/{total_files}) dans {clean_name} : {file_err}"
+                                )
+                                if consecutive_errors >= 15 and abort_exc is None:
+                                    abort_exc = RuntimeError(
+                                        f"Trop d'erreurs consécutives ({consecutive_errors}) — dossier interrompu : {file_err}"
+                                    )
+                                    break
+                            _refresh_folder_progress()
+                        finally:
+                            idx_queue.task_done()
+
+                await asyncio.gather(*[_folder_worker() for _ in range(folder_concurrency)])
+                if abort_exc is not None:
+                    raise abort_exc
 
                 if not final_linked_paths and skipped_count > 0:
                     raise RuntimeError(f"Aucun fichier téléchargé ({skipped_count} erreur(s)) : {last_file_err}")

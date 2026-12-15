@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.29] — 2026-12-15
+
+### Added
+- **Configurable Parallel File Downloads Inside Folders (`folder_concurrent_files`)**:
+  - Added a concurrent worker pool inside `_run_ddl_download` ([worker.py](app/worker.py)) to download multiple files from a folder simultaneously (`1`, `3`, `5`, or `8` in parallel, default `3`) with aggregated speed and progress.
+  - Added a **`1 / 3 / 5 / 8` parallel files** selector directly in `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js), [web.py](app/routers/web.py)).
+
+## [2.19.28] — 2026-12-15
+
+### Added
+- **File & Extension Exclusion Inside the Folder Files Modal**:
+  - Added `POST /api/queue/{hash}/files/exclude` ([web.py](app/routers/web.py)) to exclude (or restore) files by index or in bulk by extension (e.g. `txt, nfo, url`), with automatic skip in the download worker ([worker.py](app/worker.py)).
+  - Added an **`🧹 Exclure extensions`** input/button, block checkboxes with **`🗑️ Exclure sélectionnés`**, and per-row **`🗑️` / `↩️`** buttons inside `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+
 ## [2.19.27] — 2026-12-15
 
 ### Added

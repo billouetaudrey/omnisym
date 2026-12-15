@@ -170,7 +170,16 @@ async def ui_queue_feed():
                 "eta": int(item.get("eta") or 0),
                 "ready_since": int(item.get("ready_since") or 0),
                 "added_on": int(item.get("added_on") or 0),
-                "folder_total_files": len(item.get("folder_files") or item.get("ad_redirect_links") or (item.get("mega_info") or {}).get("files") or []),
+                "folder_total_files": sum(
+                    1
+                    for f in (
+                        item.get("folder_files")
+                        or item.get("ad_redirect_links")
+                        or (item.get("mega_info") or {}).get("files")
+                        or []
+                    )
+                    if not isinstance(f, dict) or f.get("status") != "excluded"
+                ),
                 "folder_done_files": sum(1 for f in (item.get("folder_files") or []) if f.get("status") == "done"),
             }
             for h, item in items_sorted
@@ -244,6 +253,7 @@ async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50)
             "done": sum(1 for f in files if f.get("status") == "done"),
             "downloading": sum(1 for f in files if f.get("status") == "downloading"),
             "skipped": sum(1 for f in files if f.get("status") in ("skipped", "error")),
+            "excluded": sum(1 for f in files if f.get("status") == "excluded"),
             "pending": sum(1 for f in files if f.get("status", "pending") == "pending"),
         }
         slice_items = [
@@ -266,8 +276,90 @@ async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50)
                 "limit": safe_limit,
                 "summary": summary,
                 "files": slice_items,
+                "folder_concurrent_files": max(1, min(10, int(settings_db.get("folder_concurrent_files", 3)))),
             }
         )
+
+
+@router.post("/api/queue/{item_hash}/files/exclude")
+async def api_queue_exclude_files(
+    item_hash: str,
+    indices: str = Form(""),
+    extensions: str = Form(""),
+    action: str = Form("exclude"),
+):
+    """Exclut (ou restaure) des fichiers d'un dossier DDL par index ou par extension (ex: txt, nfo)."""
+    h = item_hash.strip().lower()
+    target_status = "pending" if action.strip().lower() == "restore" else "excluded"
+
+    idx_set = set()
+    for part in (indices or "").split(","):
+        p = part.strip()
+        if p.isdigit():
+            idx_set.add(int(p))
+
+    ext_set = set()
+    for part in (extensions or "").replace(";", ",").split(","):
+        e = part.strip().lower().lstrip("*.")
+        if e:
+            ext_set.add(f".{e}")
+
+    if not idx_set and not ext_set:
+        return JSONResponse({"status": "error", "detail": "Aucun fichier ou extension spécifié"}, status_code=400)
+
+    changed = 0
+    async with state_lock:
+        item = torrents_db.get(h)
+        if not item:
+            return JSONResponse({"status": "error", "detail": "Élément introuvable"}, status_code=404)
+
+        files = item.get("folder_files")
+        if not isinstance(files, list):
+            if item.get("mega_info") and isinstance(item["mega_info"].get("files"), list):
+                files = [
+                    {
+                        "name": str(f.get("rel_path") or f"Fichier #{i + 1}"),
+                        "size": int(f.get("size") or 0),
+                        "status": "pending",
+                    }
+                    for i, f in enumerate(item["mega_info"]["files"])
+                ]
+            elif isinstance(item.get("ad_redirect_links"), list):
+                files = [
+                    {"name": f"Fichier #{i + 1}", "size": 0, "status": "pending"}
+                    for i in range(len(item["ad_redirect_links"]))
+                ]
+            else:
+                files = []
+            item["folder_files"] = files
+
+        for pos, f in enumerate(files):
+            one_based = pos + 1
+            fname = str(f.get("name") or "").lower()
+            match_idx = one_based in idx_set
+            match_ext = any(fname.endswith(ext) for ext in ext_set) if ext_set else False
+            if match_idx or match_ext:
+                if target_status == "excluded" and f.get("status") != "excluded":
+                    f["status"] = "excluded"
+                    changed += 1
+                elif target_status == "pending" and f.get("status") == "excluded":
+                    f["status"] = "pending"
+                    changed += 1
+
+        if changed:
+            save_state()
+
+    return JSONResponse({"status": "ok", "changed": changed, "action": target_status})
+
+
+@router.post("/api/queue/folder-concurrency")
+async def api_queue_folder_concurrency(concurrency: int = Form(...)):
+    """Met à jour le nombre de fichiers téléchargés en parallèle dans un dossier."""
+    val = max(1, min(10, int(concurrency)))
+    async with state_lock:
+        settings_db["folder_concurrent_files"] = val
+        save_state()
+    return JSONResponse({"status": "ok", "folder_concurrent_files": val})
 
 
 @router.post("/api/queue/force-sync")

@@ -9,6 +9,20 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.29] — 2026-12-15
+
+### Ajouté
+- **Téléchargement parallèle configurable par dossier (`folder_concurrent_files`)** :
+  - Ajout d'un pool de workers parallèles dans `_run_ddl_download` ([worker.py](app/worker.py)) permettant de télécharger plusieurs fichiers d'un dossier simultanément (`1`, `3`, `5` ou `8` en parallèle, `3` par défaut) avec cumul des débits et progression globale.
+  - Sélecteur **`1 / 3 / 5 / 8 fichiers //`** directement dans la modale `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js), [web.py](app/routers/web.py)).
+
+## [2.19.28] — 2026-12-15
+
+### Ajouté
+- **Exclusion de fichiers / extensions depuis la liste des fichiers d'un dossier** :
+  - Ajout de `POST /api/queue/{hash}/files/exclude` ([web.py](app/routers/web.py)) permettant d'exclure (ou restaurer) des fichiers individuels par index ou en masse par extension (ex. `txt, nfo, url`), et saut automatique des fichiers exclus dans le worker ([worker.py](app/worker.py)).
+  - Ajout dans la modale `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)) d'un champ **`🧹 Exclure extensions`**, de cases à cocher avec **`🗑️ Exclure sélectionnés`** et d'un bouton **`🗑️` / `↩️`** par ligne.
+
 ## [2.19.27] — 2026-12-15
 
 ### Ajouté

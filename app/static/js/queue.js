@@ -1465,7 +1465,7 @@ function changeFolderFilesLimit(limitVal) {
 async function loadFolderFilesBlock() {
   if (!ffCurrentHash) return;
   const tbody = document.getElementById('ff-tbody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="padding:12px;text-align:center;color:#8b949e;">⏳ Chargement...</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">⏳ Chargement...</td></tr>';
   try {
     const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files?offset=${ffCurrentOffset}&limit=${ffCurrentLimit}`, { cache: 'no-store' });
     if (!res.ok) return;
@@ -1475,6 +1475,11 @@ async function loadFolderFilesBlock() {
     const titleEl = document.getElementById('ff-modal-title');
     if (titleEl) titleEl.textContent = `📁 ${data.name || ''} (${ffCurrentTotal})`;
 
+    const concSel = document.getElementById('ff-concurrency-select');
+    if (concSel && data.folder_concurrent_files) {
+      concSel.value = String(data.folder_concurrent_files);
+    }
+
     const sum = data.summary || {};
     const sumEl = document.getElementById('ff-summary-bar');
     if (sumEl) {
@@ -1483,6 +1488,7 @@ async function loadFolderFilesBlock() {
         <span class="badge run">⬇️ ${sum.downloading || 0} en cours</span>
         <span class="badge pause">⏳ ${sum.pending || 0} en attente</span>
         ${sum.skipped ? `<span class="badge err">⚠️ ${sum.skipped} ignoré(s)</span>` : ''}
+        ${sum.excluded ? `<span class="badge pause" style="opacity:0.75;">🚫 ${sum.excluded} exclu(s)</span>` : ''}
       `;
     }
 
@@ -1504,31 +1510,93 @@ async function loadFolderFilesBlock() {
     if (prevBtn) prevBtn.disabled = ffCurrentOffset <= 0;
     if (nextBtn) nextBtn.disabled = ffCurrentOffset + ffCurrentLimit >= ffCurrentTotal;
 
+    const chkAll = document.getElementById('ff-chk-all');
+    if (chkAll) chkAll.checked = false;
+
     const files = data.files || [];
     if (tbody) {
       if (!files.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="padding:12px;text-align:center;color:#8b949e;">Aucun fichier</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">Aucun fichier</td></tr>';
       } else {
         tbody.innerHTML = files.map(f => {
           let stBadge = '<span class="badge pause">⏳ En attente</span>';
+          let rowStyle = 'border-top:1px solid var(--border-muted);';
           if (f.status === 'done') stBadge = '<span class="badge ok">✅ Terminé</span>';
           else if (f.status === 'downloading') stBadge = '<span class="badge run">⬇️ En cours</span>';
-          else if (f.status === 'skipped' || f.status === 'error') {
+          else if (f.status === 'excluded') {
+            stBadge = '<span class="badge pause" style="opacity:0.7;">🚫 Exclu</span>';
+            rowStyle += 'opacity:0.55;';
+          } else if (f.status === 'skipped' || f.status === 'error') {
             stBadge = `<span class="badge err" title="${esc(f.error || '')}">⚠️ Ignoré</span>`;
           }
           const sz = Number(f.size) > 0 ? formatSize(Number(f.size)) : '--';
-          return `<tr style="border-top:1px solid var(--border-muted);">
+          const actBtn = f.status === 'excluded'
+            ? `<button type="button" class="btn-sec" onclick="toggleExcludeFolderFile(${f.index}, false)" title="Restaurer" style="padding:2px 6px;font-size:11px;">↩️</button>`
+            : `<button type="button" class="btn-del" onclick="toggleExcludeFolderFile(${f.index}, true)" title="Exclure ce fichier" style="padding:2px 6px;font-size:11px;">🗑️</button>`;
+          return `<tr style="${rowStyle}">
+            <td style="padding:6px 8px;"><input type="checkbox" class="ff-row-chk" value="${f.index}" onchange="updateFolderFilesSel()"></td>
             <td class="mono" style="padding:6px 8px;color:#8b949e;">${f.index}</td>
             <td style="padding:6px 8px;word-break:break-word;">${esc(f.name)}</td>
             <td class="mono" style="padding:6px 8px;">${sz}</td>
             <td style="padding:6px 8px;">${stBadge}</td>
+            <td style="padding:6px 8px;text-align:right;">${actBtn}</td>
           </tr>`;
         }).join('');
       }
     }
+    updateFolderFilesSel();
   } catch (e) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="padding:12px;text-align:center;color:#f85149;">Erreur de chargement</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#f85149;">Erreur de chargement</td></tr>';
   }
+}
+
+function toggleAllFolderFiles(master) {
+  document.querySelectorAll('.ff-row-chk').forEach(c => { c.checked = master.checked; });
+  updateFolderFilesSel();
+}
+
+function updateFolderFilesSel() {
+  const checked = document.querySelectorAll('.ff-row-chk:checked').length;
+  const btn = document.getElementById('ff-exclude-sel-btn');
+  if (btn) btn.disabled = checked === 0;
+}
+
+async function toggleExcludeFolderFile(indexVal, doExclude) {
+  if (!ffCurrentHash) return;
+  const fd = new FormData();
+  fd.append('indices', String(indexVal));
+  fd.append('action', doExclude ? 'exclude' : 'restore');
+  await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files/exclude`, { method: 'POST', body: fd });
+  await loadFolderFilesBlock();
+}
+
+async function excludeSelectedFolderFiles() {
+  if (!ffCurrentHash) return;
+  const ids = Array.from(document.querySelectorAll('.ff-row-chk:checked')).map(c => c.value);
+  if (!ids.length) return;
+  const fd = new FormData();
+  fd.append('indices', ids.join(','));
+  fd.append('action', 'exclude');
+  await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files/exclude`, { method: 'POST', body: fd });
+  await loadFolderFilesBlock();
+}
+
+async function changeFolderConcurrency(val) {
+  const fd = new FormData();
+  fd.append('concurrency', String(val || 3));
+  await fetch('/api/queue/folder-concurrency', { method: 'POST', body: fd });
+}
+
+async function excludeFolderExtensions() {
+  if (!ffCurrentHash) return;
+  const inp = document.getElementById('ff-ext-input');
+  const exts = inp ? inp.value.trim() : '';
+  if (!exts) return;
+  const fd = new FormData();
+  fd.append('extensions', exts);
+  fd.append('action', 'exclude');
+  await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files/exclude`, { method: 'POST', body: fd });
+  await loadFolderFilesBlock();
 }
 
 function openDeleteModal(hashes) {
