@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile, Body
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.alldebrid import (
@@ -346,14 +346,388 @@ async def qb_torrents_files(hash: str):
     return JSONResponse(files_list)
 
 
+ALLOWED_DELETE_MODES = {
+    "magnet": ("local", "local_and_magnets", "omnisym", "all"),
+    "torrent": ("local", "local_and_magnets", "omnisym", "all"),
+    "direct": ("local", "omnisym", "both"),
+}
+
+DELETE_MODE_TARGETS = {
+    "local": {"local": True, "magnets": False, "omnisym": False},
+    "local_and_magnets": {"local": True, "magnets": True, "omnisym": False},
+    "omnisym": {"local": False, "magnets": False, "omnisym": True},
+    "all": {"local": True, "magnets": True, "omnisym": True},
+    "both": {"local": True, "magnets": False, "omnisym": True},
+}
+
+
+def _detect_item_type(item: dict) -> str:
+    if bool(item.get("is_ddl")):
+        return "direct"
+    explicit = str(item.get("item_type") or "").strip().lower()
+    if explicit in ("magnet", "torrent", "direct"):
+        return explicit
+    mag = str(item.get("magnet_uri") or "").strip().lower()
+    if mag.startswith("magnet:?"):
+        return "magnet"
+    return "torrent"
+
+
+def _write_delete_audit_log(entry: dict) -> None:
+    import json as _json
+    from datetime import datetime as _dt, timezone as _tz
+
+    entry["timestamp"] = _dt.now(_tz.utc).isoformat()
+    audit_path = Path("data/delete_audit.jsonl")
+    try:
+        audit_path.parent.mkdir(parents=True, exist_ok=True)
+        with audit_path.open("a", encoding="utf-8") as fh:
+            fh.write(_json.dumps(entry, ensure_ascii=False) + "\n")
+    except Exception as exc:
+        logger.warning(f"[AUDIT][DELETE] Ecriture fichier audit impossible : {exc}")
+
+    logger.info(
+        f"[AUDIT][DELETE] id={entry.get('audit_id')} status={entry.get('status')} "
+        f"mode={entry.get('delete_mode')} count={len(entry.get('hashes', []))} "
+        f"steps={entry.get('summary')}"
+    )
+
+
+async def _execute_typed_deletion(
+    target_hashes: List[str],
+    delete_mode: str,
+    requested_item_type: Optional[str] = None,
+    confirmed: bool = True,
+    source: str = "api",
+) -> JSONResponse:
+    import uuid as _uuid
+
+    audit_id = _uuid.uuid4().hex[:12]
+    clean_mode = (delete_mode or "").strip().lower()
+    clean_req_type = (requested_item_type or "").strip().lower() or None
+
+    if not target_hashes:
+        return JSONResponse(
+            {
+                "status": "error",
+                "code": "EMPTY_HASHES",
+                "message": "Aucun identifiant d'element fourni pour la suppression.",
+                "audit_id": audit_id,
+            },
+            status_code=400,
+        )
+
+    if not confirmed:
+        return JSONResponse(
+            {
+                "status": "error",
+                "code": "CONFIRMATION_REQUIRED",
+                "message": "Confirmation explicite requise avant suppression.",
+                "audit_id": audit_id,
+            },
+            status_code=400,
+        )
+
+    if clean_req_type is not None and clean_req_type not in ALLOWED_DELETE_MODES:
+        return JSONResponse(
+            {
+                "status": "error",
+                "code": "INVALID_ITEM_TYPE",
+                "message": f"Type d'element inconnu : '{clean_req_type}'. Types valides : magnet, torrent, direct.",
+                "audit_id": audit_id,
+            },
+            status_code=400,
+        )
+
+    if clean_mode not in DELETE_MODE_TARGETS:
+        return JSONResponse(
+            {
+                "status": "error",
+                "code": "UNKNOWN_DELETE_MODE",
+                "message": f"Mode de suppression inconnu : '{clean_mode}'.",
+                "allowed_modes_by_type": {k: list(v) for k, v in ALLOWED_DELETE_MODES.items()},
+                "audit_id": audit_id,
+            },
+            status_code=400,
+        )
+
+    # Phase 1 : Inspection & validation de compatibilite avant toute modification
+    resolved_items = []
+    missing_hashes = []
+    async with state_lock:
+        for h in target_hashes:
+            item = torrents_db.get(h)
+            if not item:
+                missing_hashes.append(h)
+                continue
+            actual_type = _detect_item_type(item)
+            if clean_req_type is not None:
+                # magnet et torrent partagent la meme famille, mais direct est strictement separe
+                req_is_direct = clean_req_type == "direct"
+                act_is_direct = actual_type == "direct"
+                if req_is_direct != act_is_direct:
+                    return JSONResponse(
+                        {
+                            "status": "error",
+                            "code": "ITEM_TYPE_MISMATCH",
+                            "message": (
+                                f"Type incompatible pour '{item.get('name') or h}' : "
+                                f"type reel='{actual_type}', type demande='{clean_req_type}'."
+                            ),
+                            "hash": h,
+                            "actual_type": actual_type,
+                            "audit_id": audit_id,
+                        },
+                        status_code=400,
+                    )
+            allowed_for_item = ALLOWED_DELETE_MODES[actual_type]
+            if clean_mode not in allowed_for_item:
+                return JSONResponse(
+                    {
+                        "status": "error",
+                        "code": "INCOMPATIBLE_DELETE_MODE",
+                        "message": (
+                            f"Le mode '{clean_mode}' est incompatible avec un element de type '{actual_type}' "
+                            f"({item.get('name') or h}). Modes autorises : {', '.join(allowed_for_item)}."
+                        ),
+                        "hash": h,
+                        "item_type": actual_type,
+                        "delete_mode": clean_mode,
+                        "allowed_modes": list(allowed_for_item),
+                        "audit_id": audit_id,
+                    },
+                    status_code=400,
+                )
+            resolved_items.append(
+                {
+                    "hash": h,
+                    "name": str(item.get("name") or h),
+                    "item_type": actual_type,
+                    "ad_id": item.get("ad_id"),
+                    "deleted_on_ad": bool(item.get("deleted_on_ad")),
+                    "snapshot": dict(item),
+                }
+            )
+
+    if not resolved_items and missing_hashes:
+        err_payload = {
+            "status": "error",
+            "code": "ITEMS_NOT_FOUND",
+            "message": f"Aucun element trouve dans OmniSym pour les identifiants fournis ({len(missing_hashes)}).",
+            "missing_hashes": missing_hashes,
+            "audit_id": audit_id,
+        }
+        _write_delete_audit_log(
+            {
+                "audit_id": audit_id,
+                "source": source,
+                "status": "error",
+                "delete_mode": clean_mode,
+                "hashes": target_hashes,
+                "summary": {"missing": missing_hashes},
+            }
+        )
+        return JSONResponse(err_payload, status_code=404)
+
+    plan = DELETE_MODE_TARGETS[clean_mode]
+    targets_requested = [k for k, enabled in plan.items() if enabled]
+
+    steps = {
+        "local": {"requested": plan["local"], "succeeded": [], "failed": []},
+        "magnets": {"requested": plan["magnets"], "succeeded": [], "failed": []},
+        "omnisym": {"requested": plan["omnisym"], "succeeded": [], "failed": []},
+    }
+    if missing_hashes:
+        for mh in missing_hashes:
+            steps["omnisym"]["failed"].append({"hash": mh, "name": mh, "error": "Element introuvable dans OmniSym"})
+
+    # Etape 1 : Suppression locale (disque / symlinks)
+    if plan["local"]:
+        for info in resolved_items:
+            h = info["hash"]
+            try:
+                async with state_lock:
+                    live_item = torrents_db.get(h) or info["snapshot"]
+                    remove_local_artifacts(live_item)
+                    if not plan["omnisym"] and h in torrents_db:
+                        torrents_db[h]["linked_paths"] = []
+                        torrents_db[h]["content_path"] = ""
+                        torrents_db[h]["files_linked"] = 0
+                        torrents_db[h]["progress"] = 0.0
+                        torrents_db[h]["completion_on"] = -1
+                        torrents_db[h]["state"] = "pausedDL"
+                        torrents_db[h]["dlspeed"] = 0
+                        torrents_db[h]["eta"] = 0
+                        torrents_db[h].pop("folder_files", None)
+                steps["local"]["succeeded"].append({"hash": h, "name": info["name"]})
+            except Exception as exc:
+                logger.error(f"[AUDIT][DELETE] Echec suppression locale pour {h[:8]} ({info['name']}) : {exc}")
+                steps["local"]["failed"].append({"hash": h, "name": info["name"], "error": str(exc)})
+
+    # Etape 2 : Suppression des magnets associes (debrideur)
+    if plan["magnets"]:
+        api_key = str(settings_db.get("api_key") or "").strip()
+        items_with_magnet = [
+            info for info in resolved_items
+            if info["ad_id"] and str(info["ad_id"]).isdigit() and not info["deleted_on_ad"]
+        ]
+        items_without_magnet = [
+            info for info in resolved_items
+            if not (info["ad_id"] and str(info["ad_id"]).isdigit()) or info["deleted_on_ad"]
+        ]
+        for info in items_without_magnet:
+            steps["magnets"]["succeeded"].append(
+                {
+                    "hash": info["hash"],
+                    "name": info["name"],
+                    "note": "Deja supprime ou aucun ID magnet associe",
+                }
+            )
+        if items_with_magnet:
+            if not api_key:
+                for info in items_with_magnet:
+                    steps["magnets"]["failed"].append(
+                        {
+                            "hash": info["hash"],
+                            "name": info["name"],
+                            "error": "Cle API debrideur manquante",
+                        }
+                    )
+            else:
+                async with httpx.AsyncClient() as client:
+                    for info in items_with_magnet:
+                        h = info["hash"]
+                        try:
+                            await alldebrid_delete_magnet(client, int(info["ad_id"]))
+                            async with state_lock:
+                                if h in torrents_db:
+                                    torrents_db[h]["deleted_on_ad"] = True
+                            steps["magnets"]["succeeded"].append(
+                                {"hash": h, "name": info["name"], "ad_id": int(info["ad_id"])}
+                            )
+                        except Exception as exc:
+                            logger.error(f"[AUDIT][DELETE] Echec suppression magnet {info['ad_id']} ({h[:8]}) : {exc}")
+                            steps["magnets"]["failed"].append(
+                                {"hash": h, "name": info["name"], "ad_id": int(info["ad_id"]), "error": str(exc)}
+                            )
+
+    # Etape 3 : Suppression cote OmniSym (file d'attente / etat)
+    if plan["omnisym"]:
+        try:
+            async with state_lock:
+                for info in resolved_items:
+                    h = info["hash"]
+                    try:
+                        torrents_db.pop(h, None)
+                        steps["omnisym"]["succeeded"].append({"hash": h, "name": info["name"]})
+                    except Exception as exc:
+                        steps["omnisym"]["failed"].append({"hash": h, "name": info["name"], "error": str(exc)})
+                save_state()
+        except Exception as exc:
+            logger.error(f"[AUDIT][DELETE] Echec sauvegarde etat OmniSym : {exc}")
+            for info in resolved_items:
+                if not any(x["hash"] == info["hash"] for x in steps["omnisym"]["failed"]):
+                    steps["omnisym"]["failed"].append({"hash": info["hash"], "name": info["name"], "error": str(exc)})
+    else:
+        try:
+            async with state_lock:
+                save_state()
+        except Exception as exc:
+            logger.warning(f"[AUDIT][DELETE] Echec sauvegarde etat apres suppression partielle : {exc}")
+
+    total_ok = sum(len(steps[k]["succeeded"]) for k in ("local", "magnets", "omnisym") if steps[k]["requested"])
+    total_err = sum(len(steps[k]["failed"]) for k in ("local", "magnets", "omnisym"))
+
+    if total_err == 0 and total_ok > 0:
+        overall_status = "success"
+        http_code = 200
+    elif total_ok > 0 and total_err > 0:
+        overall_status = "partial"
+        http_code = 207
+    else:
+        overall_status = "error"
+        http_code = 500
+
+    audit_record = {
+        "audit_id": audit_id,
+        "source": source,
+        "status": overall_status,
+        "delete_mode": clean_mode,
+        "targets_requested": targets_requested,
+        "hashes": target_hashes,
+        "items": [{"hash": x["hash"], "name": x["name"], "item_type": x["item_type"]} for x in resolved_items],
+        "summary": {
+            k: {"ok": len(steps[k]["succeeded"]), "failed": len(steps[k]["failed"])}
+            for k in ("local", "magnets", "omnisym")
+            if steps[k]["requested"]
+        },
+        "errors": {
+            k: steps[k]["failed"]
+            for k in ("local", "magnets", "omnisym")
+            if steps[k]["failed"]
+        },
+    }
+    _write_delete_audit_log(audit_record)
+
+    return JSONResponse(
+        {
+            "status": overall_status,
+            "audit_id": audit_id,
+            "delete_mode": clean_mode,
+            "targets_requested": targets_requested,
+            "steps": steps,
+            "items": audit_record["items"],
+        },
+        status_code=http_code,
+    )
+
+
+@router.post("/api/items/delete")
+async def api_items_delete(payload: dict = Body(...)):
+    raw_hashes = payload.get("hashes") or []
+    if isinstance(raw_hashes, str):
+        target_hashes = [h.strip().lower() for h in raw_hashes.split("|") if h.strip()]
+    else:
+        target_hashes = [str(h).strip().lower() for h in raw_hashes if str(h).strip()]
+    delete_mode = str(payload.get("delete_mode") or payload.get("deleteMode") or "").strip()
+    item_type = payload.get("item_type") or payload.get("itemType")
+    confirmed = bool(payload.get("confirmed", False))
+    return await _execute_typed_deletion(
+        target_hashes=target_hashes,
+        delete_mode=delete_mode,
+        requested_item_type=str(item_type) if item_type is not None else None,
+        confirmed=confirmed,
+        source="api_json",
+    )
+
+
 @router.post("/api/v2/torrents/delete")
 async def qb_torrents_delete(
     hashes: str = Form(...),
+    deleteMode: Optional[str] = Form(None),
+    delete_mode: Optional[str] = Form(None),
+    itemType: Optional[str] = Form(None),
+    item_type: Optional[str] = Form(None),
+    confirmed: Optional[str] = Form(None),
     deleteFiles: Optional[str] = Form(None),
     deleteProvider: Optional[str] = Form(None),
     keepInQueue: Optional[str] = Form(None),
 ):
     target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]
+    explicit_mode = (deleteMode or delete_mode or "").strip()
+
+    # Mode explicite type (UI OmniSym ou appel API cible)
+    if explicit_mode:
+        is_confirmed = True if confirmed is None else (confirmed.strip().lower() in ("1", "true", "yes", "on"))
+        return await _execute_typed_deletion(
+            target_hashes=target_hashes,
+            delete_mode=explicit_mode,
+            requested_item_type=(itemType or item_type),
+            confirmed=is_confirmed,
+            source="web_ui",
+        )
+
+    # Compatibilite native qBittorrent / Radarr / Sonarr / Prowlarr
     ad_ids_to_delete: List[int] = []
     keep_in_queue = (keepInQueue or "false").lower() == "true"
 
@@ -395,10 +769,6 @@ async def qb_torrents_delete(
                         and item.get("state") in ("completed", "uploading", "pausedUP", "stalledUP")
                         and int(item.get("completion_on") or 0) > 0
                     )
-                    # Supprimer sur le provider (AllDebrid / RealDebrid / etc.) si :
-                    # 1. Option globale delete_on_provider activée
-                    # 2. OU torrent non terminé (échec, bloqué, non-caché, annulé/blocklisté par *arr)
-                    # 3. OU suppression locale demandée et torrent jamais importé dans la médiathèque
                     should_del_ad = (
                         global_del_provider
                         or (not is_completed)
@@ -414,7 +784,7 @@ async def qb_torrents_delete(
         save_state()
 
     logger.info(
-        f"Suppression demandée pour {len(target_hashes)} torrent(s) (local={should_delete_local}, ad_ids={ad_ids_to_delete})."
+        f"Suppression qBittorrent compat pour {len(target_hashes)} torrent(s) (local={should_delete_local}, ad_ids={ad_ids_to_delete})."
     )
 
     if ad_ids_to_delete and settings_db.get("api_key"):

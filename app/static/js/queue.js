@@ -1673,28 +1673,171 @@ async function excludeFolderExtensions() {
   await loadFolderFilesBlock();
 }
 
-function openDeleteModal(hashes) {
-  if (!hashes.length) return;
-  pendingDeleteHashes = hashes;
-  modalOpen = true;
-  document.getElementById('del-modal-desc').textContent = t('modal_desc', { n: hashes.length });
+const DELETE_OPTIONS_BY_TYPE = {
+  torrent: [
+    {
+      value: 'omnisym',
+      label: "Supprimer d'OmniSym uniquement",
+      hint: 'Retire de la file OmniSym (conserve les fichiers locaux et le magnet)',
+      targets: ['OmniSym'],
+    },
+    {
+      value: 'local',
+      label: 'Supprimer en local uniquement',
+      hint: 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
+      targets: ['Local'],
+    },
+    {
+      value: 'local_and_magnets',
+      label: 'Supprimer local + magnets',
+      hint: 'Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)',
+      targets: ['Local', 'Magnets'],
+    },
+    {
+      value: 'all',
+      label: 'Tout supprimer (local + magnets + OmniSym)',
+      hint: 'Suppression complète : fichiers locaux, magnets associés et entrée OmniSym',
+      targets: ['Local', 'Magnets', 'OmniSym'],
+    },
+  ],
+  direct: [
+    {
+      value: 'omnisym',
+      label: "Supprimer d'OmniSym uniquement",
+      hint: 'Retire le lien de la file OmniSym (conserve les fichiers locaux)',
+      targets: ['OmniSym'],
+    },
+    {
+      value: 'local',
+      label: 'Supprimer en local uniquement',
+      hint: 'Supprime les fichiers sur le disque (conserve le lien dans OmniSym)',
+      targets: ['Local'],
+    },
+    {
+      value: 'both',
+      label: 'Supprimer les deux (local + OmniSym)',
+      hint: 'Supprime les fichiers locaux et retire le lien d’OmniSym',
+      targets: ['Local', 'OmniSym'],
+    },
+  ],
+  mixed: [
+    {
+      value: 'omnisym',
+      label: "Supprimer d'OmniSym uniquement",
+      hint: 'Retire les éléments d’OmniSym (conserve les fichiers locaux)',
+      targets: ['OmniSym'],
+    },
+    {
+      value: 'local',
+      label: 'Supprimer en local uniquement',
+      hint: 'Supprime les fichiers locaux (conserve les entrées dans OmniSym)',
+      targets: ['Local'],
+    },
+  ],
+};
 
-  // Restauration du choix mémorisé
-  const isRemembered = localStorage.getItem('omnisym_del_remember') === '1';
+let pendingDeleteTypeGroup = 'torrent';
+let pendingDeleteConfirmArmed = false;
+
+function resolveDeleteTypeGroup(hashes) {
+  const itemsMap = new Map((window.currentQueueItems || []).map(it => [String(it.hash || '').toLowerCase(), it]));
+  const matched = hashes.map(h => itemsMap.get(String(h || '').toLowerCase())).filter(Boolean);
+  if (!matched.length) {
+    return { group: 'torrent', apiItemType: '' };
+  }
+  const allDirect = matched.every(it => Boolean(it.is_ddl));
+  const anyDirect = matched.some(it => Boolean(it.is_ddl));
+  if (allDirect) {
+    return { group: 'direct', apiItemType: 'direct' };
+  }
+  if (anyDirect) {
+    return { group: 'mixed', apiItemType: '' };
+  }
+  return { group: 'torrent', apiItemType: 'magnet' };
+}
+
+function getSelectedDeleteMode() {
+  const checked = document.querySelector('input[name="opt-del-mode"]:checked');
+  return checked ? checked.value : '';
+}
+
+function onDeleteModeChange() {
+  pendingDeleteConfirmArmed = false;
+  const confirmBox = document.getElementById('del-confirm-box');
+  if (confirmBox) confirmBox.style.display = 'none';
+  const btn = document.getElementById('del-confirm-btn');
+  if (btn) btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
+  const fb = document.getElementById('del-modal-feedback');
+  if (fb) fb.style.display = 'none';
+}
+
+function renderDeleteOptions(group) {
+  const container = document.getElementById('del-options-container');
+  if (!container) return;
+  const options = DELETE_OPTIONS_BY_TYPE[group] || DELETE_OPTIONS_BY_TYPE.torrent;
+  const storageKey = 'omnisym_del_mode_' + group;
+  const isRemembered = localStorage.getItem('omnisym_del_remember_' + group) === '1';
+  const savedMode = isRemembered ? localStorage.getItem(storageKey) : null;
+  const defaultVal = options.some(o => o.value === savedMode)
+    ? savedMode
+    : options[options.length - 1].value;
+
   const remChk = document.getElementById('opt-del-remember');
   if (remChk) remChk.checked = isRemembered;
 
-  if (isRemembered) {
-    const savedFiles = localStorage.getItem('omnisym_del_files');
-    const savedAd = localStorage.getItem('omnisym_del_ad');
-    const chkFiles = document.getElementById('opt-del-files');
-    const chkAd = document.getElementById('opt-del-ad');
-    if (chkFiles && savedFiles !== null) {
-      chkFiles.checked = savedFiles === '1';
+  container.innerHTML = options.map(opt => {
+    const isChecked = opt.value === defaultVal ? 'checked' : '';
+    const badges = opt.targets.map(tg =>
+      `<span style="font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);margin-left:4px;">${esc(tg)}</span>`
+    ).join('');
+    return `
+      <label for="opt-del-mode-${esc(opt.value)}" style="display:flex;align-items:flex-start;gap:10px;padding:9px 11px;border-radius:8px;border:1px solid var(--border-muted);cursor:pointer;background:rgba(255,255,255,0.02);">
+        <input type="radio" name="opt-del-mode" id="opt-del-mode-${esc(opt.value)}" value="${esc(opt.value)}" ${isChecked} onchange="onDeleteModeChange()" style="margin-top:3px;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:13px;">${esc(opt.label)} ${badges}</div>
+          <div style="font-size:11.5px;color:#8b949e;margin-top:2px;">${esc(opt.hint)}</div>
+        </div>
+      </label>
+    `;
+  }).join('');
+}
+
+function openDeleteModal(hashes) {
+  if (!hashes || !hashes.length) return;
+  pendingDeleteHashes = hashes;
+  pendingDeleteConfirmArmed = false;
+  modalOpen = true;
+
+  const resolved = resolveDeleteTypeGroup(hashes);
+  pendingDeleteTypeGroup = resolved.group;
+
+  const badge = document.getElementById('del-type-badge');
+  if (badge) {
+    if (resolved.group === 'direct') {
+      badge.textContent = 'Lien direct (3 options)';
+    } else if (resolved.group === 'mixed') {
+      badge.textContent = 'Sélection mixte (2 options)';
+    } else {
+      badge.textContent = 'Magnet / Torrent (4 options)';
     }
-    if (chkAd && savedAd !== null) {
-      chkAd.checked = savedAd === '1';
-    }
+  }
+
+  const mixedNotice = document.getElementById('del-mixed-notice');
+  if (mixedNotice) {
+    mixedNotice.style.display = resolved.group === 'mixed' ? 'block' : 'none';
+  }
+
+  document.getElementById('del-modal-desc').textContent = t('modal_desc', { n: hashes.length });
+  renderDeleteOptions(resolved.group);
+
+  const confirmBox = document.getElementById('del-confirm-box');
+  if (confirmBox) confirmBox.style.display = 'none';
+  const fb = document.getElementById('del-modal-feedback');
+  if (fb) fb.style.display = 'none';
+  const btn = document.getElementById('del-confirm-btn');
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
   }
 
   document.getElementById('del-modal').style.display = 'flex';
@@ -1707,39 +1850,122 @@ function deleteSelected() {
 function closeDeleteModal() {
   modalOpen = false;
   pendingDeleteHashes = [];
+  pendingDeleteConfirmArmed = false;
   document.getElementById('del-modal').style.display = 'none';
+}
+
+function showDeleteFeedback(msg, isError) {
+  const fb = document.getElementById('del-modal-feedback');
+  if (!fb) return;
+  fb.style.display = 'block';
+  fb.style.background = isError ? 'rgba(248,81,73,0.14)' : 'rgba(210,153,34,0.14)';
+  fb.style.border = isError ? '1px solid rgba(248,81,73,0.5)' : '1px solid rgba(210,153,34,0.5)';
+  fb.style.color = isError ? '#ff7b72' : '#e3b341';
+  fb.textContent = msg;
 }
 
 async function confirmDelete() {
   if (!pendingDeleteHashes.length) return;
-  const chkFiles = document.getElementById('opt-del-files');
-  const chkAd = document.getElementById('opt-del-ad');
-  const chkRem = document.getElementById('opt-del-remember');
+  const selectedMode = getSelectedDeleteMode();
+  const options = DELETE_OPTIONS_BY_TYPE[pendingDeleteTypeGroup] || [];
+  const optMeta = options.find(o => o.value === selectedMode);
 
-  const delFiles = chkFiles && chkFiles.checked ? 'true' : 'false';
-  const delAd = chkAd && chkAd.checked ? 'true' : 'false';
-
-  if (chkRem && chkRem.checked) {
-    localStorage.setItem('omnisym_del_remember', '1');
-    localStorage.setItem('omnisym_del_files', delFiles === 'true' ? '1' : '0');
-    localStorage.setItem('omnisym_del_ad', delAd === 'true' ? '1' : '0');
-  } else {
-    localStorage.removeItem('omnisym_del_remember');
-    localStorage.removeItem('omnisym_del_files');
-    localStorage.removeItem('omnisym_del_ad');
+  if (!optMeta) {
+    showDeleteFeedback("Veuillez sélectionner une option de suppression valide.", true);
+    return;
   }
 
-  const modeLocal = document.getElementById('opt-del-mode-local');
-  const keepInQueue = (modeLocal && modeLocal.checked) ? 'true' : 'false';
+  if (!pendingDeleteConfirmArmed) {
+    pendingDeleteConfirmArmed = true;
+    const confirmBox = document.getElementById('del-confirm-box');
+    const confirmSummary = document.getElementById('del-confirm-summary');
+    if (confirmSummary) {
+      confirmSummary.textContent =
+        `Vous allez exécuter "${optMeta.label}" (cibles : ${optMeta.targets.join(' + ')}) sur ${pendingDeleteHashes.length} élément(s). Cliquez sur "Valider définitivement" pour lancer.`;
+    }
+    if (confirmBox) confirmBox.style.display = 'block';
+    const btn = document.getElementById('del-confirm-btn');
+    if (btn) btn.textContent = 'Valider définitivement';
+    return;
+  }
 
+  const chkRem = document.getElementById('opt-del-remember');
+  const remKey = 'omnisym_del_remember_' + pendingDeleteTypeGroup;
+  const modeKey = 'omnisym_del_mode_' + pendingDeleteTypeGroup;
+  if (chkRem && chkRem.checked) {
+    localStorage.setItem(remKey, '1');
+    localStorage.setItem(modeKey, selectedMode);
+  } else {
+    localStorage.removeItem(remKey);
+    localStorage.removeItem(modeKey);
+  }
+
+  const resolved = resolveDeleteTypeGroup(pendingDeleteHashes);
   const fd = new FormData();
   fd.append('hashes', pendingDeleteHashes.join('|'));
-  fd.append('deleteFiles', delFiles);
-  fd.append('deleteProvider', delAd);
-  fd.append('keepInQueue', keepInQueue);
-  await fetch('/api/v2/torrents/delete', { method: 'POST', body: fd });
-  closeDeleteModal();
-  await refreshQueue();
+  fd.append('deleteMode', selectedMode);
+  if (resolved.apiItemType) {
+    fd.append('itemType', resolved.apiItemType);
+  }
+  fd.append('confirmed', 'true');
+
+  const btn = document.getElementById('del-confirm-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Suppression en cours...';
+  }
+
+  try {
+    const res = await fetch('/api/v2/torrents/delete', { method: 'POST', body: fd });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+
+    if (!res.ok && res.status !== 207) {
+      const errMsg = (data && data.message) ? data.message : `Erreur serveur (HTTP ${res.status})`;
+      pendingDeleteConfirmArmed = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
+      }
+      showDeleteFeedback(errMsg, true);
+      return;
+    }
+
+    if (data && data.status === 'partial') {
+      const failedParts = [];
+      for (const stepName of ['local', 'magnets', 'omnisym']) {
+        const st = data.steps && data.steps[stepName];
+        if (st && Array.isArray(st.failed) && st.failed.length > 0) {
+          failedParts.push(`${stepName}: ${st.failed.map(x => x.error || x.name).join(', ')}`);
+        }
+      }
+      pendingDeleteConfirmArmed = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
+      }
+      showDeleteFeedback(
+        `Suppression partielle (audit ${data.audit_id || '-'}) — Échecs : ${failedParts.join(' | ')}`,
+        false
+      );
+      await refreshQueue();
+      return;
+    }
+
+    closeDeleteModal();
+    await refreshQueue();
+  } catch (err) {
+    pendingDeleteConfirmArmed = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = t('btn_confirm_delete') || 'Confirmer la suppression';
+    }
+    showDeleteFeedback(`Erreur réseau lors de la suppression : ${err.message || err}`, true);
+  }
 }
 
 let pendingChangeModeHashes = [];
@@ -2295,21 +2521,3 @@ async function forceSyncQueue() {
   }
 }
 
-function syncDelModeRadios(mode) {
-  const f = document.getElementById('opt-del-files');
-  const a = document.getElementById('opt-del-ad');
-  if (f) f.checked = (mode === 'local' || mode === 'both');
-  if (a) a.checked = (mode === 'magnet' || mode === 'both');
-}
-window.addEventListener('DOMContentLoaded', () => {
-  const m = document.getElementById('del-modal');
-  if (!m) return;
-  new MutationObserver(() => {
-    const f = document.getElementById('opt-del-files');
-    const a = document.getElementById('opt-del-ad');
-    const mode = (!f?.checked && a?.checked) ? 'magnet' : (f?.checked && !a?.checked) ? 'local' : 'both';
-    const r = document.getElementById('opt-del-mode-' + mode);
-    if (r) r.checked = true;
-    syncDelModeRadios(mode);
-  }).observe(m, { attributes: true, attributeFilter: ['class', 'style'] });
-});

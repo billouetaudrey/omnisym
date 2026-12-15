@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.38] - 2026-12-15
+### Ajouté & Amélioré
+- **Suppression typée par catégorie d'élément** : 4 modes pour les magnets/torrents (`local`, `local_and_magnets`, `omnisym`, `all`) et 3 modes pour les liens directs DDL (`local`, `omnisym`, `both`), avec filtrage automatique en cas de sélection mixte.
+- **Validation & exécution isolée** : rejet HTTP `400` sur toute combinaison incompatible, exécution séparée par cible (`local`, `magnets`, `omnisym`) avec statut partiel (`207`) en cas d'échec ciblé.
+- **Confirmation explicite & journal d'audit** : double validation dans la modale avant suppression et traçabilité complète dans `data/delete_audit.jsonl`.
+
 ## [2.19.37] — 2026-12-15
 
 ### Amélioré

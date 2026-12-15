@@ -1847,32 +1847,28 @@
 
 <!-- Boîte modale de suppression -->
 <div id="del-modal" class="modal-bg">
-  <div class="modal">
-    <h3 data-i18n="modal_title">Options de suppression</h3>
-    <p id="del-modal-desc" style="color:#8b949e;font-size:13px;margin:0 0 14px 0;"></p>
-    <div style="display:none;">
-      <input type="checkbox" id="opt-del-files" __CHECKED_AUTO__>
-      <input type="checkbox" id="opt-del-ad" __CHECKED_DEL__>
+  <div class="modal" style="max-width:520px; width:94%;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;">
+      <h3 style="margin:0;" data-i18n="modal_title">Options de suppression</h3>
+      <span id="del-type-badge" style="font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(88,166,255,0.14);color:#58a6ff;border:1px solid rgba(88,166,255,0.35);">Type</span>
     </div>
-    <div class="chk-line">
-      <input type="radio" name="opt-del-mode" id="opt-del-mode-magnet" value="magnet" onchange="syncDelModeRadios(this.value)">
-      <label for="opt-del-mode-magnet">Supprimer uniquement d'OmniSym / le magnet</label>
+    <p id="del-modal-desc" style="color:#8b949e;font-size:13px;margin:0 0 12px 0;"></p>
+    <div id="del-mixed-notice" style="display:none;background:rgba(210,153,34,0.12);border:1px solid rgba(210,153,34,0.4);color:#d29922;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:12px;">
+      Sélection mixte (torrents/magnets + liens directs) : seules les options compatibles avec tous les éléments sont proposées.
     </div>
-    <div class="chk-line">
-      <input type="radio" name="opt-del-mode" id="opt-del-mode-local" value="local" onchange="syncDelModeRadios(this.value)">
-      <label for="opt-del-mode-local">Supprimer uniquement les fichiers locaux (garder dans OmniSym)</label>
-    </div>
-    <div class="chk-line">
-      <input type="radio" name="opt-del-mode" id="opt-del-mode-both" value="both" checked onchange="syncDelModeRadios(this.value)">
-      <label for="opt-del-mode-both">Supprimer les deux (OmniSym / magnet + fichiers locaux)</label>
-    </div>
+    <div id="del-options-container" style="display:flex;flex-direction:column;gap:8px;"></div>
     <div class="chk-line" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border-muted);">
       <input type="checkbox" id="opt-del-remember">
-      <label for="opt-del-remember" data-i18n="opt_del_remember">Mémoriser mon choix</label>
+      <label for="opt-del-remember" data-i18n="opt_del_remember">Mémoriser mon choix pour ce type d'élément</label>
     </div>
+    <div id="del-confirm-box" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(248,81,73,0.12);border:1px solid rgba(248,81,73,0.45);font-size:12.5px;line-height:1.45;">
+      <div style="font-weight:700;color:#ff7b72;margin-bottom:4px;">⚠️ Confirmation explicite requise</div>
+      <div id="del-confirm-summary" style="color:var(--text-main);"></div>
+    </div>
+    <div id="del-modal-feedback" style="display:none;margin-top:10px;padding:9px 11px;border-radius:8px;font-size:12.5px;line-height:1.4;"></div>
     <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
-      <button class="btn-sec" onclick="closeDeleteModal()" data-i18n="btn_cancel">Annuler</button>
-      <button class="btn-del" onclick="confirmDelete()" data-i18n="btn_confirm_delete">Confirmer la suppression</button>
+      <button type="button" class="btn-sec" onclick="closeDeleteModal()" data-i18n="btn_cancel">Annuler</button>
+      <button type="button" id="del-confirm-btn" class="btn-del" onclick="confirmDelete()" data-i18n="btn_confirm_delete">Confirmer la suppression</button>
     </div>
   </div>
 </div>
