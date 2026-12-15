@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.42] - 2026-12-15
+### Corrigé
+- **Statut `En attente de slot` pour les dossiers DDL** : lorsqu'un lot saturait tous les slots actifs (`max_concurrent_downloads`), les lots suivants passent désormais en `queued` tant qu'aucun fichier n'a obtenu de slot au lieu de rester affichés en copie active à 0 Mo/s.
+
 ## [2.19.41] - 2026-12-15
 ### Amélioré
 - **Bouton d'action intelligent `Pauser / Démarrer / Relancer`** : fusion des commandes d'état en un seul bouton adaptatif selon la sélection ou la file globale (actif → Pauser, en pause → Démarrer, en erreur → Relancer).

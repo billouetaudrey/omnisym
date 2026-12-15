@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.42] - 2026-12-15
+### Fixed
+- **`Queued` slot state for multi-file DDL folders**: when all global slots (`max_concurrent_downloads`) are occupied by an active batch, waiting batches now properly display as `queued` until at least one file acquires a slot.
+
 ## [2.19.41] - 2026-12-15
 ### Improved
 - **Smart `Pause / Resume / Retry` action button**: merged state controls into a single context-aware button adapting to selection or queue state (active → Pause, paused → Resume, errored → Retry).

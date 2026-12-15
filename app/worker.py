@@ -476,16 +476,22 @@ async def background_worker() -> None:
 
                             slot_key = f"{item_id}:{idx}"
                             while abort_exc is None:
+                                cur_c = torrents_db.get(item_id)
+                                if not cur_c or int(cur_c.get("restart_nonce") or 0) != expected_nonce or cur_c.get("state") == "pausedDL":
+                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
+                                    break
                                 g_max = max(1, int(settings_db.get("max_concurrent_downloads", 3)))
                                 non_folder_slots = len(active_downloads - active_folder_items)
                                 # Respecter la limite globale max_concurrent_downloads (liens + fichiers de dossiers)
                                 if (non_folder_slots + len(active_folder_files)) < g_max:
                                     active_folder_files.add(slot_key)
+                                    if cur_c.get("state") == "queued":
+                                        cur_c["state"] = "copying"
                                     break
-                                cur_c = torrents_db.get(item_id)
-                                if not cur_c or int(cur_c.get("restart_nonce") or 0) != expected_nonce or cur_c.get("state") == "pausedDL":
-                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
-                                    break
+                                has_own_slot = any(k.startswith(f"{item_id}:") for k in active_folder_files)
+                                if not has_own_slot and cur_c.get("state") in ("copying", "downloading"):
+                                    cur_c["state"] = "queued"
+                                    cur_c["dlspeed"] = 0
                                 await asyncio.sleep(0.4)
                             if abort_exc is not None:
                                 active_folder_files.discard(slot_key)
