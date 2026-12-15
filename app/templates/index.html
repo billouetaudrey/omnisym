@@ -70,7 +70,8 @@
     gap: 6px !important;
     align-items: stretch;
   }
-  #btn-open-upload {
+  #btn-open-upload,
+  #bulk-del {
     grid-column: 1 / -1;
     justify-content: center;
     width: 100%;
@@ -202,9 +203,7 @@
       <div class="bulk-bar">
         <button type="button" id="btn-open-upload" class="btn-main" onclick="openUploadModal('magnet')" style="display:inline-flex;align-items:center;gap:6px;" title="Ajouter un magnet, fichier .torrent ou lien DDL"><span>➕</span> <span>Ajouter (Magnet / Torrent / DDL)</span></button>
         <span id="sel-count" style="color:#8b949e;font-size:13px;margin-right:4px;">0 sélectionné(s)</span>
-        <button id="bulk-retry" class="btn-sec" disabled onclick="batchSelected('retry')" data-i18n="btn_retry">Relancer</button>
-        <button id="bulk-resume" class="btn-sec" onclick="batchSelected('resume')">▶️ Tout démarrer</button>
-        <button id="bulk-pause" class="btn-warn" onclick="batchSelected('pause')">⏸️ Tout pauser</button>
+        <button type="button" id="bulk-smart-ctrl" class="btn-warn" data-smart-action="pause" onclick="triggerSmartBulkAction()" title="Action rapide selon l'état (Pauser / Démarrer / Relancer)">⏸️ Tout pauser</button>
         <button id="bulk-stop" class="btn-warn" onclick="batchSelected('stop')">⏹️ Tout stopper</button>
         <button id="bulk-mode" class="btn-sec" disabled onclick="openChangeModeSelected()" data-i18n="btn_change_mode">⇄ Changer type</button>
         <button id="bulk-copy" class="btn-sec" disabled onclick="copySelectedLinks(this)" data-i18n="btn_copy_links">📋 Copier liens</button>

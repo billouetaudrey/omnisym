@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.41] - 2026-12-15
+### Improved
+- **Smart `Pause / Resume / Retry` action button**: merged state controls into a single context-aware button adapting to selection or queue state (active → Pause, paused → Resume, errored → Retry).
+
 ## [2.19.40] - 2026-12-15
 ### Improved
 - **Mobile layout polish**: responsive action grid, compact select-all column without text clipping, and concise selection label on narrow screens.

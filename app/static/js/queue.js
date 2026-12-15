@@ -900,10 +900,74 @@ function getSelectedHashes() {
   return Array.from(document.querySelectorAll('.row-chk:checked')).map(c => c.value);
 }
 
+function updateSmartBulkButton(selected, allItems) {
+  const btn = document.getElementById('bulk-smart-ctrl');
+  if (!btn) return;
+  const hasSel = selected.length > 0;
+  const items = Array.isArray(allItems) ? allItems : [];
+  const itemsMap = new Map(items.map(it => [String(it.hash || '').toLowerCase(), it]));
+  const targets = hasSel
+    ? selected.map(h => itemsMap.get(String(h || '').toLowerCase())).filter(Boolean)
+    : items;
+
+  if (!targets.length) {
+    btn.disabled = true;
+    btn.dataset.smartAction = 'resume';
+    btn.className = 'btn-sec';
+    btn.textContent = '▶️ Tout démarrer';
+    return;
+  }
+
+  btn.disabled = false;
+  const completedStates = new Set(['pausedUP', 'stalledUP', 'completed', 'uploading']);
+  const actionable = targets.filter(it => !completedStates.has(it.state));
+  const pool = actionable.length > 0 ? actionable : targets;
+
+  const activeStates = new Set(['downloading', 'resolving', 'copying', 'queued', 'checkingDL', 'metaDL', 'allocating']);
+  const errorStates = new Set(['error', 'missingFiles', 'stalledDL']);
+
+  const hasActive = pool.some(it => activeStates.has(it.state));
+  const hasPaused = pool.some(it => it.state === 'pausedDL');
+  const hasError = pool.some(it => errorStates.has(it.state) || Boolean(it.error_msg));
+
+  if (hasActive) {
+    btn.dataset.smartAction = 'pause';
+    btn.className = 'btn-warn';
+    btn.textContent = hasSel
+      ? `⏸️ ${t('btn_pause') || 'Pauser'} (${selected.length})`
+      : '⏸️ Tout pauser';
+  } else if (hasPaused) {
+    btn.dataset.smartAction = 'resume';
+    btn.className = 'btn-sec';
+    btn.textContent = hasSel
+      ? `▶️ ${t('btn_resume') || 'Démarrer'} (${selected.length})`
+      : '▶️ Tout démarrer';
+  } else if (hasError) {
+    btn.dataset.smartAction = 'retry';
+    btn.className = 'btn-sec';
+    btn.textContent = hasSel
+      ? `🔄 ${t('btn_retry') || 'Relancer'} (${selected.length})`
+      : '🔄 Tout relancer';
+  } else {
+    btn.dataset.smartAction = 'resume';
+    btn.className = 'btn-sec';
+    btn.textContent = hasSel
+      ? `▶️ ${t('btn_resume') || 'Démarrer'} (${selected.length})`
+      : '▶️ Tout démarrer';
+  }
+}
+
+function triggerSmartBulkAction() {
+  const btn = document.getElementById('bulk-smart-ctrl');
+  const action = (btn && btn.dataset.smartAction) || 'resume';
+  return batchSelected(action);
+}
+
 function updateSelection() {
   const selected = getSelectedHashes();
   const hasSel = selected.length > 0;
-  const hasAnyItems = Array.isArray(window.currentQueueItems) && window.currentQueueItems.length > 0;
+  const allItems = Array.isArray(window.currentQueueItems) ? window.currentQueueItems : [];
+  const hasAnyItems = allItems.length > 0;
   const visibleChks = document.querySelectorAll('.queue-item-row:not(.group-collapsed) .row-chk');
   const total = visibleChks.length;
   const selEl = document.getElementById('sel-count');
@@ -913,24 +977,7 @@ function updateSelection() {
       : t('sel_count', { n: selected.length });
   }
 
-  const bulkRetry = document.getElementById('bulk-retry');
-  if (bulkRetry) bulkRetry.disabled = !hasSel;
-
-  const bulkResume = document.getElementById('bulk-resume');
-  if (bulkResume) {
-    bulkResume.disabled = !hasSel && !hasAnyItems;
-    bulkResume.textContent = hasSel
-      ? `▶️ ${t('btn_resume') || 'Démarrer'} (${selected.length})`
-      : '▶️ Tout démarrer';
-  }
-
-  const bulkPause = document.getElementById('bulk-pause');
-  if (bulkPause) {
-    bulkPause.disabled = !hasSel && !hasAnyItems;
-    bulkPause.textContent = hasSel
-      ? `⏸️ ${t('btn_pause') || 'Pause'} (${selected.length})`
-      : '⏸️ Tout pauser';
-  }
+  updateSmartBulkButton(selected, allItems);
 
   const bulkStop = document.getElementById('bulk-stop');
   if (bulkStop) {
@@ -1488,12 +1535,17 @@ async function batchAction(action, hashes) {
 
 function batchSelected(action) {
   const selected = getSelectedHashes();
-  if (!selected.length && (action === 'resume' || action === 'pause' || action === 'stop')) {
-    if (typeof globalQueueControl === 'function') {
+  if (!selected.length && (action === 'resume' || action === 'pause' || action === 'stop' || action === 'retry')) {
+    if (action !== 'retry' && typeof globalQueueControl === 'function') {
       return globalQueueControl(action + '_all');
     }
-    const allHashes = (window.currentQueueItems || []).map(it => it.hash).filter(Boolean);
-    return batchAction(action, allHashes);
+    const allItems = Array.isArray(window.currentQueueItems) ? window.currentQueueItems : [];
+    const errorStates = new Set(['error', 'missingFiles', 'stalledDL']);
+    const targetList = action === 'retry'
+      ? allItems.filter(it => errorStates.has(it.state) || Boolean(it.error_msg))
+      : allItems;
+    const hashes = (targetList.length ? targetList : allItems).map(it => it.hash).filter(Boolean);
+    return batchAction(action, hashes);
   }
   return batchAction(action, selected);
 }

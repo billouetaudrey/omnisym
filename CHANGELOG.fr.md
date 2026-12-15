@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.41] - 2026-12-15
+### Amélioré
+- **Bouton d'action intelligent `Pauser / Démarrer / Relancer`** : fusion des commandes d'état en un seul bouton adaptatif selon la sélection ou la file globale (actif → Pauser, en pause → Démarrer, en erreur → Relancer).
+
 ## [2.19.40] - 2026-12-15
 ### Amélioré
 - **Affichage mobile soigné** : grille adaptative des boutons d'action, colonne de case à cocher compacte sans débordement et libellé de sélection raccourci sur petit écran.
