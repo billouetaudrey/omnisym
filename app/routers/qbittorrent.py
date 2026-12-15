@@ -508,6 +508,7 @@ async def _reset_torrent_for_restart(
         item["is_ad_folder"] = False
         item.pop("mega_info", None)
         item.pop("ad_redirect_links", None)
+        item.pop("folder_files", None)
         return
 
     old_ad_id = item.get("ad_id")
@@ -551,8 +552,9 @@ async def _reset_torrent_for_restart(
 
 
 @router.post("/api/v2/torrents/retry")
-async def qb_torrents_retry(hashes: str = Form(...)):
+async def qb_torrents_retry(hashes: str = Form(...), clean_local: str = Form("false")):
     target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]
+    should_clean = clean_local.strip().lower() in ("true", "1", "yes", "on")
     now_ts = int(time.time())
     asyncio.create_task(refresh_rclone_vfs("magnets"))
     async with httpx.AsyncClient() as client:
@@ -564,7 +566,7 @@ async def qb_torrents_retry(hashes: str = Form(...)):
                         h,
                         client,
                         now_ts,
-                        clean_local=False,
+                        clean_local=should_clean,
                         force_reupload=True,
                     )
             save_state()

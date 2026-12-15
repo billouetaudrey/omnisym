@@ -786,6 +786,9 @@ function renderQueueRow(item, checkedSet, groupId = '') {
     if (item.dlspeed && item.dlspeed > 0) {
       stateTxt += ` • ${formatSpeed(item.dlspeed)}`;
     }
+    if (item.retry_status) {
+      stateTxt += ` • ${esc(item.retry_status)}`;
+    }
   } else if (isDl && item.dlspeed && item.dlspeed > 0) {
     stateTxt += ` • ${formatSpeed(item.dlspeed)}`;
   }
@@ -815,6 +818,11 @@ function renderQueueRow(item, checkedSet, groupId = '') {
   const sizeBadge = totalSize > 0
     ? `<span class="tag-size" style="font-size:10.5px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#c9d1d9;" title="${esc(t('lbl_size_total') || 'Taille totale')}">${formatSize(totalSize)}</span>`
     : '';
+  const folderTotal = Number(item.folder_total_files) || 0;
+  const folderDone = Number(item.folder_done_files) || 0;
+  const filesBtn = folderTotal > 0
+    ? `<button type="button" class="btn-sec" onclick="openFolderFilesModal('${fullId}')" style="font-size:10.5px;padding:1px 6px;border-radius:4px;" title="${esc(t('btn_folder_files') || 'Afficher la liste des fichiers par bloc')}">📁 ${folderDone}/${folderTotal}</button>`
+    : '';
 
   return `<tr class="queue-item-row ${groupClass} ${collapsedClass}" data-hash="${fullId}" data-group-id="${groupId}">
     <td class="col-chk"><input type="checkbox" class="row-chk" value="${fullId}" ${isChecked} onchange="updateSelection()"></td>
@@ -823,6 +831,7 @@ function renderQueueRow(item, checkedSet, groupId = '') {
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <span style="font-weight:500;">${esc(item.name)}</span>
         ${sizeBadge}
+        ${filesBtn}
         ${canSearch ? ` <a href="javascript:void(0)" onclick="searchAlternative('${fullId}')" title="${esc(t('tip_search_alternative'))}" style="text-decoration:none;font-size:12px;opacity:0.85;">🔍</a>` : ''}
       </div>
       <div style="color:#8b949e;font-size:11px;margin-top:2px;">${esc(item.save_path)}</div>
@@ -849,6 +858,7 @@ function renderQueueRow(item, checkedSet, groupId = '') {
       ${searchBtn}
       <button type="button" class="btn-sec" onclick="copyItemLink('${fullId}', this)" title="${esc(t('tip_copy_link') || 'Copier le lien')}" style="padding:4px 7px;">📋</button>
       <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${modeTip}" style="padding:4px 7px;">⇄</button>
+      <button type="button" class="btn-warn" onclick="hardResetItems(['${fullId}'])" title="${esc(t('tip_hard_reset') || 'Effacer le sous-dossier et recommencer à 0')}" style="padding:4px 7px;">♻️</button>
       ${retryBtn}
       ${pauseBtn}
       <button class="btn-del" onclick="openDeleteModal(['${fullId}'])">${esc(t('btn_delete'))}</button>
@@ -874,6 +884,8 @@ function updateSelection() {
   if (bulkMode) bulkMode.disabled = selected.length === 0;
   const bulkCopy = document.getElementById('bulk-copy');
   if (bulkCopy) bulkCopy.disabled = selected.length === 0;
+  const bulkReset = document.getElementById('bulk-reset');
+  if (bulkReset) bulkReset.disabled = selected.length === 0;
   const bulkDel = document.getElementById('bulk-del');
   if (bulkDel) bulkDel.disabled = selected.length === 0;
   const chkAll = document.getElementById('chk-all');
@@ -1217,12 +1229,18 @@ function renderQueue(items) {
         const sizeBadge = totalSize > 0
           ? `<span class="tag-size" style="font-size:10.5px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#c9d1d9;" title="${esc(t('lbl_size_total') || 'Taille totale')}">${formatSize(totalSize)}</span>`
           : '';
+        const folderTotal = Number(item.folder_total_files) || 0;
+        const folderDone = Number(item.folder_done_files) || 0;
+        const ddlFilesBtn = folderTotal > 0
+          ? `<button type="button" class="btn-sec" onclick="openFolderFilesModal('${fullId}')" style="font-size:10.5px;padding:1px 6px;border-radius:4px;">📁 ${folderDone}/${folderTotal}</button>`
+          : '';
 
         return `<tr>
           <td class="col-name">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong>${esc(item.name)}</strong>
               ${sizeBadge}
+              ${ddlFilesBtn}
               ${canDdlSearch ? ` <a href="javascript:void(0)" onclick="searchAlternative('${fullId}')" title="${esc(t('tip_search_alternative'))}" style="text-decoration:none;font-size:12px;opacity:0.85;">🔍</a>` : ''}
             </div>
             <div style="color:#8b949e;font-size:11px;margin-top:2px;">${esc(item.save_path)}</div>
@@ -1243,6 +1261,7 @@ function renderQueue(items) {
             ${ddlSearchBtn}
             <button type="button" class="btn-sec" onclick="copyItemLink('${fullId}', this)" title="${esc(t('tip_copy_link') || 'Copier le lien')}" style="padding:4px 7px;">📋</button>
             <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${esc(t('tip_change_mode') || 'Modifier le type / service et redémarrer')}" style="padding:4px 7px;">⇄</button>
+            <button type="button" class="btn-warn" onclick="hardResetItems(['${fullId}'])" title="${esc(t('tip_hard_reset') || 'Effacer le sous-dossier et recommencer à 0')}" style="padding:4px 7px;">♻️</button>
             ${ddlRetryBtn}
             ${pauseBtn}
             <button class="btn-del" onclick="openDeleteModal(['${fullId}'])">${esc(t('btn_delete'))}</button>
@@ -1374,6 +1393,142 @@ async function batchAction(action, hashes) {
 
 function batchSelected(action) {
   batchAction(action, getSelectedHashes());
+}
+
+async function hardResetItems(hashes) {
+  if (!hashes || !hashes.length) return;
+  const msg = t('confirm_hard_reset') || 'Effacer les fichiers / sous-dossier téléchargés et recommencer le débridage + téléchargement à 0 ?';
+  if (!confirm(msg)) return;
+  if (window.currentQueueItems) {
+    const hashSet = new Set(hashes);
+    window.currentQueueItems.forEach(it => {
+      if (hashSet.has(it.hash)) {
+        it.state = it.is_ddl ? 'resolving' : 'downloading';
+        it.progress = 0;
+        it.error_msg = '';
+        it.retry_status = '';
+      }
+    });
+    renderQueue(window.currentQueueItems);
+  }
+  const fd = new FormData();
+  fd.append('hashes', hashes.join('|'));
+  fd.append('clean_local', 'true');
+  await fetch('/api/v2/torrents/retry', { method: 'POST', body: fd });
+  await refreshQueue();
+}
+
+function hardResetSelected() {
+  hardResetItems(getSelectedHashes());
+}
+
+let ffCurrentHash = '';
+let ffCurrentOffset = 0;
+let ffCurrentLimit = 50;
+let ffCurrentTotal = 0;
+
+function openFolderFilesModal(hashId) {
+  if (!hashId) return;
+  ffCurrentHash = hashId;
+  ffCurrentOffset = 0;
+  modalOpen = true;
+  const modal = document.getElementById('folder-files-modal');
+  if (modal) modal.style.display = 'flex';
+  loadFolderFilesBlock();
+}
+
+function closeFolderFilesModal() {
+  modalOpen = false;
+  ffCurrentHash = '';
+  const modal = document.getElementById('folder-files-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function stepFolderFilesBlock(delta) {
+  const next = Math.max(0, ffCurrentOffset + delta * ffCurrentLimit);
+  if (next >= ffCurrentTotal && delta > 0) return;
+  ffCurrentOffset = next;
+  loadFolderFilesBlock();
+}
+
+function jumpFolderFilesBlock(offsetVal) {
+  ffCurrentOffset = Math.max(0, Number(offsetVal) || 0);
+  loadFolderFilesBlock();
+}
+
+function changeFolderFilesLimit(limitVal) {
+  ffCurrentLimit = Math.max(1, Number(limitVal) || 50);
+  ffCurrentOffset = 0;
+  loadFolderFilesBlock();
+}
+
+async function loadFolderFilesBlock() {
+  if (!ffCurrentHash) return;
+  const tbody = document.getElementById('ff-tbody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="padding:12px;text-align:center;color:#8b949e;">⏳ Chargement...</td></tr>';
+  try {
+    const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files?offset=${ffCurrentOffset}&limit=${ffCurrentLimit}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    ffCurrentTotal = Number(data.total) || 0;
+
+    const titleEl = document.getElementById('ff-modal-title');
+    if (titleEl) titleEl.textContent = `📁 ${data.name || ''} (${ffCurrentTotal})`;
+
+    const sum = data.summary || {};
+    const sumEl = document.getElementById('ff-summary-bar');
+    if (sumEl) {
+      sumEl.innerHTML = `
+        <span class="badge ok">✅ ${sum.done || 0} terminé(s)</span>
+        <span class="badge run">⬇️ ${sum.downloading || 0} en cours</span>
+        <span class="badge pause">⏳ ${sum.pending || 0} en attente</span>
+        ${sum.skipped ? `<span class="badge err">⚠️ ${sum.skipped} ignoré(s)</span>` : ''}
+      `;
+    }
+
+    const sel = document.getElementById('ff-block-select');
+    if (sel) {
+      const blocks = Math.max(1, Math.ceil(ffCurrentTotal / ffCurrentLimit));
+      let opts = '';
+      for (let b = 0; b < blocks; b++) {
+        const start = b * ffCurrentLimit;
+        const end = Math.min(ffCurrentTotal, start + ffCurrentLimit);
+        const isSel = start === ffCurrentOffset ? 'selected' : '';
+        opts += `<option value="${start}" ${isSel}>Bloc ${b + 1} (${start + 1}–${end})</option>`;
+      }
+      sel.innerHTML = opts;
+    }
+
+    const prevBtn = document.getElementById('ff-prev-btn');
+    const nextBtn = document.getElementById('ff-next-btn');
+    if (prevBtn) prevBtn.disabled = ffCurrentOffset <= 0;
+    if (nextBtn) nextBtn.disabled = ffCurrentOffset + ffCurrentLimit >= ffCurrentTotal;
+
+    const files = data.files || [];
+    if (tbody) {
+      if (!files.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="padding:12px;text-align:center;color:#8b949e;">Aucun fichier</td></tr>';
+      } else {
+        tbody.innerHTML = files.map(f => {
+          let stBadge = '<span class="badge pause">⏳ En attente</span>';
+          if (f.status === 'done') stBadge = '<span class="badge ok">✅ Terminé</span>';
+          else if (f.status === 'downloading') stBadge = '<span class="badge run">⬇️ En cours</span>';
+          else if (f.status === 'skipped' || f.status === 'error') {
+            stBadge = `<span class="badge err" title="${esc(f.error || '')}">⚠️ Ignoré</span>`;
+          }
+          const sz = Number(f.size) > 0 ? formatSize(Number(f.size)) : '--';
+          return `<tr style="border-top:1px solid var(--border-muted);">
+            <td class="mono" style="padding:6px 8px;color:#8b949e;">${f.index}</td>
+            <td style="padding:6px 8px;word-break:break-word;">${esc(f.name)}</td>
+            <td class="mono" style="padding:6px 8px;">${sz}</td>
+            <td style="padding:6px 8px;">${stBadge}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
+  } catch (e) {
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="padding:12px;text-align:center;color:#f85149;">Erreur de chargement</td></tr>';
+  }
 }
 
 function openDeleteModal(hashes) {

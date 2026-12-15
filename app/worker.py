@@ -349,57 +349,121 @@ async def background_worker() -> None:
                 total_copied = 0
                 final_linked_paths: List[str] = []
                 ddl_pwd = item_snapshot.get("password") or None
+                consecutive_errors = 0
+                skipped_count = 0
+
+                cur_entry = torrents_db.get(item_id)
+                if cur_entry is not None and not isinstance(cur_entry.get("folder_files"), list):
+                    cur_entry["folder_files"] = [
+                        {"name": f"Fichier #{i + 1}", "size": 0, "status": "pending"} for i in range(total_files)
+                    ]
+
+                def _set_folder_file_meta(file_idx: int, status: str, fname_val: Optional[str] = None, sz_val: Optional[int] = None, err_val: str = "") -> None:
+                    ce = torrents_db.get(item_id)
+                    if not ce:
+                        return
+                    ff = ce.get("folder_files")
+                    if isinstance(ff, list) and 0 <= file_idx < len(ff):
+                        ff[file_idx]["status"] = status
+                        if fname_val:
+                            ff[file_idx]["name"] = fname_val
+                        if sz_val is not None and sz_val > 0:
+                            ff[file_idx]["size"] = int(sz_val)
+                        if err_val:
+                            ff[file_idx]["error"] = err_val
+                        elif "error" in ff[file_idx]:
+                            ff[file_idx].pop("error", None)
 
                 for idx, rlink in enumerate(ad_links):
                     cur_check = torrents_db.get(item_id)
                     if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
                         raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
 
-                    f_info = await alldebrid_unlock_link(http_client, rlink, password=ddl_pwd)
-                    fname = sanitize_filename(str(f_info.get("filename") or f"fichier_{idx + 1}")) or f"fichier_{idx + 1}"
-                    rel_sub = str(f_info.get("path") or "").strip().strip("/")
-                    sub_parts = [sanitize_filename(p) for p in rel_sub.split("/") if p and p not in (".", "..")] if rel_sub else []
-                    dst = folder_root.joinpath(*sub_parts, fname)
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    exp_sz = int(f_info.get("size") or 0)
-
-                    if item_id in torrents_db:
-                        torrents_db[item_id]["retry_status"] = f"Fichier {idx + 1}/{total_files} : {fname}"
-
-                    if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
-                        total_copied += exp_sz
-                        final_linked_paths.append(str(dst))
-                        if item_id in torrents_db:
-                            torrents_db[item_id]["progress"] = min(0.99, round((idx + 1) / total_files, 4))
-                        continue
-
-                    f_tmp = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
-                    tmp_file = f_tmp
-
-                    def folder_on_progress(bytes_copied: int, file_exp: int, instant_speed: float, _idx: int = idx):
-                        cur = torrents_db.get(item_id)
-                        if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
+                    file_done = False
+                    last_file_err: Optional[Exception] = None
+                    for attempt in range(2):
+                        cur_check = torrents_db.get(item_id)
+                        if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
                             raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
-                        cur["dlspeed"] = int(instant_speed)
-                        frac = min(1.0, bytes_copied / file_exp) if file_exp > 0 else 0.0
-                        cur["progress"] = min(0.99, round((_idx + frac) / total_files, 4))
+                        try:
+                            f_info = await alldebrid_unlock_link(http_client, rlink, password=ddl_pwd)
+                            fname = sanitize_filename(str(f_info.get("filename") or f"fichier_{idx + 1}")) or f"fichier_{idx + 1}"
+                            rel_sub = str(f_info.get("path") or "").strip().strip("/")
+                            sub_parts = [sanitize_filename(p) for p in rel_sub.split("/") if p and p not in (".", "..")] if rel_sub else []
+                            dst = folder_root.joinpath(*sub_parts, fname)
+                            dst.parent.mkdir(parents=True, exist_ok=True)
+                            exp_sz = int(f_info.get("size") or 0)
 
-                    copied_f, _ = await asyncio.to_thread(
-                        download_http_file_chunked,
-                        str(f_info["link"]),
-                        dst,
-                        f_tmp,
-                        speed_limit_bytes,
-                        exp_sz,
-                        folder_on_progress,
-                    )
-                    total_copied += copied_f
-                    final_linked_paths.append(str(dst))
+                            _set_folder_file_meta(idx, "downloading", fname, exp_sz)
+                            if item_id in torrents_db:
+                                torrents_db[item_id]["retry_status"] = f"Fichier {idx + 1}/{total_files} : {fname}"
+
+                            if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
+                                total_copied += exp_sz
+                                final_linked_paths.append(str(dst))
+                                _set_folder_file_meta(idx, "done", fname, exp_sz)
+                                if item_id in torrents_db:
+                                    torrents_db[item_id]["progress"] = min(0.99, round((idx + 1) / total_files, 4))
+                                file_done = True
+                                consecutive_errors = 0
+                                break
+
+                            f_tmp = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
+                            tmp_file = f_tmp
+
+                            def folder_on_progress(bytes_copied: int, file_exp: int, instant_speed: float, _idx: int = idx):
+                                cur = torrents_db.get(item_id)
+                                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
+                                    raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                cur["dlspeed"] = int(instant_speed)
+                                frac = min(1.0, bytes_copied / file_exp) if file_exp > 0 else 0.0
+                                cur["progress"] = min(0.99, round((_idx + frac) / total_files, 4))
+
+                            copied_f, _ = await asyncio.to_thread(
+                                download_http_file_chunked,
+                                str(f_info["link"]),
+                                dst,
+                                f_tmp,
+                                speed_limit_bytes,
+                                exp_sz,
+                                folder_on_progress,
+                            )
+                            total_copied += copied_f
+                            final_linked_paths.append(str(dst))
+                            _set_folder_file_meta(idx, "done", fname, copied_f or exp_sz)
+                            file_done = True
+                            consecutive_errors = 0
+                            break
+                        except TransferAbortedError:
+                            raise
+                        except Exception as f_err:
+                            last_file_err = f_err
+                            if attempt == 0:
+                                await asyncio.sleep(2.0)
+
+                    if not file_done:
+                        skipped_count += 1
+                        consecutive_errors += 1
+                        _set_folder_file_meta(idx, "skipped", err_val=str(last_file_err or "Erreur")[:120])
+                        logger.warning(
+                            f"Fichier ignoré ({idx + 1}/{total_files}) dans {clean_name} : {last_file_err}"
+                        )
+                        if consecutive_errors >= 15:
+                            raise RuntimeError(
+                                f"Trop d'erreurs consécutives ({consecutive_errors}) — dossier interrompu : {last_file_err}"
+                            )
+
+                if not final_linked_paths and skipped_count > 0:
+                    raise RuntimeError(f"Aucun fichier téléchargé ({skipped_count} erreur(s)) : {last_file_err}")
 
                 duration = max(0.001, time.time() - t_ad_start)
                 final_content_path = str(folder_root)
                 if item_id in torrents_db:
                     torrents_db[item_id]["retry_status"] = ""
+                    if skipped_count > 0:
+                        torrents_db[item_id]["cloud_status"] = (
+                            f"AllDebrid ({len(final_linked_paths)}/{total_files} • {skipped_count} ignoré(s))"
+                        )
             elif is_mega:
                 final_content_path, final_linked_paths, total_copied, duration = await asyncio.to_thread(
                     download_mega_files,
@@ -636,12 +700,23 @@ async def background_worker() -> None:
                             if redirect_links:
                                 folder_name = ddl_item.get("name") or "dossier_ddl"
                                 folder_size = 0
+                                folder_files: List[Dict[str, Any]] = [
+                                    {"name": f"Fichier #{i + 1}", "size": 0, "status": "pending"}
+                                    for i in range(len(redirect_links))
+                                ]
                                 if mega_parsed:
                                     try:
                                         m_meta = await asyncio.to_thread(resolve_mega_link, orig_url)
                                         if m_meta.get("name"):
                                             folder_name = str(m_meta["name"])
                                         folder_size = int(m_meta.get("size") or 0)
+                                        m_files = m_meta.get("files") or []
+                                        for i, mf in enumerate(m_files[: len(folder_files)]):
+                                            folder_files[i] = {
+                                                "name": str(mf.get("rel_path") or folder_files[i]["name"]),
+                                                "size": int(mf.get("size") or 0),
+                                                "status": "pending",
+                                            }
                                     except Exception:
                                         pass
                                 upd_fields = {
@@ -651,6 +726,7 @@ async def background_worker() -> None:
                                     "is_mega": False,
                                     "is_ad_folder": True,
                                     "ad_redirect_links": redirect_links,
+                                    "folder_files": folder_files,
                                     "state": "queued",
                                     "is_debrided": True,
                                     "cloud_status": f"AllDebrid ({len(redirect_links)} fichiers)",
@@ -660,6 +736,14 @@ async def background_worker() -> None:
                                     f"Dossier débridé via AllDebrid [{ddl_h[:8]}] : {folder_name} ({len(redirect_links)} lien(s))"
                                 )
                             elif mega_info:
+                                folder_files_m = [
+                                    {
+                                        "name": str(mf.get("rel_path") or f"Fichier #{i + 1}"),
+                                        "size": int(mf.get("size") or 0),
+                                        "status": "pending",
+                                    }
+                                    for i, mf in enumerate(mega_info.get("files") or [])
+                                ]
                                 upd_fields = {
                                     "name": mega_info.get("name") or ddl_item.get("name"),
                                     "size": int(mega_info.get("size") or 0),
@@ -667,6 +751,7 @@ async def background_worker() -> None:
                                     "is_mega": True,
                                     "is_ad_folder": False,
                                     "mega_info": mega_info,
+                                    "folder_files": folder_files_m,
                                     "state": "queued",
                                     "is_debrided": True,
                                     "cloud_status": "Mega.nz (Natif)",

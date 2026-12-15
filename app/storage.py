@@ -481,13 +481,13 @@ def remove_local_artifacts(item: Dict[str, Any]) -> None:
         except OSError:
             pass
     elif cpath.is_dir() and str(cpath).startswith(save_root) and str(cpath) != save_root:
-        for child in cpath.iterdir():
-            if child.is_symlink() or child.is_file():
-                child.unlink(missing_ok=True)
-        try:
-            cpath.rmdir()
-        except OSError:
-            pass
+        shutil.rmtree(cpath, ignore_errors=True)
+    if (item.get("is_ad_folder") or item.get("is_mega")) and item.get("name"):
+        clean_sub = sanitize_filename(str(item.get("name") or ""))
+        if clean_sub:
+            sub_dir = Path(save_root) / clean_sub
+            if sub_dir.is_dir() and str(sub_dir).startswith(save_root) and str(sub_dir) != save_root:
+                shutil.rmtree(sub_dir, ignore_errors=True)
     info_h = str(item.get("hash") or "")[:8]
     if info_h:
         candidate_dirs = {Path(save_root)}

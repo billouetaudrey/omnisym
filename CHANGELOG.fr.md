@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.27] — 2026-12-15
+
+### Ajouté
+- **Tolérance aux erreurs unitaires, liste des fichiers par bloc & bouton Reset 0** :
+  - **Dossiers DDL résilients** ([worker.py](app/worker.py)) : lors du téléchargement d'un dossier multi-fichiers via AllDebrid, chaque fichier en échec (`ReadTimeout`, etc.) est retenté une fois puis ignoré individuellement (arrêt uniquement après 15 erreurs consécutives) afin qu'un seul fichier promo/mort ne bloque pas tout le dossier.
+  - **Liste des fichiers paginée par bloc** ([web.py](app/routers/web.py), [queue.js](app/static/js/queue.js), [index.html](app/templates/index.html)) : ajout de `GET /api/queue/{hash}/files` et d'un bouton **`📁 done/total`** ouvrant une modale paginée par blocs (`25 / 50 / 100` fichiers par bloc) avec résumé et statut en direct (`Terminé`, `En cours`, `En attente`, `Ignoré`).
+  - **Bouton `♻️ Reset 0`** ([qbittorrent.py](app/routers/qbittorrent.py), [storage.py](app/storage.py), [queue.js](app/static/js/queue.js)) : supprime récursivement le sous-dossier/fichiers locaux (`clean_local=true`) et redémarre le débridage + téléchargement depuis zéro (disponible par ligne et en sélection groupée).
+
 ## [2.19.26] — 2026-12-15
 
 ### Ajouté

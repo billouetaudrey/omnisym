@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.27] — 2026-12-15
+
+### Added
+- **Folder Error Resilience, Block-Paginated File List Modal & Hard Reset 0 Button**:
+  - **Resilient multi-file folder downloads** ([worker.py](app/worker.py)): retries transient file errors once and skips individual dead/timed-out files (aborting only after 15 consecutive errors) so a single broken promo file does not fail an entire 1,000+ file folder.
+  - **Block-paginated folder files viewer** ([web.py](app/routers/web.py), [queue.js](app/static/js/queue.js), [index.html](app/templates/index.html)): added `GET /api/queue/{hash}/files` and a **`📁 done/total`** button per folder opening a block-paginated modal (`25 / 50 / 100` files per block) with live status counts.
+  - **`♻️ Reset 0` button** ([qbittorrent.py](app/routers/qbittorrent.py), [storage.py](app/storage.py), [queue.js](app/static/js/queue.js)): recursively wipes the downloaded local subfolder/files (`clean_local=true`) and restarts debriding + downloading from scratch (per-row and bulk action).
+
 ## [2.19.26] — 2026-12-15
 
 ### Added
