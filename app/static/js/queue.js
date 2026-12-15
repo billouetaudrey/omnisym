@@ -1729,10 +1729,14 @@ async function confirmDelete() {
     localStorage.removeItem('omnisym_del_ad');
   }
 
+  const modeLocal = document.getElementById('opt-del-mode-local');
+  const keepInQueue = (modeLocal && modeLocal.checked) ? 'true' : 'false';
+
   const fd = new FormData();
   fd.append('hashes', pendingDeleteHashes.join('|'));
   fd.append('deleteFiles', delFiles);
   fd.append('deleteProvider', delAd);
+  fd.append('keepInQueue', keepInQueue);
   await fetch('/api/v2/torrents/delete', { method: 'POST', body: fd });
   closeDeleteModal();
   await refreshQueue();
@@ -2256,12 +2260,7 @@ async function purgeCompleted() {
   const list = await res.json();
   const done = list.filter(t => t.state === 'pausedUP' || t.state === 'stalledUP').map(t => t.hash);
   if (!done.length) return;
-  const fd = new FormData();
-  fd.append('hashes', done.join('|'));
-  fd.append('deleteFiles', 'false');
-  fd.append('deleteProvider', 'false');
-  await fetch('/api/v2/torrents/delete', { method: 'POST', body: fd });
-  await refreshQueue();
+  openDeleteModal(done);
 }
 
 async function forceSyncQueue() {

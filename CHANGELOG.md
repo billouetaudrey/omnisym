@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.37] — 2026-12-15
+
+### Improved
+- **Deletion Choice for Completed Links & Queue**:
+  - `Purge completed` ([queue.js](app/static/js/queue.js)) now opens the deletion choice modal (`#del-modal`) instead of silently deleting from OmniSym only.
+  - Added `keepInQueue` in `POST /api/v2/torrents/delete` ([qbittorrent.py](app/routers/qbittorrent.py)) to support deleting **local files only** (keeping the link in OmniSym), **OmniSym only**, or **both** ([index.html](app/templates/index.html)).
+
 ## [2.19.36] — 2026-12-15
 
 ### Fixed

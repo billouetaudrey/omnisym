@@ -351,9 +351,11 @@ async def qb_torrents_delete(
     hashes: str = Form(...),
     deleteFiles: Optional[str] = Form(None),
     deleteProvider: Optional[str] = Form(None),
+    keepInQueue: Optional[str] = Form(None),
 ):
     target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]
     ad_ids_to_delete: List[int] = []
+    keep_in_queue = (keepInQueue or "false").lower() == "true"
 
     if deleteProvider is not None:
         explicit_del_ad = deleteProvider.lower() == "true"
@@ -368,6 +370,21 @@ async def qb_torrents_delete(
 
     async with state_lock:
         for h in target_hashes:
+            if keep_in_queue:
+                item = torrents_db.get(h)
+                if item:
+                    if should_delete_local:
+                        remove_local_artifacts(item)
+                    item["linked_paths"] = []
+                    item["content_path"] = ""
+                    item["files_linked"] = 0
+                    item["progress"] = 0.0
+                    item["completion_on"] = -1
+                    item["state"] = "pausedDL"
+                    item["dlspeed"] = 0
+                    item["eta"] = 0
+                    item.pop("folder_files", None)
+                continue
             item = torrents_db.pop(h, None)
             if item:
                 if explicit_del_ad is not None:

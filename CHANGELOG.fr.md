@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.37] — 2026-12-15
+
+### Amélioré
+- **Choix de suppression pour les liens terminés et la file d'attente** :
+  - `Purger terminés` ([queue.js](app/static/js/queue.js)) ouvre désormais la fenêtre de choix de suppression (`#del-modal`) au lieu de supprimer sans demander.
+  - Ajout de `keepInQueue` dans `POST /api/v2/torrents/delete` ([qbittorrent.py](app/routers/qbittorrent.py)) pour permettre de supprimer **uniquement les fichiers locaux** (en conservant le lien dans OmniSym), **uniquement d'OmniSym**, ou **les deux** ([index.html](app/templates/index.html)).
+
 ## [2.19.36] — 2026-12-15
 
 ### Corrigé
