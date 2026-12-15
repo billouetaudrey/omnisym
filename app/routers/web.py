@@ -157,7 +157,7 @@ async def ui_queue_feed():
                 "is_debrided": bool(
                     item.get("is_debrided")
                     or item.get("state") in ("copying", "checkingDL", "pausedUP", "stalledUP")
-                    or (item.get("is_ddl") and (bool(item.get("download_url")) or bool(item.get("is_mega"))))
+                    or (item.get("is_ddl") and (bool(item.get("download_url")) or bool(item.get("is_mega")) or bool(item.get("is_ad_folder"))))
                 ),
                 "debrid_cached": bool(item.get("debrid_cached", False)),
                 "seeders": int(item.get("seeders") or 0),

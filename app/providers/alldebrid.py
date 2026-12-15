@@ -319,4 +319,29 @@ class AllDebridProvider(BaseDebridProvider):
             "size": fsize,
             "host": res_data.get("host") or res_data.get("hostDomain") or "",
             "id": res_data.get("id"),
+            "path": str(res_data.get("path") or "").strip(),
         }
+
+    async def expand_redirector(
+        self,
+        client: httpx.AsyncClient,
+        link: str,
+        api_key: str,
+        api_base: str,
+        agent: str,
+    ) -> List[str]:
+        """Convertit un lien dossier / redirecteur via AllDebrid v4 (/link/redirector)."""
+        resp = await client.post(
+            f"{api_base.rstrip('/')}/link/redirector",
+            params={"agent": agent, "apikey": api_key},
+            data={"link": link.strip()},
+            timeout=30.0,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        if payload.get("status") != "success":
+            err = payload.get("error", {})
+            err_msg = err.get("message") or f"Erreur AllDebrid redirector: {err.get('code', 'UNKNOWN')}"
+            raise RuntimeError(err_msg)
+        links = payload.get("data", {}).get("links") or []
+        return [str(u).strip() for u in links if str(u).strip()]

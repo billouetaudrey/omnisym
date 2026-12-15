@@ -92,3 +92,16 @@ async def alldebrid_unlock_link(
         api_base=settings_db.get("api_base", provider.default_api_base),
         agent=settings_db.get("agent", "OmniSym-Billou"),
     )
+
+
+async def alldebrid_expand_redirector(
+    client: httpx.AsyncClient, link: str
+) -> List[str]:
+    provider = get_provider(settings_db.get("provider", "alldebrid"))
+    return await provider.expand_redirector(
+        client,
+        link,
+        api_key=settings_db.get("api_key", ""),
+        api_base=settings_db.get("api_base", provider.default_api_base),
+        agent=settings_db.get("agent", "OmniSym-Billou"),
+    )

@@ -87,3 +87,16 @@ class BaseDebridProvider(ABC):
         {'link': str, 'filename': str, 'size': int, 'host': str, 'id': Any}.
         """
         raise NotImplementedError(f"Le débridage de liens direct n'est pas supporté par {self.name or self.__class__.__name__}")
+
+    async def expand_redirector(
+        self,
+        client: httpx.AsyncClient,
+        link: str,
+        api_key: str,
+        api_base: str,
+        agent: str,
+    ) -> List[str]:
+        """
+        Convertit un lien dossier/redirecteur (ex: mega.nz/folder/...) en une liste de liens individuels.
+        """
+        return []

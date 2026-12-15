@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.26] — 2026-12-15
+
+### Ajouté
+- **Conversion des dossiers/redirecteurs via AllDebrid (`/link/redirector` -> `/link/unlock`)** :
+  - Ajout de `expand_redirector` ([providers/alldebrid.py](app/providers/alldebrid.py), [alldebrid.py](app/alldebrid.py)) utilisant `POST /v4/link/redirector` pour convertir les dossiers (`mega.nz/folder/...`, Google Drive, 1fichier, etc.) en liens individuels débridés via AllDebrid (sans quota IP Mega et y compris sur les liens bloqués en accès direct).
+  - Téléchargement séquentiel fichier par fichier dans `_run_ddl_download` ([worker.py](app/worker.py)) avec débridage à la volée, reprise automatique des fichiers déjà complets et conservation du fallback natif Mega.nz uniquement si AllDebrid échoue.
+
 ## [2.19.25] — 2026-12-15
 
 ### Corrigé

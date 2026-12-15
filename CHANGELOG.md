@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.26] — 2026-12-15
+
+### Added
+- **AllDebrid Folder & Redirector Expansion (`/link/redirector` -> `/link/unlock`)**:
+  - Added `expand_redirector` ([providers/alldebrid.py](app/providers/alldebrid.py), [alldebrid.py](app/alldebrid.py)) calling `POST /v4/link/redirector` to expand folder/redirector URLs (`mega.nz/folder/...`, Google Drive folders, 1fichier directories, etc.) into individual AllDebrid-unlocked links (bypassing Mega IP bandwidth quotas and direct `-16` blocks).
+  - Sequential file-by-file download inside `_run_ddl_download` ([worker.py](app/worker.py)) with on-the-fly unlock, resume skipping already-completed files, and native Mega.nz fallback kept only when AllDebrid fails.
+
 ## [2.19.25] — 2026-12-15
 
 ### Fixed

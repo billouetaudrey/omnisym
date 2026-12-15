@@ -505,7 +505,9 @@ async def _reset_torrent_for_restart(
         item["state"] = "resolving"
         item["download_url"] = ""
         item["is_mega"] = False
+        item["is_ad_folder"] = False
         item.pop("mega_info", None)
+        item.pop("ad_redirect_links", None)
         return
 
     old_ad_id = item.get("ad_id")

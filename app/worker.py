@@ -7,6 +7,7 @@ import httpx
 
 from app.alldebrid import (
     alldebrid_delete_magnet,
+    alldebrid_expand_redirector,
     alldebrid_get_magnet_files,
     alldebrid_get_statuses,
     alldebrid_unlock_link,
@@ -33,6 +34,21 @@ from app.storage import (
 )
 
 RCLONE_RETRY_DELAYS = [10, 20, 30, 60, 120, 180]
+
+
+def _is_redirector_or_folder_url(url: str) -> bool:
+    u = (url or "").lower()
+    return any(
+        p in u
+        for p in (
+            "mega.nz/folder/",
+            "mega.co.nz/folder/",
+            "mega.nz/#f!",
+            "mega.co.nz/#f!",
+            "drive.google.com/drive/folders",
+            "1fichier.com/dir/",
+        )
+    )
 
 
 class TransferAbortedError(Exception):
@@ -277,11 +293,12 @@ async def background_worker() -> None:
 
             target_dir.mkdir(parents=True, exist_ok=True)
             is_mega = bool(item_snapshot.get("is_mega") and item_snapshot.get("mega_info"))
+            is_ad_folder = bool(item_snapshot.get("is_ad_folder") and item_snapshot.get("ad_redirect_links"))
             target_file = target_dir / clean_name
             tmp_file = target_dir / f".{clean_name}.{item_id[:8]}.part"
             download_url = item_snapshot.get("download_url")
 
-            if not is_mega and not download_url:
+            if not is_mega and not is_ad_folder and not download_url:
                 raise RuntimeError("URL de téléchargement direct absente")
 
             total_expected = int(item_snapshot.get("size") or 0)
@@ -323,7 +340,67 @@ async def background_worker() -> None:
                 if tg_tracker:
                     tg_tracker.update_progress(bytes_copied, total_exp, instant_speed)
 
-            if is_mega:
+            if is_ad_folder:
+                ad_links: List[str] = list(item_snapshot.get("ad_redirect_links") or [])
+                total_files = len(ad_links)
+                folder_root = target_dir if target_dir.name == clean_name else (target_dir / clean_name)
+                folder_root.mkdir(parents=True, exist_ok=True)
+                t_ad_start = time.time()
+                total_copied = 0
+                final_linked_paths: List[str] = []
+                ddl_pwd = item_snapshot.get("password") or None
+
+                for idx, rlink in enumerate(ad_links):
+                    cur_check = torrents_db.get(item_id)
+                    if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
+                        raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+
+                    f_info = await alldebrid_unlock_link(http_client, rlink, password=ddl_pwd)
+                    fname = sanitize_filename(str(f_info.get("filename") or f"fichier_{idx + 1}")) or f"fichier_{idx + 1}"
+                    rel_sub = str(f_info.get("path") or "").strip().strip("/")
+                    sub_parts = [sanitize_filename(p) for p in rel_sub.split("/") if p and p not in (".", "..")] if rel_sub else []
+                    dst = folder_root.joinpath(*sub_parts, fname)
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    exp_sz = int(f_info.get("size") or 0)
+
+                    if item_id in torrents_db:
+                        torrents_db[item_id]["retry_status"] = f"Fichier {idx + 1}/{total_files} : {fname}"
+
+                    if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
+                        total_copied += exp_sz
+                        final_linked_paths.append(str(dst))
+                        if item_id in torrents_db:
+                            torrents_db[item_id]["progress"] = min(0.99, round((idx + 1) / total_files, 4))
+                        continue
+
+                    f_tmp = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
+                    tmp_file = f_tmp
+
+                    def folder_on_progress(bytes_copied: int, file_exp: int, instant_speed: float, _idx: int = idx):
+                        cur = torrents_db.get(item_id)
+                        if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
+                            raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                        cur["dlspeed"] = int(instant_speed)
+                        frac = min(1.0, bytes_copied / file_exp) if file_exp > 0 else 0.0
+                        cur["progress"] = min(0.99, round((_idx + frac) / total_files, 4))
+
+                    copied_f, _ = await asyncio.to_thread(
+                        download_http_file_chunked,
+                        str(f_info["link"]),
+                        dst,
+                        f_tmp,
+                        speed_limit_bytes,
+                        exp_sz,
+                        folder_on_progress,
+                    )
+                    total_copied += copied_f
+                    final_linked_paths.append(str(dst))
+
+                duration = max(0.001, time.time() - t_ad_start)
+                final_content_path = str(folder_root)
+                if item_id in torrents_db:
+                    torrents_db[item_id]["retry_status"] = ""
+            elif is_mega:
                 final_content_path, final_linked_paths, total_copied, duration = await asyncio.to_thread(
                     download_mega_files,
                     item_snapshot["mega_info"],
@@ -515,10 +592,20 @@ async def background_worker() -> None:
                         mega_parsed = parse_mega_url(orig_url)
                         mega_info: Optional[Dict[str, Any]] = None
                         link_info: Optional[Dict[str, Any]] = None
+                        redirect_links: List[str] = []
                         try:
-                            if mega_parsed and mega_parsed["kind"] == "folder" and mega_parsed.get("sub_kind") != "file":
-                                logger.info(f"Résolution dossier Mega.nz natif [{ddl_h[:8]}]...")
-                                mega_info = await asyncio.to_thread(resolve_mega_link, orig_url)
+                            if _is_redirector_or_folder_url(orig_url):
+                                logger.info(f"Conversion dossier/redirecteur via AllDebrid [{ddl_h[:8]}]...")
+                                try:
+                                    redirect_links = await alldebrid_expand_redirector(client, orig_url)
+                                except Exception as redir_err:
+                                    if mega_parsed:
+                                        logger.warning(
+                                            f"AllDebrid redirector indisponible pour Mega [{ddl_h[:8]}] ({redir_err}) -> fallback natif Mega.nz"
+                                        )
+                                        mega_info = await asyncio.to_thread(resolve_mega_link, orig_url)
+                                    else:
+                                        raise
                             else:
                                 logger.info(f"Débridage du lien DDL [{ddl_h[:8]}]...")
                                 try:
@@ -526,20 +613,59 @@ async def background_worker() -> None:
                                         client, orig_url, password=ddl_item.get("password")
                                     )
                                 except Exception as ad_err:
-                                    if mega_parsed:
-                                        logger.warning(
-                                            f"AllDebrid indisponible pour Mega [{ddl_h[:8]}] ({ad_err}) -> fallback natif Mega.nz"
-                                        )
-                                        mega_info = await asyncio.to_thread(resolve_mega_link, orig_url)
-                                    else:
-                                        raise
+                                    # Tenter /link/redirector si le lien est en réalité un dossier/redirecteur
+                                    try:
+                                        redirect_links = await alldebrid_expand_redirector(client, orig_url)
+                                    except Exception:
+                                        redirect_links = []
+                                    if not redirect_links:
+                                        if mega_parsed:
+                                            logger.warning(
+                                                f"AllDebrid indisponible pour Mega [{ddl_h[:8]}] ({ad_err}) -> fallback natif Mega.nz"
+                                            )
+                                            mega_info = await asyncio.to_thread(resolve_mega_link, orig_url)
+                                        else:
+                                            raise ad_err
 
-                            if mega_info:
+                            if redirect_links and len(redirect_links) == 1 and not mega_info:
+                                link_info = await alldebrid_unlock_link(
+                                    client, redirect_links[0], password=ddl_item.get("password")
+                                )
+                                redirect_links = []
+
+                            if redirect_links:
+                                folder_name = ddl_item.get("name") or "dossier_ddl"
+                                folder_size = 0
+                                if mega_parsed:
+                                    try:
+                                        m_meta = await asyncio.to_thread(resolve_mega_link, orig_url)
+                                        if m_meta.get("name"):
+                                            folder_name = str(m_meta["name"])
+                                        folder_size = int(m_meta.get("size") or 0)
+                                    except Exception:
+                                        pass
+                                upd_fields = {
+                                    "name": folder_name,
+                                    "size": folder_size,
+                                    "download_url": "",
+                                    "is_mega": False,
+                                    "is_ad_folder": True,
+                                    "ad_redirect_links": redirect_links,
+                                    "state": "queued",
+                                    "is_debrided": True,
+                                    "cloud_status": f"AllDebrid ({len(redirect_links)} fichiers)",
+                                    "error_msg": "",
+                                }
+                                logger.info(
+                                    f"Dossier débridé via AllDebrid [{ddl_h[:8]}] : {folder_name} ({len(redirect_links)} lien(s))"
+                                )
+                            elif mega_info:
                                 upd_fields = {
                                     "name": mega_info.get("name") or ddl_item.get("name"),
                                     "size": int(mega_info.get("size") or 0),
                                     "download_url": "",
                                     "is_mega": True,
+                                    "is_ad_folder": False,
                                     "mega_info": mega_info,
                                     "state": "queued",
                                     "is_debrided": True,
@@ -556,6 +682,7 @@ async def background_worker() -> None:
                                     "size": link_info.get("size") or 0,
                                     "download_url": link_info.get("link") or "",
                                     "is_mega": False,
+                                    "is_ad_folder": False,
                                     "state": "queued",
                                     "is_debrided": True,
                                     "cloud_status": "Débridé",
@@ -579,7 +706,7 @@ async def background_worker() -> None:
 
                     # Téléchargement si prêt et slot dispo (inclut reprise auto d'un état 'copying' orphelin)
                     if ddl_item.get("state") in ("queued", "downloading", "copying") and (
-                        ddl_item.get("download_url") or ddl_item.get("is_mega")
+                        ddl_item.get("download_url") or ddl_item.get("is_mega") or ddl_item.get("is_ad_folder")
                     ):
                         if len(active_downloads) < max_concurrent:
                             copying_hashes.add(ddl_h)
