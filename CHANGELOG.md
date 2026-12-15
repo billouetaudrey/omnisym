@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.30] — 2026-12-15
+
+### Improved
+- **Automatic Backoff & Retry on Host Concurrency Limits (`Too many concurrent downloads`)**:
+  - In `_run_ddl_download` ([worker.py](app/worker.py)), when AllDebrid returns `Too many concurrent downloads for this host` (or HTTP 429), the worker waits automatically (`5s`, up to 6 attempts) instead of skipping valid files.
+  - Enforced `max_concurrent_downloads` globally across both standalone links (torrents, DDL) and active files inside multi-file folders (`_total_active_slots`) so total concurrency never exceeds the configured limit.
+
 ## [2.19.29] — 2026-12-15
 
 ### Added

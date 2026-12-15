@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.30] — 2026-12-15
+
+### Amélioré
+- **Attente & relance automatique sur limite de concurrence hébergeur (`Too many concurrent downloads`)** :
+  - Dans `_run_ddl_download` ([worker.py](app/worker.py)), lorsqu'AllDebrid renvoie `Too many concurrent downloads for this host` (ou HTTP 429), le worker patiente automatiquement (`5s`, jusqu'à 6 tentatives) afin de laisser les autres téléchargements simultanés se terminer sans ignorer de fichier valide.
+  - Prise en compte globale de `max_concurrent_downloads` entre les liens unitaires (torrents, DDL) et les fichiers actifs à l'intérieur des dossiers (`_total_active_slots`) pour ne jamais dépasser la limite configurée.
+
 ## [2.19.29] — 2026-12-15
 
 ### Ajouté

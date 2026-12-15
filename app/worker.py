@@ -100,7 +100,13 @@ async def background_worker() -> None:
     logger.info("Worker OmniSym actif et en écoute.")
     copying_hashes: Set[str] = set()
     active_downloads: Set[str] = set()
+    active_folder_items: Set[str] = set()
+    active_folder_files: Set[str] = set()
     active_target_paths: Set[str] = set()
+
+    def _total_active_slots() -> int:
+        # Compte les téléchargements unitaires + chaque fichier actif dans les dossiers
+        return len(active_downloads - active_folder_items) + max(len(active_folder_items), len(active_folder_files))
 
     async def _run_transfer(
         http_client: httpx.AsyncClient,
@@ -413,9 +419,28 @@ async def background_worker() -> None:
                                 done_or_skipped += 1
                                 continue
 
+                            slot_key = f"{item_id}:{idx}"
+                            while abort_exc is None:
+                                g_max = max(1, int(settings_db.get("max_concurrent_downloads", 3)))
+                                non_folder_slots = len(active_downloads - active_folder_items)
+                                # Respecter la limite globale max_concurrent_downloads (liens + fichiers de dossiers)
+                                if (non_folder_slots + len(active_folder_files)) < g_max:
+                                    active_folder_files.add(slot_key)
+                                    break
+                                cur_c = torrents_db.get(item_id)
+                                if not cur_c or int(cur_c.get("restart_nonce") or 0) != expected_nonce:
+                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                    break
+                                await asyncio.sleep(0.4)
+                            if abort_exc is not None:
+                                active_folder_files.discard(slot_key)
+                                break
+
                             file_done = False
                             file_err: Optional[Exception] = None
-                            for attempt in range(2):
+                            attempt = 0
+                            max_attempts = 2
+                            while attempt < max_attempts:
                                 cur_check = torrents_db.get(item_id)
                                 if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
                                     abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
@@ -471,7 +496,18 @@ async def background_worker() -> None:
                                 except Exception as f_err:
                                     file_err = f_err
                                     last_file_err = f_err
-                                    if attempt == 0:
+                                    err_lower = str(f_err).lower()
+                                    is_rate_limit = (
+                                        "too many concurrent" in err_lower
+                                        or "429" in err_lower
+                                        or "rate limit" in err_lower
+                                    )
+                                    attempt += 1
+                                    if is_rate_limit:
+                                        max_attempts = max(max_attempts, 6)
+                                        if attempt < max_attempts:
+                                            await asyncio.sleep(5.0)
+                                    elif attempt < max_attempts:
                                         await asyncio.sleep(2.0)
                                 finally:
                                     active_speeds.pop(idx, None)
@@ -492,6 +528,7 @@ async def background_worker() -> None:
                                     break
                             _refresh_folder_progress()
                         finally:
+                            active_folder_files.discard(f"{item_id}:{idx}")
                             idx_queue.task_done()
 
                 await asyncio.gather(*[_folder_worker() for _ in range(folder_concurrency)])
@@ -633,6 +670,7 @@ async def background_worker() -> None:
         finally:
             copying_hashes.discard(item_id)
             active_downloads.discard(item_id)
+            active_folder_items.discard(item_id)
 
     async with httpx.AsyncClient() as client:
         try:
@@ -838,9 +876,11 @@ async def background_worker() -> None:
                     if ddl_item.get("state") in ("queued", "downloading", "copying") and (
                         ddl_item.get("download_url") or ddl_item.get("is_mega") or ddl_item.get("is_ad_folder")
                     ):
-                        if len(active_downloads) < max_concurrent:
+                        if _total_active_slots() < max_concurrent:
                             copying_hashes.add(ddl_h)
                             active_downloads.add(ddl_h)
+                            if ddl_item.get("is_ad_folder"):
+                                active_folder_items.add(ddl_h)
                             _, ddl_dest = resolve_service(ddl_item.get("category", ""))
                             if ddl_item.get("save_path"):
                                 ddl_dest = Path(ddl_item["save_path"])
@@ -1128,7 +1168,7 @@ async def background_worker() -> None:
                                     save_state()
                             continue
 
-                        if len(active_downloads) < max_concurrent:
+                        if _total_active_slots() < max_concurrent:
                             copying_hashes.add(info_hash)
                             active_downloads.add(info_hash)
                             active_target_paths.add(target_path)
