@@ -372,7 +372,7 @@ async function triggerWantedBatchSearch() {
 
   const isFr = (typeof currentLang === 'undefined' || currentLang === 'fr');
   const confirmMsg = isFr
-    ? `Voulez-vous déclencher la recherche pour les ${wantedSelectedIds.size} médias sélectionnés ?`
+    ? (t('wanted_confirm_batch') || 'Voulez-vous déclencher la recherche pour les {n} médias sélectionnés ?').replace('{n}', String(wantedSelectedIds.size))
     : `Do you want to trigger search for the ${wantedSelectedIds.size} selected items?`;
 
   if (!confirm(confirmMsg)) return;

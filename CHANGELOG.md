@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.48] - 2026-12-15
+### Improved
+- **Completed FR/EN translations on stats, delete modals, and Wanted**: added missing keys to `i18n.js` and wired `data-i18n` / `t()` on averages, badges, delete hints, and batch prompts.
+
 ## [2.19.47] - 2026-12-15
 ### Improved
 - **Completed English translations on action bar and queue**: added FR/EN keys for `Pause all`, `Stop all`, selection counter, `Mo/s` / `MB/s` unit, and delete options.

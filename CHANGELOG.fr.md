@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.48] - 2026-12-15
+### Amélioré
+- **Traductions FR/EN complétées sur les statistiques, modales de suppression et Wanted** : ajout des clés manquantes dans `i18n.js` et liaison `data-i18n` / `t()` sur les moyennes, badges, options de suppression et confirmations.
+
 ## [2.19.47] - 2026-12-15
 ### Amélioré
 - **Traductions anglaises complétées sur la barre d'actions et la file** : ajout des clés FR/EN pour `Tout pauser`, `Tout stopper`, le compteur de sélection, l'unité `Mo/s` / `MB/s` et les options de suppression.

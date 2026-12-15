@@ -1321,7 +1321,7 @@ function renderQueue(items) {
   if (ddlTbody) {
     const ddlItems = items.filter(it => it.is_ddl);
     if (ddlItems.length === 0) {
-      ddlTbody.innerHTML = `<tr><td colspan='4' style='color:#8b949e;text-align:center;'>Aucun téléchargement DDL</td></tr>`;
+      ddlTbody.innerHTML = `<tr><td colspan='4' style='color:#8b949e;text-align:center;'>${esc(t('q_no_ddl') || 'Aucun téléchargement DDL')}</td></tr>`;
     } else {
       ddlTbody.innerHTML = ddlItems.map(item => {
         const pct = Math.round((Number(item.progress) || 0) * 100);
@@ -1477,13 +1477,13 @@ async function refreshQueue() {
             const cnt = Number(globalStat.count);
             gLblEl.textContent = currentLang === 'en'
               ? `Global average (${cnt} files):`
-              : `Moyenne globale (${cnt} fichiers) :`;
+              : (t('q_avg_global_n') || 'Moyenne globale ({n} fichiers) :').replace('{n}', String(cnt));
             gSpdEl.textContent = formatSpeed(globalStat.avg_speed);
           }
 
           const lLblEl = document.getElementById('last-dl-avg-label');
           if (lLblEl) {
-            lLblEl.textContent = currentLang === 'en' ? 'Last file average:' : 'Moyenne dernier fichier :';
+            lLblEl.textContent = t('q_avg_last_file') || 'Moyenne dernier fichier :';
           }
           const nameEl = document.getElementById('last-dl-name');
           const detailsEl = document.getElementById('last-dl-details');
@@ -1718,13 +1718,13 @@ async function loadFolderFilesBlock() {
     const files = data.files || [];
     if (tbody) {
       if (!files.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">Aucun fichier</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">${esc(t('ff_no_files') || 'Aucun fichier')}</td></tr>`;
       } else {
         tbody.innerHTML = files.map(f => {
           let stBadge = `<span class="badge pause">⏳ ${esc(t('ff_badge_pending') || 'En attente')}</span>`;
           let rowStyle = 'border-top:1px solid var(--border-muted);';
-          if (f.status === 'done') stBadge = '<span class="badge ok">✅ Terminé</span>';
-          else if (f.status === 'downloading') stBadge = '<span class="badge run">⬇️ En cours</span>';
+          if (f.status === 'done') stBadge = `<span class="badge ok">✅ ${esc(t('ff_badge_done') || 'Terminé')}</span>`;
+          else if (f.status === 'downloading') stBadge = `<span class="badge run">⬇️ ${esc(t('ff_badge_downloading') || 'En cours')}</span>`;
           else if (f.status === 'excluded') {
             stBadge = '<span class="badge pause" style="opacity:0.7;">🚫 Exclu</span>';
             rowStyle += 'opacity:0.55;';
@@ -1748,7 +1748,7 @@ async function loadFolderFilesBlock() {
     }
     updateFolderFilesSel();
   } catch (e) {
-    if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#f85149;">Erreur de chargement</td></tr>';
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="padding:12px;text-align:center;color:#f85149;">${esc(t('ff_load_error') || 'Erreur de chargement')}</td></tr>`;
   }
 }
 
@@ -1888,25 +1888,25 @@ const DELETE_OPTIONS_BY_TYPE = {
     {
       value: 'omnisym',
       label: t('del_opt_omnisym_only') || "Supprimer d'OmniSym uniquement",
-      hint: 'Retire de la file OmniSym (conserve les fichiers locaux et le magnet)',
+      hint: t('del_hint_omnisym_only') || 'Retire de la file OmniSym (conserve les fichiers locaux et le magnet)',
       targets: ['OmniSym'],
     },
     {
       value: 'local',
       label: t('del_opt_local_only') || 'Supprimer en local uniquement',
-      hint: 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
+      hint: t('del_hint_local_only') || 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
       targets: ['Local'],
     },
     {
       value: 'local_and_magnets',
       label: t('del_opt_local_magnets') || 'Supprimer local + magnets',
-      hint: 'Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)',
+      hint: t('del_hint_local_magnets') || 'Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)',
       targets: ['Local', 'Magnets'],
     },
     {
       value: 'all',
-      label: 'Tout supprimer (local + magnets + OmniSym)',
-      hint: 'Suppression complète : fichiers locaux, magnets associés et entrée OmniSym',
+      label: t('del_label_all_full') || 'Tout supprimer (local + magnets + OmniSym)',
+      hint: t('del_hint_all_full') || 'Suppression complète : fichiers locaux, magnets associés et entrée OmniSym',
       targets: ['Local', 'Magnets', 'OmniSym'],
     },
   ],
@@ -1914,19 +1914,19 @@ const DELETE_OPTIONS_BY_TYPE = {
     {
       value: 'omnisym',
       label: "Supprimer d'OmniSym uniquement",
-      hint: 'Retire le lien de la file OmniSym (conserve les fichiers locaux)',
+      hint: t('del_hint_link_omnisym_only') || 'Retire le lien de la file OmniSym (conserve les fichiers locaux)',
       targets: ['OmniSym'],
     },
     {
       value: 'local',
       label: 'Supprimer en local uniquement',
-      hint: 'Supprime les fichiers sur le disque (conserve le lien dans OmniSym)',
+      hint: t('del_hint_link_local_only') || 'Supprime les fichiers sur le disque (conserve le lien dans OmniSym)',
       targets: ['Local'],
     },
     {
       value: 'both',
       label: t('del_opt_both_full') || 'Supprimer les deux (local + OmniSym)',
-      hint: 'Supprime les fichiers locaux et retire le lien d’OmniSym',
+      hint: t('del_hint_link_both') || "Supprime les fichiers locaux et retire le lien d'OmniSym",
       targets: ['Local', 'OmniSym'],
     },
   ],
@@ -1934,7 +1934,7 @@ const DELETE_OPTIONS_BY_TYPE = {
     {
       value: 'omnisym',
       label: "Supprimer d'OmniSym uniquement",
-      hint: 'Retire les éléments d’OmniSym (conserve les fichiers locaux)',
+      hint: t('del_hint_multi_omnisym_only') || "Retire les éléments d'OmniSym (conserve les fichiers locaux)",
       targets: ['OmniSym'],
     },
     {

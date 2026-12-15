@@ -277,7 +277,7 @@
     <div class="toolbar">
       <div class="bulk-bar">
         <button type="button" id="btn-open-upload" class="btn-main" onclick="openUploadModal('magnet')" style="display:inline-flex;align-items:center;gap:6px;" title="Ajouter un magnet, fichier .torrent ou lien DDL"><span>➕</span> <span>Ajouter (Magnet / Torrent / DDL)</span></button>
-        <span id="sel-count" style="color:#8b949e;font-size:13px;margin-right:4px;">0 sélectionné(s)</span>
+        <span id="sel-count" data-i18n="q_selected_zero" style="color:#8b949e;font-size:13px;margin-right:4px;">0 sélectionné(s)</span>
         <button type="button" id="bulk-smart-ctrl" class="btn-warn" data-smart-action="pause" onclick="triggerSmartBulkAction()" title="Action rapide selon l'état (Pauser / Démarrer / Relancer)" data-i18n="btn_pause_all">⏸️ Tout pauser</button>
         <button id="bulk-stop" class="btn-warn" onclick="batchSelected('stop')" data-i18n="btn_stop_all">⏹️ Tout stopper</button>
         <button id="bulk-mode" class="btn-sec" disabled onclick="openChangeModeSelected()" data-i18n="btn_change_mode">⇄ Changer type</button>
@@ -324,12 +324,12 @@
     <!-- Résumé persistant des vitesses moyennes (globale + dernier fichier) -->
     <div id="last-download-stat-bar" class="last-dl-subtle-bar" style="display:none;margin-bottom:10px;padding:6px 12px;background:var(--bg-subpanel);border:1px solid var(--border-muted);border-radius:7px;font-size:11.5px;color:var(--text-muted);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <div id="global-dl-stat-group" style="display:none;align-items:center;flex-wrap:wrap;gap:6px;">
-        <span>📊 <span id="global-dl-avg-label">Moyenne globale (0 fichier) :</span></span>
+        <span>📊 <span id="global-dl-avg-label" data-i18n="q_avg_global_zero">Moyenne globale (0 fichier) :</span></span>
         <strong id="global-dl-avg-speed" style="color:var(--text-bright);font-size:12px;">--</strong>
         <button type="button" onclick="resetGlobalDownloadStats()" title="Réinitialiser la moyenne globale" style="background:transparent;border:1px solid var(--border-muted);color:var(--text-muted);border-radius:4px;padding:0 5px;font-size:10.5px;cursor:pointer;line-height:1.4;">↺</button>
       </div>
       <div style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;">
-        <span>⚡ <span id="last-dl-avg-label">Moyenne dernier fichier :</span></span>
+        <span>⚡ <span id="last-dl-avg-label" data-i18n="q_avg_last_file">Moyenne dernier fichier :</span></span>
         <strong id="last-dl-speed" style="color:var(--text-bright);font-size:12px;">--</strong>
         <span id="last-dl-toggle-btn" onclick="toggleLastDlName()" style="cursor:pointer;padding:1px 6px;background:var(--bg-card);border:1px dashed var(--border-muted);border-radius:4px;color:var(--text-muted);font-size:10.5px;user-select:none;display:inline-flex;align-items:center;gap:4px;" title="Cliquer pour afficher / masquer le nom" data-i18n-title="tip_toggle_name">
           <span id="last-dl-toggle-icon">👁️</span>
@@ -538,7 +538,7 @@
           </tr>
         </thead>
         <tbody id="ddl-queue-tbody">
-          <tr><td colspan="4" style="color:#8b949e;text-align:center;">Aucun téléchargement DDL</td></tr>
+          <tr><td colspan="4" data-i18n="q_no_ddl" style="color:#8b949e;text-align:center;">Aucun téléchargement DDL</td></tr>
         </tbody>
       </table>
     </div>

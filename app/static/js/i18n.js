@@ -728,6 +728,28 @@ const TRANSLATIONS = {
     del_opt_local_magnets: "Supprimer local + magnets",
     del_opt_both_full: "Supprimer les deux (local + OmniSym)",
     msg_deleting: "Suppression en cours...",
+    // Libelles file, stats, suppression & wanted (v2.19.48)
+    q_selected_zero: "0 sélectionné(s)",
+    q_avg_global_zero: "Moyenne globale (0 fichier) :",
+    q_avg_global_n: "Moyenne globale ({n} fichiers) :",
+    q_avg_last_file: "Moyenne dernier fichier :",
+    q_no_ddl: "Aucun téléchargement DDL",
+    ff_no_files: "Aucun fichier",
+    ff_load_error: "Erreur de chargement",
+    ff_badge_done: "Terminé",
+    ff_badge_downloading: "En cours",
+    del_hint_omnisym_only: "Retire de la file OmniSym (conserve les fichiers locaux et le magnet)",
+    del_hint_local_only: "Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)",
+    del_hint_local_magnets: "Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)",
+    del_label_all_full: "Tout supprimer (local + magnets + OmniSym)",
+    del_hint_all_full: "Suppression complète : fichiers locaux, magnets associés et entrée OmniSym",
+    del_hint_link_omnisym_only: "Retire le lien de la file OmniSym (conserve les fichiers locaux)",
+    del_hint_link_local_only: "Supprime les fichiers sur le disque (conserve le lien dans OmniSym)",
+    del_hint_link_both: "Supprime les fichiers locaux et retire le lien d'OmniSym",
+    del_hint_multi_omnisym_only: "Retire les éléments d'OmniSym (conserve les fichiers locaux)",
+    del_hint_multi_local_only: "Supprime les fichiers sur le disque (conserve dans OmniSym)",
+    wanted_confirm_batch: "Voulez-vous déclencher la recherche pour les {n} médias sélectionnés ?",
+
 
 
   },
@@ -1459,6 +1481,28 @@ const TRANSLATIONS = {
     del_opt_local_magnets: "Delete local + magnets",
     del_opt_both_full: "Delete both (local + OmniSym)",
     msg_deleting: "Deleting...",
+    // Queue, stats, delete hints & wanted (v2.19.48)
+    q_selected_zero: "0 selected",
+    q_avg_global_zero: "Global average (0 files):",
+    q_avg_global_n: "Global average ({n} files):",
+    q_avg_last_file: "Last file average:",
+    q_no_ddl: "No DDL downloads",
+    ff_no_files: "No files",
+    ff_load_error: "Loading error",
+    ff_badge_done: "Completed",
+    ff_badge_downloading: "Downloading",
+    del_hint_omnisym_only: "Remove from OmniSym queue (keeps local files and magnet)",
+    del_hint_local_only: "Delete files on disk (keeps in OmniSym and magnet)",
+    del_hint_local_magnets: "Delete local files and associated magnets (keeps in OmniSym)",
+    del_label_all_full: "Delete everything (local + magnets + OmniSym)",
+    del_hint_all_full: "Full deletion: local files, associated magnets, and OmniSym entry",
+    del_hint_link_omnisym_only: "Remove link from OmniSym queue (keeps local files)",
+    del_hint_link_local_only: "Delete files on disk (keeps link in OmniSym)",
+    del_hint_link_both: "Delete local files and remove link from OmniSym",
+    del_hint_multi_omnisym_only: "Remove items from OmniSym (keeps local files)",
+    del_hint_multi_local_only: "Delete files on disk (keeps in OmniSym)",
+    wanted_confirm_batch: "Trigger search for the {n} selected media items?",
+
 
 
   }
