@@ -951,6 +951,7 @@ class TelegramNotifier:
         instant_speed: float,
         eta_seconds: int = 0,
         elapsed_seconds: int = 0,
+        waiting_slot: bool = False,
     ) -> str:
         pct_fraction = (bytes_copied / total_expected) if total_expected > 0 else 0.0
         pct_fraction = max(0.0, min(1.0, pct_fraction))
@@ -1096,6 +1097,7 @@ class TelegramProgressTracker:
         self.mode = mode
         self.total_expected = total_expected
         self.loop = loop
+        self.waiting_slot = False
         self.message_id: Optional[int] = None
         self.last_update_time: float = 0.0
         self.last_pct: float = -1.0
@@ -1119,7 +1121,7 @@ class TelegramProgressTracker:
         self.message_id = await notifier.send_message_get_id(initial_text)
         self.last_update_time = time.time()
 
-    def update_progress(self, bytes_copied: int, total_expected: int, instant_speed: float) -> None:
+    def update_progress(self, bytes_copied: int, total_expected: int, instant_speed: float, waiting_slot: bool = False) -> None:
         if not self.message_id or self.closed:
             return
         now = time.time()
@@ -1128,7 +1130,9 @@ class TelegramProgressTracker:
         pct_jump = abs(pct - self.last_pct)
 
         # Régulation Telegram : au moins 3s entre deux requêtes, ou saut de 10%
-        if time_elapsed < 3.0:
+        slot_changed = bool(waiting_slot) != bool(self.waiting_slot)
+        self.waiting_slot = bool(waiting_slot)
+        if time_elapsed < 3.0 and not slot_changed:
             return
         if time_elapsed >= 4.5 or pct_jump >= 0.10:
             if not self.is_updating:
@@ -1163,6 +1167,7 @@ class TelegramProgressTracker:
                     instant_speed=instant_speed,
                     eta_seconds=eta,
                     elapsed_seconds=elapsed,
+                    waiting_slot=self.waiting_slot,
                 )
                 await notifier.edit_message(self.message_id, text)
         except Exception as e:

@@ -452,7 +452,7 @@ async def background_worker() -> None:
                             int(total_copied / cur["progress"]) if cur["progress"] > 0.01 and total_copied > 0 else max(1, total_files)
                         )
                         tg_done = int(cur["progress"] * tg_total) if (total_expected > 0 or total_copied > 0) else done_or_skipped
-                        tg_tracker.update_progress(tg_done, tg_total, float(cur["dlspeed"]))
+                        tg_tracker.update_progress(tg_done, tg_total, float(cur["dlspeed"]), waiting_slot=(cur.get("state") == "queued"))
 
                 _refresh_folder_progress(f"{done_or_skipped}/{total_files} ({folder_concurrency} //)")
 

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.45] - 2026-12-15
+### Fixed
+- **Telegram slot-wait notification**: displays `En attente de slot` when a batch is `queued` with no copied bytes instead of `Téléchargement en cours`.
+
 ## [2.19.44] - 2026-12-15
 ### Improved
 - **DDL folder modal ergonomics**: cleaner wrapping for long filenames, live count on `Exclude selected`, quick `< 1 MB` and `Pending` shortcuts, and refined mobile layout.
