@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.44] - 2026-12-15
+### Amélioré
+- **Ergonomie modale dossier DDL** : retour à la ligne propre des noms longs, compteur dynamique sur `Exclure sélectionnés`, raccourcis `< 1 Mo` et `En attente`, et mise en page mobile affinée.
+
 ## [2.19.43] - 2026-12-15
 ### Ajouté & Amélioré
 - **Actions rapides par groupe & badge d'attente de slot** : boutons de reprise/pause directs sur les en-têtes de groupes et badge explicite `Attente slot` sur la file en attente.

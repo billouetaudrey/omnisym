@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.44] - 2026-12-15
+### Improved
+- **DDL folder modal ergonomics**: cleaner wrapping for long filenames, live count on `Exclude selected`, quick `< 1 MB` and `Pending` shortcuts, and refined mobile layout.
+
 ## [2.19.43] - 2026-12-15
 ### Added & Improved
 - **Group quick actions & slot-wait indicator**: per-group resume/pause controls in group headers and explicit slot-waiting badge on queued items.

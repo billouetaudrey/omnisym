@@ -160,6 +160,42 @@
   }
 }
 </style>
+<style id="folder-polish-v2-19-44">
+/* === Folder files modal polish (v2.19.44) === */
+#ff-tbody td {
+  vertical-align: middle;
+  padding: 7px 8px;
+}
+#ff-tbody td:nth-child(3) {
+  min-width: 140px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+#ff-exclude-sel-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 768px) {
+  #ff-ext-input {
+    flex: 1 1 110px;
+    width: auto !important;
+    min-width: 90px;
+  }
+  #ff-block-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  #ff-tbody td {
+    padding: 6px 5px;
+    font-size: 11.5px;
+  }
+  #ff-tbody td:nth-child(3) {
+    min-width: 110px;
+  }
+}
+</style>
 </head>
 <body data-onboarding-auto="__ONBOARDING_AUTO_OPEN__">
 <div class="wrap" id="app-wrap">
@@ -2030,6 +2066,8 @@
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <input type="text" id="ff-ext-input" value="txt, nfo, url" placeholder="txt, nfo, url" style="padding:4px 8px;font-size:12px;border-radius:6px;border:1px solid var(--border-muted);background:var(--bg-card);color:var(--text-bright);width:140px;">
         <button type="button" class="btn-warn" onclick="excludeFolderExtensions()" style="padding:4px 9px;font-size:12px;">🧹 Exclure extensions</button>
+        <button type="button" class="btn-sec" onclick="filterSmallFolderFiles()" style="padding:4px 9px;font-size:12px;" title="Filtrer les fichiers de moins de 1 Mo">📏 &lt; 1 Mo</button>
+        <button type="button" class="btn-sec" onclick="jumpToPendingFolderFiles()" style="padding:4px 9px;font-size:12px;" title="Afficher les fichiers en attente">⏳ En attente</button>
       </div>
       <button type="button" id="ff-exclude-sel-btn" class="btn-del" disabled onclick="excludeSelectedFolderFiles()" style="padding:4px 9px;font-size:12px;">🗑️ Exclure sélectionnés</button>
     </div>

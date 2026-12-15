@@ -1770,7 +1770,67 @@ async function toggleExcludeFolderFile(indexVal, doExclude) {
   fd.append('action', doExclude ? 'exclude' : 'restore');
   await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files/exclude`, { method: 'POST', body: fd });
   await loadFolderFilesBlock();
+  updateFolderExcludeBtnLabel();
 }
+
+
+let ffMaxSizeFilterBytes = 0;
+
+function updateFolderExcludeBtnLabel() {
+  const btn = document.getElementById('ff-exclude-sel-btn');
+  if (!btn) return;
+  const checkedCount = document.querySelectorAll('.ff-row-chk:checked').length;
+  btn.disabled = checkedCount === 0;
+  btn.textContent = checkedCount > 0
+    ? `🗑️ Exclure sélectionnés (${checkedCount})`
+    : '🗑️ Exclure sélectionnés';
+}
+
+function filterSmallFolderFiles() {
+  ffMaxSizeFilterBytes = ffMaxSizeFilterBytes > 0 ? 0 : (1024 * 1024);
+  const rows = Array.from(document.querySelectorAll('#ff-tbody tr'));
+  let matched = 0;
+  rows.forEach(tr => {
+    const sizeCell = tr.children[3];
+    const txt = (sizeCell ? sizeCell.textContent : '').trim().toLowerCase();
+    const isSmall = txt.endsWith(' o') || txt.endsWith(' ko') || txt.endsWith(' b') || txt.endsWith(' kb');
+    if (ffMaxSizeFilterBytes > 0) {
+      tr.style.display = isSmall ? '' : 'none';
+      if (isSmall) matched += 1;
+    } else {
+      tr.style.display = '';
+    }
+  });
+  if (typeof showToast === 'function') {
+    showToast(
+      ffMaxSizeFilterBytes > 0
+        ? `Filtre < 1 Mo actif (${matched} fichier(s) visible(s) sur ce bloc)`
+        : 'Filtre < 1 Mo désactivé',
+      'info'
+    );
+  }
+}
+
+function jumpToPendingFolderFiles() {
+  ffMaxSizeFilterBytes = 0;
+  const fltSel = document.getElementById('ff-status-filter');
+  if (fltSel) {
+    fltSel.value = 'pending';
+  }
+  if (typeof setFolderFilesFilter === 'function') {
+    setFolderFilesFilter('pending');
+  } else {
+    ffCurrentFilter = 'pending';
+    ffCurrentOffset = 0;
+    loadFolderFilesBlock();
+  }
+}
+
+document.addEventListener('change', function(ev) {
+  if (ev.target && (ev.target.classList.contains('ff-row-chk') || ev.target.id === 'ff-chk-all')) {
+    updateFolderExcludeBtnLabel();
+  }
+});
 
 async function excludeSelectedFolderFiles() {
   if (!ffCurrentHash) return;
