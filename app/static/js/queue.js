@@ -1282,12 +1282,12 @@ function renderQueue(items) {
   } else {
     // Mode par défaut : Par Statut / Type
     const statusGroupsDef = [
-      { id: 'copying', icon: '📥', labelKey: 'q_grp_copying', badgeCls: 'run', defaultLabel: 'Copie locale en cours' },
-      { id: 'queued', icon: '⏳', labelKey: 'q_grp_queued', badgeCls: 'pause', defaultLabel: 'En attente de slot' },
-      { id: 'debriding', icon: '☁️', labelKey: 'q_grp_debriding', badgeCls: 'run', defaultLabel: 'Débridage cloud en cours' },
-      { id: 'failed', icon: '❌', labelKey: 'q_grp_failed', badgeCls: 'err', defaultLabel: 'En échec / Erreurs' },
+      { id: 'copying', icon: '📥', labelKey: 'q_grp_copying', badgeCls: 'run', defaultLabel: t('q_grp_copying') || 'Copie locale en cours' },
+      { id: 'queued', icon: '⏳', labelKey: 'q_grp_queued', badgeCls: 'pause', defaultLabel: t('q_grp_queued') || 'En attente de slot' },
+      { id: 'debriding', icon: '☁️', labelKey: 'q_grp_debriding', badgeCls: 'run', defaultLabel: t('q_grp_debriding') || 'Débridage cloud en cours' },
+      { id: 'failed', icon: '❌', labelKey: 'q_grp_failed', badgeCls: 'err', defaultLabel: t('q_grp_failed') || 'En échec / Erreurs' },
       { id: 'paused', icon: '⏸️', labelKey: 'q_grp_paused', badgeCls: 'pause', defaultLabel: 'En pause' },
-      { id: 'completed', icon: '✅', labelKey: 'q_grp_completed', badgeCls: 'ok', defaultLabel: 'Terminés' },
+      { id: 'completed', icon: '✅', labelKey: 'q_grp_completed', badgeCls: 'ok', defaultLabel: t('q_grp_completed') || 'Terminés' },
       { id: 'other', icon: '📦', labelKey: 'q_grp_other', badgeCls: 'pause', defaultLabel: 'Autres' },
     ];
 

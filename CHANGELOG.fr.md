@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.49] - 2026-12-15
+### Amélioré
+- **Traductions FR/EN étendues sur la file, les groupes et les modales d'ajout** : ajout des clés manquantes et liaison `data-i18n` / `t()` sur les groupes de file, sélecteurs de dossiers prédéfinis et messages d'aide.
+
 ## [2.19.48] - 2026-12-15
 ### Amélioré
 - **Traductions FR/EN complétées sur les statistiques, modales de suppression et Wanted** : ajout des clés manquantes dans `i18n.js` et liaison `data-i18n` / `t()` sur les moyennes, badges, options de suppression et confirmations.

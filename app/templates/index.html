@@ -305,7 +305,7 @@
             </datalist>
             <span style="color:#8b949e;font-size:11px;" data-i18n="unit_mbs">Mo/s</span>
             <button type="button" class="btn-sec" onclick="stepQueueSpeedLimit(5)" style="padding:1px 6px;font-size:12px;">➕</button>
-            <button type="button" class="btn-sec" onclick="applyQueueSpeedLimit(0)" style="padding:1px 6px;font-size:12px;" title="Illimité (0 Mo/s)">∞</button>
+            <button type="button" class="btn-sec" onclick="applyQueueSpeedLimit(0)" style="padding:1px 6px;font-size:12px;" title="Illimité (0 Mo/s)" data-i18n-title="tip_speed_unlimited">∞</button>
           </span>
           <button class="btn-sec" onclick="purgeCompleted()" data-i18n="btn_purge_completed">Purger terminés</button>
         </div>
@@ -410,7 +410,7 @@
         <button type="button" class="btn-sec q-btn-compact" id="btn-force-sync" onclick="forceSyncQueue()" title="Forcer le rafraîchissement immédiat (Arr &amp; Débrideur)" data-i18n-title="tip_force_refresh">
           <span id="force-sync-icon">🔄</span> <span id="force-sync-text" data-i18n="btn_force_refresh">Rafraîchir (Arr / Débrideur / rclone)</span>
         </button>
-        <button type="button" class="btn-sec q-btn-compact" id="btn-q-toggle-groups" onclick="toggleAllQueueGroups()" title="Déplier ou replier tous les groupes"><span id="q-toggle-groups-icon">📁</span> <span id="q-toggle-groups-text">Tout replier</span></button>
+        <button type="button" class="btn-sec q-btn-compact" id="btn-q-toggle-groups" onclick="toggleAllQueueGroups()" title="Déplier ou replier tous les groupes" data-i18n-title="tip_q_toggle_groups"><span id="q-toggle-groups-icon">📁</span> <span id="q-toggle-groups-text">Tout replier</span></button>
       </div>
 
       <!-- Recherche rapide dans la file -->
@@ -477,10 +477,10 @@
         <div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
             <label style="font-size:12px; font-weight:600; color:var(--text-bright);" data-i18n="lbl_ddl_dest_path">
-              📁 Dossier de destination complet :
+              <span data-i18n="lbl_full_dest_dir">📁 Dossier de destination complet :</span>
             </label>
             <select id="ddl-page-category-preset" onchange="applyDdlPreset(this.value, 'ddl-page-dest-path')" style="font-size:11px; padding:2px 6px; border-radius:4px; background:var(--bg-card); color:var(--text-bright); border:1px solid var(--border-muted);">
-              <option value="">Sélectionner un dossier prédéfini...</option>
+              <option value="" data-i18n="opt_select_preset_dir">Sélectionner un dossier prédéfini...</option>
               __SERVICES_OPTIONS__
             </select>
           </div>
@@ -1693,7 +1693,7 @@
                   <!-- Statut en cours / message -->
                   <div id="st-status-bar" style="display:none;margin-bottom:12px;padding:8px 12px;border-radius:6px;background:rgba(88,166,255,0.1);border:1px solid rgba(88,166,255,0.3);font-size:12px;color:var(--text-bright);align-items:center;gap:8px;">
                     <span class="spinner" style="width:14px;height:14px;border:2px solid #58a6ff;border-top-color:transparent;border-radius:50%;display:inline-block;animation:spin 1s linear infinite;"></span>
-                    <span id="st-status-msg">Test en cours...</span>
+                    <span id="st-status-msg" data-i18n="st_testing_short">Test en cours...</span>
                   </div>
 
                   <!-- Grille de résultats -->
@@ -1882,7 +1882,7 @@
     <!-- Section Fichier .torrent -->
     <div id="upload-sec-file" class="upload-sec" style="display:none;">
       <label style="font-size:13px; font-weight:600; color:var(--text-bright); display:block; margin-bottom:6px;" data-i18n="lbl_torrent_file">
-        Sélectionner ou glisser un fichier .torrent :
+        <span data-i18n="lbl_torrent_file_pick">Sélectionner ou glisser un fichier .torrent :</span>
       </label>
       <div id="torrent-dropzone" class="torrent-dropzone" onclick="document.getElementById('upload-torrent-files').click()">
         <input type="file" id="upload-torrent-files" accept=".torrent" multiple style="display:none;" onchange="onTorrentFilesSelected(this)">
@@ -1951,7 +1951,7 @@
             📁 Dossier de destination complet :
           </label>
           <select id="upload-ddl-preset" onchange="applyDdlPreset(this.value, 'upload-ddl-dest-path')" style="font-size:11px; padding:3px 6px; border-radius:4px; background:var(--bg-card); color:var(--text-bright); border:1px solid var(--border-muted);">
-            <option value="">Sélectionner un sous-dossier prédéfini...</option>
+            <option value="" data-i18n="opt_select_preset_subdir">Sélectionner un sous-dossier prédéfini...</option>
             __SERVICES_OPTIONS__
           </select>
         </div>
@@ -2000,7 +2000,7 @@
     </div>
     <p id="del-modal-desc" style="color:#8b949e;font-size:13px;margin:0 0 12px 0;"></p>
     <div id="del-mixed-notice" style="display:none;background:rgba(210,153,34,0.12);border:1px solid rgba(210,153,34,0.4);color:#d29922;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:12px;">
-      Sélection mixte (torrents/magnets + liens directs) : seules les options compatibles avec tous les éléments sont proposées.
+      <span data-i18n="hint_mixed_selection">Sélection mixte (torrents/magnets + liens directs) : seules les options compatibles avec tous les éléments sont proposées.</span>
     </div>
     <div id="del-options-container" style="display:flex;flex-direction:column;gap:8px;"></div>
     <div class="chk-line" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border-muted);">
