@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.36] — 2026-12-15
+
+### Fixed
+- **Skip Stalled 0 MB/s Files Automatically**:
+  - Lowered HTTP read timeout to `25s` and added automatic 30s zero-throughput stall detection (`< 4 KB/s`) in `download_http_file_chunked` ([storage.py](app/storage.py)).
+  - On timeout or stall, `_folder_worker` ([worker.py](app/worker.py)) immediately marks the file `skipped` and moves to the next file instead of retrying.
+- **Live Telegram Progress Updates for Folders** ([worker.py](app/worker.py)): `_refresh_folder_progress` now calls `tg_tracker.update_progress(...)` so Telegram notifications update dynamically for multi-file folders.
+
 ## [2.19.35] — 2026-12-15
 
 ### Fixed

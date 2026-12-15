@@ -579,6 +579,8 @@ def download_http_file_chunked(
     t_first_byte: Optional[float] = None
     last_callback_time = t_start
     last_callback_bytes = 0
+    stall_check_time = t_start
+    stall_check_bytes = 0
 
     if tmp_dst.exists():
         tmp_dst.unlink()
@@ -587,7 +589,8 @@ def download_http_file_chunked(
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) OmniSym",
     }
 
-    with _throttled_stream_slot(), httpx.Client(follow_redirects=True, timeout=60.0) as client:
+    http_timeout = httpx.Timeout(connect=20.0, read=25.0, write=25.0, pool=20.0)
+    with _throttled_stream_slot(), httpx.Client(follow_redirects=True, timeout=http_timeout) as client:
         with client.stream("GET", url, headers=headers) as resp:
             resp.raise_for_status()
             content_len = resp.headers.get("content-length")
@@ -639,6 +642,14 @@ def download_http_file_chunked(
                             time.sleep(adaptive_sleep)
 
                     now = time.time()
+                    if now - stall_check_time >= 30.0:
+                        delta_b = copied - stall_check_bytes
+                        delta_t = now - stall_check_time
+                        if (cur_limit == 0 or cur_limit >= 16384) and (delta_b / delta_t) < 4096:
+                            raise TimeoutError("Débit nul / téléchargement bloqué depuis 30s")
+                        stall_check_time = now
+                        stall_check_bytes = copied
+
                     if progress_callback and (now - last_callback_time >= 0.5):
                         interval_bytes = copied - last_callback_bytes
                         interval_time = max(0.001, now - last_callback_time)

@@ -447,6 +447,12 @@ async def background_worker() -> None:
                     cur["progress"] = min(0.99, round(total_frac / total_files, 4)) if total_files > 0 else 0.0
                     if label_txt:
                         cur["retry_status"] = label_txt
+                    if tg_tracker:
+                        tg_total = total_expected if total_expected > 0 else (
+                            int(total_copied / cur["progress"]) if cur["progress"] > 0.01 and total_copied > 0 else max(1, total_files)
+                        )
+                        tg_done = int(cur["progress"] * tg_total) if (total_expected > 0 or total_copied > 0) else done_or_skipped
+                        tg_tracker.update_progress(tg_done, tg_total, float(cur["dlspeed"]))
 
                 _refresh_folder_progress(f"{done_or_skipped}/{total_files} ({folder_concurrency} //)")
 
@@ -554,11 +560,20 @@ async def background_worker() -> None:
                                         or "429" in err_lower
                                         or "rate limit" in err_lower
                                     )
+                                    is_stall_timeout = (
+                                        "timed out" in err_lower
+                                        or "timeout" in err_lower
+                                        or "débit nul" in err_lower
+                                        or "bloqué" in err_lower
+                                    )
                                     attempt += 1
                                     if is_rate_limit:
                                         max_attempts = max(max_attempts, 6)
                                         if attempt < max_attempts:
                                             await asyncio.sleep(5.0)
+                                    elif is_stall_timeout:
+                                        # Fichier bloqué / à 0 trop longtemps : on ignore et on passe au suivant
+                                        break
                                     elif attempt < max_attempts:
                                         await asyncio.sleep(2.0)
                                 finally:

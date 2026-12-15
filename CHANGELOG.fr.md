@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.36] — 2026-12-15
+
+### Corrigé
+- **Ignorer les fichiers bloqués à 0 Mo/s et passer au suivant** :
+  - Timeout de lecture HTTP réduit à `25s` et détection automatique de débit nul/bloqué (`< 4 Ko/s` sur 30s) dans `download_http_file_chunked` ([storage.py](app/storage.py)).
+  - En cas de timeout ou blocage à 0, `_folder_worker` ([worker.py](app/worker.py)) ignore immédiatement le fichier (`skipped`) et passe au suivant sans attendre de nouvelles tentatives.
+- **Notifications Telegram en direct pour les dossiers** ([worker.py](app/worker.py)) : `_refresh_folder_progress` appelle désormais `tg_tracker.update_progress(...)` pour mettre à jour la barre de progression et le débit sur Telegram.
+
 ## [2.19.35] — 2026-12-15
 
 ### Corrigé
