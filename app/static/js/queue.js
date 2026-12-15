@@ -620,11 +620,31 @@ function toggleSelectGroup(groupId) {
   updateSelection();
 }
 
+function updateToggleGroupsButton() {
+  const btn = document.getElementById('btn-q-toggle-groups');
+  const iconEl = document.getElementById('q-toggle-groups-icon');
+  const textEl = document.getElementById('q-toggle-groups-text');
+  if (!btn || !iconEl || !textEl) return;
+  const groupRows = Array.from(document.querySelectorAll('.queue-group-row'));
+  btn.disabled = groupRows.length === 0;
+  const anyOpen = groupRows.some(el => el.classList.contains('open'));
+  if (anyOpen) {
+    iconEl.textContent = '📁';
+    textEl.textContent = t('q_collapse_all') || 'Tout replier';
+    btn.title = t('q_collapse_all') || 'Tout replier';
+  } else {
+    iconEl.textContent = '📂';
+    textEl.textContent = t('q_expand_all') || 'Tout déplier';
+    btn.title = t('q_expand_all') || 'Tout déplier';
+  }
+}
+
 function expandAllQueueGroups() {
   collapsedGroupsSet.clear();
   saveCollapsedGroups();
   document.querySelectorAll('.queue-group-row').forEach(el => el.classList.add('open'));
   document.querySelectorAll('.queue-item-row').forEach(el => el.classList.remove('group-collapsed'));
+  updateToggleGroupsButton();
 }
 
 function collapseAllQueueGroups() {
@@ -636,6 +656,16 @@ function collapseAllQueueGroups() {
   });
   saveCollapsedGroups();
   document.querySelectorAll('.queue-item-row').forEach(el => el.classList.add('group-collapsed'));
+  updateToggleGroupsButton();
+}
+
+function toggleAllQueueGroups() {
+  const anyOpen = Array.from(document.querySelectorAll('.queue-group-row')).some(el => el.classList.contains('open'));
+  if (anyOpen) {
+    collapseAllQueueGroups();
+  } else {
+    expandAllQueueGroups();
+  }
 }
 
 function renderGroupHeaderRow(groupId, groupIcon, groupTitle, count, badgeClass = 'tag', groupSpeed = 0, itemsList = []) {
@@ -872,28 +902,51 @@ function getSelectedHashes() {
 
 function updateSelection() {
   const selected = getSelectedHashes();
+  const hasSel = selected.length > 0;
+  const hasAnyItems = Array.isArray(window.currentQueueItems) && window.currentQueueItems.length > 0;
   const visibleChks = document.querySelectorAll('.queue-item-row:not(.group-collapsed) .row-chk');
   const total = visibleChks.length;
   const selEl = document.getElementById('sel-count');
   if (selEl) selEl.textContent = t('sel_count', { n: selected.length });
+
   const bulkRetry = document.getElementById('bulk-retry');
-  if (bulkRetry) bulkRetry.disabled = selected.length === 0;
+  if (bulkRetry) bulkRetry.disabled = !hasSel;
+
   const bulkResume = document.getElementById('bulk-resume');
-  if (bulkResume) bulkResume.disabled = selected.length === 0;
+  if (bulkResume) {
+    bulkResume.disabled = !hasSel && !hasAnyItems;
+    bulkResume.textContent = hasSel
+      ? `▶️ ${t('btn_resume') || 'Démarrer'} (${selected.length})`
+      : '▶️ Tout démarrer';
+  }
+
   const bulkPause = document.getElementById('bulk-pause');
-  if (bulkPause) bulkPause.disabled = selected.length === 0;
+  if (bulkPause) {
+    bulkPause.disabled = !hasSel && !hasAnyItems;
+    bulkPause.textContent = hasSel
+      ? `⏸️ ${t('btn_pause') || 'Pause'} (${selected.length})`
+      : '⏸️ Tout pauser';
+  }
+
   const bulkStop = document.getElementById('bulk-stop');
-  if (bulkStop) bulkStop.disabled = selected.length === 0;
+  if (bulkStop) {
+    bulkStop.disabled = !hasSel && !hasAnyItems;
+    bulkStop.textContent = hasSel
+      ? `⏹️ ${t('btn_stop') || 'Stop'} (${selected.length})`
+      : '⏹️ Tout stopper';
+  }
+
   const bulkMode = document.getElementById('bulk-mode');
-  if (bulkMode) bulkMode.disabled = selected.length === 0;
+  if (bulkMode) bulkMode.disabled = !hasSel;
   const bulkCopy = document.getElementById('bulk-copy');
-  if (bulkCopy) bulkCopy.disabled = selected.length === 0;
+  if (bulkCopy) bulkCopy.disabled = !hasSel;
   const bulkReset = document.getElementById('bulk-reset');
-  if (bulkReset) bulkReset.disabled = selected.length === 0;
+  if (bulkReset) bulkReset.disabled = !hasSel;
   const bulkDel = document.getElementById('bulk-del');
-  if (bulkDel) bulkDel.disabled = selected.length === 0;
+  if (bulkDel) bulkDel.disabled = !hasSel;
   const chkAll = document.getElementById('chk-all');
   if (chkAll) chkAll.checked = total > 0 && Array.from(visibleChks).every(c => c.checked);
+  updateToggleGroupsButton();
 }
 
 function toggleAll(master) {
@@ -1430,7 +1483,15 @@ async function batchAction(action, hashes) {
 }
 
 function batchSelected(action) {
-  batchAction(action, getSelectedHashes());
+  const selected = getSelectedHashes();
+  if (!selected.length && (action === 'resume' || action === 'pause' || action === 'stop')) {
+    if (typeof globalQueueControl === 'function') {
+      return globalQueueControl(action + '_all');
+    }
+    const allHashes = (window.currentQueueItems || []).map(it => it.hash).filter(Boolean);
+    return batchAction(action, allHashes);
+  }
+  return batchAction(action, selected);
 }
 
 async function hardResetItems(hashes) {

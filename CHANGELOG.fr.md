@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.39] - 2026-12-15
+### Amélioré
+- **Barre d'outils unifiée (suppression des doublons)** : fusion des boutons d'ajout (`Magnet / Torrent / DDL`), des contrôles contextuels `Démarrer` / `Pause` / `Stop` (agissant sur la sélection ou toute la file) et du bouton bascule `Tout replier` / `Tout déplier`.
+
 ## [2.19.38] - 2026-12-15
 ### Ajouté & Amélioré
 - **Suppression typée par catégorie d'élément** : 4 modes pour les magnets/torrents (`local`, `local_and_magnets`, `omnisym`, `all`) et 3 modes pour les liens directs DDL (`local`, `omnisym`, `both`), avec filtrage automatique en cas de sélection mixte.

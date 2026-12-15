@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.39] - 2026-12-15
+### Improved
+- **Unified toolbar (duplicate controls merged)**: combined upload buttons (`Magnet / Torrent / DDL`), contextual `Resume` / `Pause` / `Stop` controls (acting on selection or full queue), and a single `Collapse all` / `Expand all` toggle button.
+
 ## [2.19.38] - 2026-12-15
 ### Added & Improved
 - **Typed deletion options by item type**: 4 modes for magnets/torrents (`local`, `local_and_magnets`, `omnisym`, `all`) and 3 modes for direct DDL links (`local`, `omnisym`, `both`), with automatic filtering on mixed selections.

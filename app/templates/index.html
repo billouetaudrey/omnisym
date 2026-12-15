@@ -115,17 +115,12 @@
   <div id="tab-queue" class="card">
     <div class="toolbar">
       <div class="bulk-bar">
-        <button type="button" id="btn-open-upload" class="btn-main" onclick="openUploadModal('magnet')" style="display:inline-flex;align-items:center;gap:6px;">
-          <span>➕</span> <span data-i18n="btn_add_torrent">Ajouter un torrent / magnet</span>
-        </button>
-        <button type="button" id="btn-open-upload-ddl" class="btn-sec" onclick="openUploadModal('ddl')" style="display:inline-flex;align-items:center;gap:6px;">
-          <span>🔗</span> <span data-i18n="btn_add_ddl">Ajouter liens DDL</span>
-        </button>
+        <button type="button" id="btn-open-upload" class="btn-main" onclick="openUploadModal('magnet')" style="display:inline-flex;align-items:center;gap:6px;" title="Ajouter un magnet, fichier .torrent ou lien DDL"><span>➕</span> <span>Ajouter (Magnet / Torrent / DDL)</span></button>
         <span id="sel-count" style="color:#8b949e;font-size:13px;margin-right:4px;">0 sélectionné(s)</span>
         <button id="bulk-retry" class="btn-sec" disabled onclick="batchSelected('retry')" data-i18n="btn_retry">Relancer</button>
-        <button id="bulk-resume" class="btn-sec" disabled onclick="batchSelected('resume')" data-i18n="btn_resume">Démarrer</button>
-        <button id="bulk-pause" class="btn-warn" disabled onclick="batchSelected('pause')" data-i18n="btn_pause">Pause</button>
-        <button id="bulk-stop" class="btn-warn" disabled onclick="batchSelected('stop')" data-i18n="btn_stop">Stop</button>
+        <button id="bulk-resume" class="btn-sec" onclick="batchSelected('resume')">▶️ Tout démarrer</button>
+        <button id="bulk-pause" class="btn-warn" onclick="batchSelected('pause')">⏸️ Tout pauser</button>
+        <button id="bulk-stop" class="btn-warn" onclick="batchSelected('stop')">⏹️ Tout stopper</button>
         <button id="bulk-mode" class="btn-sec" disabled onclick="openChangeModeSelected()" data-i18n="btn_change_mode">⇄ Changer type</button>
         <button id="bulk-copy" class="btn-sec" disabled onclick="copySelectedLinks(this)" data-i18n="btn_copy_links">📋 Copier liens</button>
         <button id="bulk-reset" class="btn-warn" disabled onclick="hardResetSelected()" data-i18n="btn_hard_reset" title="Effacer le sous-dossier / fichiers locaux et recommencer à 0">♻️ Reset 0</button>
@@ -136,9 +131,6 @@
           <code>__RCLONE_MOUNT_DIR__</code> &rarr; <code>__DOWNLOAD_BASE_DIR__/&lt;service&gt;</code>
         </span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn-sec" onclick="globalQueueControl('resume_all')" style="padding:4px 8px;font-size:12px;" title="Démarrer tout">▶️ Tout démarrer</button>
-          <button type="button" class="btn-warn" onclick="globalQueueControl('pause_all')" style="padding:4px 8px;font-size:12px;" title="Mettre tout en pause">⏸️ Tout pauser</button>
-          <button type="button" class="btn-warn" onclick="globalQueueControl('stop_all')" style="padding:4px 8px;font-size:12px;" title="Stopper tout">⏹️ Tout stopper</button>
           <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;background:var(--bg-subpanel);border:1px solid var(--border-muted);border-radius:6px;font-size:12px;" title="Limite de vitesse globale (0 = illimité)">
             <span>⚡</span>
             <button type="button" class="btn-sec" onclick="stepQueueSpeedLimit(-5)" style="padding:1px 6px;font-size:12px;">➖</button>
@@ -259,12 +251,7 @@
         <button type="button" class="btn-sec q-btn-compact" id="btn-force-sync" onclick="forceSyncQueue()" title="Forcer le rafraîchissement immédiat (Arr &amp; Débrideur)" data-i18n-title="tip_force_refresh">
           <span id="force-sync-icon">🔄</span> <span id="force-sync-text" data-i18n="btn_force_refresh">Rafraîchir (Arr / Débrideur / rclone)</span>
         </button>
-        <button type="button" class="btn-sec q-btn-compact" id="btn-q-expand-all" onclick="expandAllQueueGroups()" title="Tout déplier" data-i18n-title="q_expand_all">
-          <span>📂</span> <span data-i18n="q_expand_all">Tout déplier</span>
-        </button>
-        <button type="button" class="btn-sec q-btn-compact" id="btn-q-collapse-all" onclick="collapseAllQueueGroups()" title="Tout replier" data-i18n-title="q_collapse_all">
-          <span>📁</span> <span data-i18n="q_collapse_all">Tout replier</span>
-        </button>
+        <button type="button" class="btn-sec q-btn-compact" id="btn-q-toggle-groups" onclick="toggleAllQueueGroups()" title="Déplier ou replier tous les groupes"><span id="q-toggle-groups-icon">📁</span> <span id="q-toggle-groups-text">Tout replier</span></button>
       </div>
 
       <!-- Recherche rapide dans la file -->
