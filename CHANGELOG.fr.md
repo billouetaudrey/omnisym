@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.31] — 2026-12-15
+
+### Ajouté
+- **Filtre par statut dans la modale des fichiers de dossier** :
+  - Ajout du paramètre `status_filter` (`all`, `skipped`/`failed`, `downloading`, `done`, `pending`, `excluded`) sur `GET /api/queue/{hash}/files` ([web.py](app/routers/web.py)) en conservant l'index original de chaque fichier.
+  - Sélecteur de statut + pastilles de résumé cliquables (`⚠️ Ignorés / Échecs`, `⬇️ En cours`, `✅ Terminés`, `⏳ En attente`, `🚫 Exclus`) dans `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+
 ## [2.19.30] — 2026-12-15
 
 ### Amélioré

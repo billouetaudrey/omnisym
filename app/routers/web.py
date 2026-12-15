@@ -221,11 +221,12 @@ async def ui_queue_feed():
 
 
 @router.get("/api/queue/{item_hash}/files")
-async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50):
-    """Retourne la liste des fichiers d'un téléchargement dossier paginée par bloc."""
+async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50, status_filter: str = "all"):
+    """Retourne la liste des fichiers d'un téléchargement dossier paginée par bloc et filtrable par statut."""
     h = item_hash.strip().lower()
     safe_limit = max(1, min(200, int(limit or 50)))
     safe_offset = max(0, int(offset or 0))
+    flt = (status_filter or "all").strip().lower()
     async with state_lock:
         item = torrents_db.get(h)
         if not item:
@@ -248,7 +249,7 @@ async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50)
                 ]
             else:
                 files = []
-        total = len(files)
+        total_all = len(files)
         summary = {
             "done": sum(1 for f in files if f.get("status") == "done"),
             "downloading": sum(1 for f in files if f.get("status") == "downloading"),
@@ -256,22 +257,37 @@ async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50)
             "excluded": sum(1 for f in files if f.get("status") == "excluded"),
             "pending": sum(1 for f in files if f.get("status", "pending") == "pending"),
         }
+        indexed_files = []
+        for pos, f in enumerate(files):
+            st_val = str(f.get("status") or "pending")
+            if flt == "all":
+                pass
+            elif flt in ("skipped", "failed", "error"):
+                if st_val not in ("skipped", "error"):
+                    continue
+            elif st_val != flt:
+                continue
+            indexed_files.append((pos + 1, f))
+
+        total_filtered = len(indexed_files)
         slice_items = [
             {
-                "index": safe_offset + idx + 1,
-                "name": str(f.get("name") or f"Fichier #{safe_offset + idx + 1}"),
+                "index": orig_idx,
+                "name": str(f.get("name") or f"Fichier #{orig_idx}"),
                 "size": int(f.get("size") or 0),
                 "status": str(f.get("status") or "pending"),
                 "error": str(f.get("error") or ""),
             }
-            for idx, f in enumerate(files[safe_offset : safe_offset + safe_limit])
+            for orig_idx, f in indexed_files[safe_offset : safe_offset + safe_limit]
         ]
         return JSONResponse(
             {
                 "status": "ok",
                 "hash": h,
                 "name": item.get("name") or h,
-                "total": total,
+                "total": total_filtered,
+                "total_all": total_all,
+                "status_filter": flt,
                 "offset": safe_offset,
                 "limit": safe_limit,
                 "summary": summary,

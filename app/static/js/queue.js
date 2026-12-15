@@ -1426,11 +1426,15 @@ let ffCurrentHash = '';
 let ffCurrentOffset = 0;
 let ffCurrentLimit = 50;
 let ffCurrentTotal = 0;
+let ffCurrentFilter = 'all';
 
 function openFolderFilesModal(hashId) {
   if (!hashId) return;
   ffCurrentHash = hashId;
   ffCurrentOffset = 0;
+  ffCurrentFilter = 'all';
+  const fltSel = document.getElementById('ff-status-filter');
+  if (fltSel) fltSel.value = 'all';
   modalOpen = true;
   const modal = document.getElementById('folder-files-modal');
   if (modal) modal.style.display = 'flex';
@@ -1462,12 +1466,20 @@ function changeFolderFilesLimit(limitVal) {
   loadFolderFilesBlock();
 }
 
+function setFolderFilesFilter(fltVal) {
+  ffCurrentFilter = fltVal || 'all';
+  ffCurrentOffset = 0;
+  const fltSel = document.getElementById('ff-status-filter');
+  if (fltSel) fltSel.value = ffCurrentFilter;
+  loadFolderFilesBlock();
+}
+
 async function loadFolderFilesBlock() {
   if (!ffCurrentHash) return;
   const tbody = document.getElementById('ff-tbody');
   if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">⏳ Chargement...</td></tr>';
   try {
-    const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files?offset=${ffCurrentOffset}&limit=${ffCurrentLimit}`, { cache: 'no-store' });
+    const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files?offset=${ffCurrentOffset}&limit=${ffCurrentLimit}&status_filter=${encodeURIComponent(ffCurrentFilter)}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     ffCurrentTotal = Number(data.total) || 0;
@@ -1484,11 +1496,12 @@ async function loadFolderFilesBlock() {
     const sumEl = document.getElementById('ff-summary-bar');
     if (sumEl) {
       sumEl.innerHTML = `
-        <span class="badge ok">✅ ${sum.done || 0} terminé(s)</span>
-        <span class="badge run">⬇️ ${sum.downloading || 0} en cours</span>
-        <span class="badge pause">⏳ ${sum.pending || 0} en attente</span>
-        ${sum.skipped ? `<span class="badge err">⚠️ ${sum.skipped} ignoré(s)</span>` : ''}
-        ${sum.excluded ? `<span class="badge pause" style="opacity:0.75;">🚫 ${sum.excluded} exclu(s)</span>` : ''}
+        <span class="badge pause" style="cursor:pointer;" onclick="setFolderFilesFilter('all')" title="Tout afficher">📋 ${data.total_all ?? ffCurrentTotal} total</span>
+        <span class="badge ok" style="cursor:pointer;" onclick="setFolderFilesFilter('done')" title="Filtrer : terminés">✅ ${sum.done || 0} terminé(s)</span>
+        <span class="badge run" style="cursor:pointer;" onclick="setFolderFilesFilter('downloading')" title="Filtrer : en cours">⬇️ ${sum.downloading || 0} en cours</span>
+        <span class="badge pause" style="cursor:pointer;" onclick="setFolderFilesFilter('pending')" title="Filtrer : en attente">⏳ ${sum.pending || 0} en attente</span>
+        ${sum.skipped ? `<span class="badge err" style="cursor:pointer;" onclick="setFolderFilesFilter('skipped')" title="Filtrer : ignorés / échecs">⚠️ ${sum.skipped} ignoré(s)</span>` : ''}
+        ${sum.excluded ? `<span class="badge pause" style="opacity:0.75;cursor:pointer;" onclick="setFolderFilesFilter('excluded')" title="Filtrer : exclus">🚫 ${sum.excluded} exclu(s)</span>` : ''}
       `;
     }
 

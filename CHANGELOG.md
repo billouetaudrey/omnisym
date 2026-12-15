@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.31] — 2026-12-15
+
+### Added
+- **Status Filtering in Folder Files Modal**:
+  - Added `status_filter` (`all`, `skipped`/`failed`, `downloading`, `done`, `pending`, `excluded`) to `GET /api/queue/{hash}/files` ([web.py](app/routers/web.py)) while preserving each file's original index.
+  - Added status filter dropdown and clickable summary badges (`⚠️ Skipped / Failed`, `⬇️ Downloading`, `✅ Done`, `⏳ Pending`, `🚫 Excluded`) inside `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+
 ## [2.19.30] — 2026-12-15
 
 ### Improved
