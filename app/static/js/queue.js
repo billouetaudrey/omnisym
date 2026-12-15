@@ -1486,6 +1486,7 @@ async function loadFolderFilesBlock() {
 
     const titleEl = document.getElementById('ff-modal-title');
     if (titleEl) titleEl.textContent = `📁 ${data.name || ''} (${ffCurrentTotal})`;
+    _syncFolderPauseBtn();
 
     const concSel = document.getElementById('ff-concurrency-select');
     if (concSel && data.folder_concurrent_files) {
@@ -1598,6 +1599,28 @@ async function changeFolderConcurrency(val) {
   const fd = new FormData();
   fd.append('concurrency', String(val || 3));
   await fetch('/api/queue/folder-concurrency', { method: 'POST', body: fd });
+}
+
+function _syncFolderPauseBtn() {
+  const btn = document.getElementById('ff-pause-btn');
+  if (!btn || !ffCurrentHash) return;
+  const it = (window.currentQueueItems || []).find(x => x.hash === ffCurrentHash);
+  const isPaused = it && it.state === 'pausedDL';
+  btn.textContent = isPaused ? '▶️ Reprendre' : '⏸️ Pause';
+  btn.className = isPaused ? 'btn-sec' : 'btn-warn';
+}
+
+async function toggleFolderPause() {
+  if (!ffCurrentHash) return;
+  const it = (window.currentQueueItems || []).find(x => x.hash === ffCurrentHash);
+  const isPaused = it && it.state === 'pausedDL';
+  const action = isPaused ? 'resume' : 'pause';
+  const fd = new FormData();
+  fd.append('hashes', ffCurrentHash);
+  await fetch('/api/v2/torrents/' + action, { method: 'POST', body: fd });
+  if (it) it.state = isPaused ? 'queued' : 'pausedDL';
+  _syncFolderPauseBtn();
+  await loadFolderFilesBlock();
 }
 
 async function excludeFolderExtensions() {

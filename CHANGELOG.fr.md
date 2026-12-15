@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.32] — 2026-12-15
+
+### Amélioré
+- **Pause / Reprise immédiate des dossiers et téléchargements DDL** :
+  - Interruption propre immédiate des transferts/dossiers en cours lorsque `state == "pausedDL"` ([worker.py](app/worker.py)), remise en `pending` des fichiers interrompus et reprise directe sans ré-initialiser depuis `0` via `/api/v2/torrents/resume` ([qbittorrent.py](app/routers/qbittorrent.py)).
+  - Ajout d'un bouton **`⏸️ Pause` / `▶️ Reprendre`** directement dans l'en-tête de la modale `#folder-files-modal` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+
 ## [2.19.31] — 2026-12-15
 
 ### Ajouté

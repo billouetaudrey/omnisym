@@ -137,8 +137,8 @@ async def background_worker() -> None:
 
             def on_progress(bytes_copied: int, total_expected: int, instant_speed: float):
                 cur = torrents_db.get(info_hash)
-                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
-                    raise TransferAbortedError("Transfert annulé suite à une réinitialisation")
+                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce or cur.get("state") == "pausedDL":
+                    raise TransferAbortedError("Transfert annulé ou mis en pause")
                 cur["dlspeed"] = int(instant_speed)
                 if total_expected > 0:
                     cur["progress"] = min(0.99, round(bytes_copied / total_expected, 4))
@@ -336,8 +336,8 @@ async def background_worker() -> None:
 
             def on_progress(bytes_copied: int, total_exp: int, instant_speed: float):
                 cur = torrents_db.get(item_id)
-                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
-                    raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce or cur.get("state") == "pausedDL":
+                    raise TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
                 cur["dlspeed"] = int(instant_speed)
                 if total_exp > 0:
                     cur["progress"] = min(0.99, round(bytes_copied / total_exp, 4))
@@ -411,8 +411,8 @@ async def background_worker() -> None:
                         rlink = ad_links[idx]
                         try:
                             cur_check = torrents_db.get(item_id)
-                            if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
-                                abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                            if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce or cur_check.get("state") == "pausedDL":
+                                abort_exc = TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
                                 break
                             cur_ff = cur_check.get("folder_files")
                             if isinstance(cur_ff, list) and idx < len(cur_ff) and cur_ff[idx].get("status") == "excluded":
@@ -428,8 +428,8 @@ async def background_worker() -> None:
                                     active_folder_files.add(slot_key)
                                     break
                                 cur_c = torrents_db.get(item_id)
-                                if not cur_c or int(cur_c.get("restart_nonce") or 0) != expected_nonce:
-                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                if not cur_c or int(cur_c.get("restart_nonce") or 0) != expected_nonce or cur_c.get("state") == "pausedDL":
+                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
                                     break
                                 await asyncio.sleep(0.4)
                             if abort_exc is not None:
@@ -442,8 +442,8 @@ async def background_worker() -> None:
                             max_attempts = 2
                             while attempt < max_attempts:
                                 cur_check = torrents_db.get(item_id)
-                                if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce:
-                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                if not cur_check or int(cur_check.get("restart_nonce") or 0) != expected_nonce or cur_check.get("state") == "pausedDL":
+                                    abort_exc = TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
                                     return
                                 try:
                                     f_info = await alldebrid_unlock_link(http_client, rlink, password=ddl_pwd)
@@ -469,8 +469,8 @@ async def background_worker() -> None:
 
                                     def folder_on_progress(bytes_copied: int, file_exp: int, instant_speed: float, _idx: int = idx):
                                         cur = torrents_db.get(item_id)
-                                        if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce:
-                                            raise TransferAbortedError("Téléchargement DDL annulé suite à une réinitialisation")
+                                        if not cur or int(cur.get("restart_nonce") or 0) != expected_nonce or cur.get("state") == "pausedDL":
+                                            raise TransferAbortedError("Téléchargement DDL annulé ou mis en pause")
                                         active_speeds[_idx] = instant_speed
                                         active_fracs[_idx] = min(1.0, bytes_copied / file_exp) if file_exp > 0 else 0.0
                                         _refresh_folder_progress()
@@ -641,7 +641,12 @@ async def background_worker() -> None:
                 logger.warning(f"Worker: erreur notif download complete DDL : {notif_err}")
 
         except TransferAbortedError:
-            logger.info(f"Téléchargement DDL interrompu pour {item_snapshot.get('name')} ({item_id[:8]}).")
+            logger.info(f"Téléchargement DDL interrompu/mis en pause pour {item_snapshot.get('name')} ({item_id[:8]}).")
+            cur_it = torrents_db.get(item_id)
+            if cur_it and isinstance(cur_it.get("folder_files"), list):
+                for ff_item in cur_it["folder_files"]:
+                    if ff_item.get("status") == "downloading":
+                        ff_item["status"] = "pending"
             if tmp_file and tmp_file.exists():
                 try:
                     tmp_file.unlink(missing_ok=True)

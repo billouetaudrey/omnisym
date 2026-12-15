@@ -415,6 +415,8 @@ async def qb_torrents_pause(hashes: str = Form(...)):
         for h in target_hashes:
             if h in torrents_db and torrents_db[h]["state"] not in ("pausedUP", "stalledUP"):
                 torrents_db[h]["state"] = "pausedDL"
+                torrents_db[h]["dlspeed"] = 0
+                torrents_db[h]["retry_status"] = ""
         save_state()
     return PlainTextResponse("Ok.")
 
@@ -426,14 +428,19 @@ async def qb_torrents_resume(hashes: str = Form(...)):
     async with state_lock:
         for h in target_hashes:
             if h in torrents_db:
-                torrents_db[h]["state"] = "downloading"
-                torrents_db[h]["error_msg"] = ""
-                torrents_db[h]["ready_since"] = now_ts
-                torrents_db[h]["last_progress_ts"] = float(now_ts)
-                torrents_db[h]["metadata_since"] = now_ts
-                torrents_db[h]["rclone_retry_attempt"] = 0
-                torrents_db[h]["rclone_next_retry_ts"] = 0.0
-                torrents_db[h]["retry_status"] = ""
+                it = torrents_db[h]
+                if it.get("is_ddl"):
+                    has_resolved = bool(it.get("download_url") or it.get("is_mega") or it.get("is_ad_folder"))
+                    it["state"] = "queued" if has_resolved else "resolving"
+                else:
+                    it["state"] = "downloading"
+                it["error_msg"] = ""
+                it["ready_since"] = now_ts
+                it["last_progress_ts"] = float(now_ts)
+                it["metadata_since"] = now_ts
+                it["rclone_retry_attempt"] = 0
+                it["rclone_next_retry_ts"] = 0.0
+                it["retry_status"] = ""
         save_state()
     asyncio.create_task(refresh_rclone_vfs("magnets"))
     return PlainTextResponse("Ok.")

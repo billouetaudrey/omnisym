@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.32] — 2026-12-15
+
+### Improved
+- **Immediate Pause / Resume for Multi-File Folders & DDL Downloads**:
+  - Immediately interrupts active transfers/folder downloads when `state == "pausedDL"` ([worker.py](app/worker.py)), resets interrupted in-progress folder files back to `pending`, and resumes cleanly from the next pending file in `/api/v2/torrents/resume` ([qbittorrent.py](app/routers/qbittorrent.py)).
+  - Added a **`⏸️ Pause` / `▶️ Resume`** button directly inside the `#folder-files-modal` header ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+
 ## [2.19.31] — 2026-12-15
 
 ### Added
