@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.40] - 2026-12-15
+### Amélioré
+- **Affichage mobile soigné** : grille adaptative des boutons d'action, colonne de case à cocher compacte sans débordement et libellé de sélection raccourci sur petit écran.
+
 ## [2.19.39] - 2026-12-15
 ### Amélioré
 - **Barre d'outils unifiée (suppression des doublons)** : fusion des boutons d'ajout (`Magnet / Torrent / DDL`), des contrôles contextuels `Démarrer` / `Pause` / `Stop` (agissant sur la sélection ou toute la file) et du bouton bascule `Tout replier` / `Tout déplier`.

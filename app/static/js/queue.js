@@ -907,7 +907,11 @@ function updateSelection() {
   const visibleChks = document.querySelectorAll('.queue-item-row:not(.group-collapsed) .row-chk');
   const total = visibleChks.length;
   const selEl = document.getElementById('sel-count');
-  if (selEl) selEl.textContent = t('sel_count', { n: selected.length });
+  if (selEl) {
+    selEl.textContent = window.innerWidth <= 480
+      ? `${selected.length} sél.`
+      : t('sel_count', { n: selected.length });
+  }
 
   const bulkRetry = document.getElementById('bulk-retry');
   if (bulkRetry) bulkRetry.disabled = !hasSel;

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.40] - 2026-12-15
+### Improved
+- **Mobile layout polish**: responsive action grid, compact select-all column without text clipping, and concise selection label on narrow screens.
+
 ## [2.19.39] - 2026-12-15
 ### Improved
 - **Unified toolbar (duplicate controls merged)**: combined upload buttons (`Magnet / Torrent / DDL`), contextual `Resume` / `Pause` / `Stop` controls (acting on selection or full queue), and a single `Collapse all` / `Expand all` toggle button.
