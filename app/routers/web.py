@@ -152,7 +152,7 @@ async def ui_queue_feed():
                 "is_debrided": bool(
                     item.get("is_debrided")
                     or item.get("state") in ("copying", "checkingDL", "pausedUP", "stalledUP")
-                    or (item.get("is_ddl") and bool(item.get("download_url")))
+                    or (item.get("is_ddl") and (bool(item.get("download_url")) or bool(item.get("is_mega"))))
                 ),
                 "debrid_cached": bool(item.get("debrid_cached", False)),
                 "seeders": int(item.get("seeders") or 0),
@@ -647,7 +647,12 @@ async def api_upload_ddl(
     async with state_lock:
         for raw_url in ddl_list:
             info_hash = hashlib.sha1(raw_url.encode("utf-8")).hexdigest()
-            raw_fname = Path(raw_url.split("?")[0]).name or "fichier_ddl"
+            from app.mega import parse_mega_url
+            mega_p = parse_mega_url(raw_url)
+            if mega_p:
+                raw_fname = f"mega.nz ({mega_p['id']})"
+            else:
+                raw_fname = Path(raw_url.split("?")[0]).name or "fichier_ddl"
             clean_item_name = sanitize_filename(raw_fname) or "fichier_ddl"
 
             if sub_mode == "manual" and clean_custom:

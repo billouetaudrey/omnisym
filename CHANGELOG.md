@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.23] — 2026-12-15
+
+### Added
+- **Native Mega.nz File & Folder Support (`mega.nz/file/...` & `mega.nz/folder/...`)**:
+  - Added [mega.py](app/mega.py) for native Mega.nz resolution and streaming AES-128-CTR decryption via Mega's API and `openssl` (supporting modern and `#!` / `#F!` formats, full recursive folder trees, speed limits, and CPU protection).
+  - Direct native resolution for Mega folders (`mega.nz/folder/...`) unsupported by AllDebrid, plus automatic fallback to native Mega download whenever AllDebrid returns host-unsupported or maintenance errors on Mega file links.
+  - Masked the URL fragment decryption key from the initial pre-resolution display name in `/api/ddl/upload`.
+
 ## [2.19.22] — 2026-12-06
 
 ### Added

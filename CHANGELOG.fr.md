@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.23] — 2026-12-15
+
+### Ajouté
+- **Support natif des liens et dossiers Mega.nz (`mega.nz/file/...` et `mega.nz/folder/...`)** :
+  - Ajout du module [mega.py](app/mega.py) permettant de résoudre et déchiffrer nativement les fichiers et dossiers complets Mega.nz (formats modernes et `#!` / `#F!`) via l'API Mega et `openssl` (AES-128-ECB/CBC/CTR en streaming, avec limite de vitesse et protection CPU).
+  - Résolution native directe des dossiers Mega (`mega.nz/folder/...`) non pris en charge par AllDebrid, et fallback automatique vers le téléchargement natif Mega lorsqu'AllDebrid retourne une erreur (`This host or link is not supported` ou `Host under maintenance`).
+  - Masquage de la clé de déchiffrement dans le nom initial affiché avant résolution dans `/api/ddl/upload`.
+
 ## [2.19.22] — 2026-12-06
 
 ### Ajouté

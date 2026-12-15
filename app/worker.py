@@ -14,6 +14,7 @@ from app.alldebrid import (
 )
 from app.bencode import get_subfolder_name, is_hash_name, sanitize_filename
 from app.config import logger
+from app.mega import download_mega_files, parse_mega_url, resolve_mega_link
 from app.state import (
     api_health,
     resolve_service,
@@ -275,11 +276,12 @@ async def background_worker() -> None:
                 target_dir = dest_dir
 
             target_dir.mkdir(parents=True, exist_ok=True)
+            is_mega = bool(item_snapshot.get("is_mega") and item_snapshot.get("mega_info"))
             target_file = target_dir / clean_name
             tmp_file = target_dir / f".{clean_name}.{item_id[:8]}.part"
             download_url = item_snapshot.get("download_url")
 
-            if not download_url:
+            if not is_mega and not download_url:
                 raise RuntimeError("URL de téléchargement direct absente")
 
             total_expected = int(item_snapshot.get("size") or 0)
@@ -321,15 +323,27 @@ async def background_worker() -> None:
                 if tg_tracker:
                     tg_tracker.update_progress(bytes_copied, total_exp, instant_speed)
 
-            total_copied, duration = await asyncio.to_thread(
-                download_http_file_chunked,
-                download_url,
-                target_file,
-                tmp_file,
-                speed_limit_bytes,
-                total_expected,
-                on_progress,
-            )
+            if is_mega:
+                final_content_path, final_linked_paths, total_copied, duration = await asyncio.to_thread(
+                    download_mega_files,
+                    item_snapshot["mega_info"],
+                    target_dir,
+                    item_id,
+                    speed_limit_bytes,
+                    on_progress,
+                )
+            else:
+                total_copied, duration = await asyncio.to_thread(
+                    download_http_file_chunked,
+                    download_url,
+                    target_file,
+                    tmp_file,
+                    speed_limit_bytes,
+                    total_expected,
+                    on_progress,
+                )
+                final_content_path = str(target_file)
+                final_linked_paths = [str(target_file)]
 
             now_done = int(time.time())
             avg_speed = int(total_copied / duration) if duration > 0 and total_copied > 0 else 0
@@ -358,17 +372,21 @@ async def background_worker() -> None:
                             "state": "pausedUP",
                             "transfer_mode": "download",
                             "save_path": str(target_dir),
-                            "content_path": str(target_file),
+                            "content_path": final_content_path,
+                            "linked_paths": final_linked_paths,
+                            "files_linked": len(final_linked_paths),
                             "completion_on": now_done,
                             "error_msg": "",
                         }
                     )
                     save_state()
             if stale_ddl_abort:
-                try:
-                    target_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
+                remove_local_artifacts({
+                    "hash": item_id,
+                    "save_path": str(target_dir),
+                    "content_path": final_content_path,
+                    "linked_paths": final_linked_paths,
+                })
                 logger.info(f"Téléchargement DDL obsolète ignoré pour {clean_name} ({item_id[:8]}).")
                 return
 
@@ -493,26 +511,63 @@ async def background_worker() -> None:
                         continue
                     # Débridage si en attente de résolution
                     if ddl_item.get("state") == "resolving":
+                        orig_url = ddl_item.get("original_url", "")
+                        mega_parsed = parse_mega_url(orig_url)
+                        mega_info: Optional[Dict[str, Any]] = None
+                        link_info: Optional[Dict[str, Any]] = None
                         try:
-                            logger.info(f"Débridage du lien DDL [{ddl_h[:8]}]...")
-                            link_info = await alldebrid_unlock_link(
-                                client, ddl_item.get("original_url", ""), password=ddl_item.get("password")
-                            )
+                            if mega_parsed and mega_parsed["kind"] == "folder" and mega_parsed.get("sub_kind") != "file":
+                                logger.info(f"Résolution dossier Mega.nz natif [{ddl_h[:8]}]...")
+                                mega_info = await asyncio.to_thread(resolve_mega_link, orig_url)
+                            else:
+                                logger.info(f"Débridage du lien DDL [{ddl_h[:8]}]...")
+                                try:
+                                    link_info = await alldebrid_unlock_link(
+                                        client, orig_url, password=ddl_item.get("password")
+                                    )
+                                except Exception as ad_err:
+                                    if mega_parsed:
+                                        logger.warning(
+                                            f"AllDebrid indisponible pour Mega [{ddl_h[:8]}] ({ad_err}) -> fallback natif Mega.nz"
+                                        )
+                                        mega_info = await asyncio.to_thread(resolve_mega_link, orig_url)
+                                    else:
+                                        raise
+
+                            if mega_info:
+                                upd_fields = {
+                                    "name": mega_info.get("name") or ddl_item.get("name"),
+                                    "size": int(mega_info.get("size") or 0),
+                                    "download_url": "",
+                                    "is_mega": True,
+                                    "mega_info": mega_info,
+                                    "state": "queued",
+                                    "is_debrided": True,
+                                    "cloud_status": "Mega.nz (Natif)",
+                                    "error_msg": "",
+                                }
+                                logger.info(
+                                    f"Mega.nz résolu [{ddl_h[:8]}] : {upd_fields['name']} ({len(mega_info.get('files', []))} fichier(s))"
+                                )
+                            else:
+                                assert link_info is not None
+                                upd_fields = {
+                                    "name": link_info.get("filename") or ddl_item.get("name"),
+                                    "size": link_info.get("size") or 0,
+                                    "download_url": link_info.get("link") or "",
+                                    "is_mega": False,
+                                    "state": "queued",
+                                    "is_debrided": True,
+                                    "cloud_status": "Débridé",
+                                    "error_msg": "",
+                                }
+                                logger.info(f"Lien DDL débridé [{ddl_h[:8]}] : {link_info.get('filename')}")
+
                             async with state_lock:
                                 if ddl_h in torrents_db:
-                                    torrents_db[ddl_h].update(
-                                        {
-                                            "name": link_info.get("filename") or ddl_item.get("name"),
-                                            "size": link_info.get("size") or 0,
-                                            "download_url": link_info.get("link") or "",
-                                            "state": "queued",
-                                            "is_debrided": True,
-                                            "cloud_status": "Débridé",
-                                            "error_msg": "",
-                                        }
-                                    )
+                                    torrents_db[ddl_h].update(upd_fields)
                                     save_state()
-                            logger.info(f"Lien DDL débridé [{ddl_h[:8]}] : {link_info.get('filename')}")
+                            ddl_item.update(upd_fields)
                         except Exception as unlock_err:
                             logger.warning(f"Échec débridage DDL [{ddl_h[:8]}] : {unlock_err}")
                             async with state_lock:
@@ -523,7 +578,9 @@ async def background_worker() -> None:
                             continue
 
                     # Téléchargement si prêt et slot dispo
-                    if ddl_item.get("state") in ("queued", "downloading") and ddl_item.get("download_url"):
+                    if ddl_item.get("state") in ("queued", "downloading") and (
+                        ddl_item.get("download_url") or ddl_item.get("is_mega")
+                    ):
                         if len(active_downloads) < max_concurrent:
                             copying_hashes.add(ddl_h)
                             active_downloads.add(ddl_h)
