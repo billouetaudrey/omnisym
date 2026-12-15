@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.47] - 2026-12-15
+### Improved
+- **Completed English translations on action bar and queue**: added FR/EN keys for `Pause all`, `Stop all`, selection counter, `Mo/s` / `MB/s` unit, and delete options.
+
 ## [2.19.46] - 2026-12-15
 ### Improved
 - **FR/EN localization coverage on DDL folder modal and quick actions**: added missing keys to `i18n.js` and wired `data-i18n` / `t()` on buttons, filters, columns, and toasts.

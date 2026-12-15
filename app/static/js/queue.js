@@ -968,7 +968,7 @@ function updateSmartBulkButton(selected, allItems) {
     btn.className = 'btn-warn';
     btn.textContent = hasSel
       ? `⏸️ ${t('btn_pause') || 'Pauser'} (${selected.length})`
-      : '⏸️ Tout pauser';
+      : `⏸️ ${t('btn_pause_all') || 'Tout pauser'}`;
   } else if (hasPaused) {
     btn.dataset.smartAction = 'resume';
     btn.className = 'btn-sec';
@@ -1006,7 +1006,7 @@ function updateSelection() {
   const selEl = document.getElementById('sel-count');
   if (selEl) {
     selEl.textContent = window.innerWidth <= 480
-      ? `${selected.length} sél.`
+      ? (t('q_selected_count') || '{n} sél.').replace('{n}', String(selected.length))
       : t('sel_count', { n: selected.length });
   }
 
@@ -1017,7 +1017,7 @@ function updateSelection() {
     bulkStop.disabled = !hasSel && !hasAnyItems;
     bulkStop.textContent = hasSel
       ? `⏹️ ${t('btn_stop') || 'Stop'} (${selected.length})`
-      : '⏹️ Tout stopper';
+      : `⏹️ ${t('btn_stop_all') || 'Tout stopper'}`;
   }
 
   const bulkMode = document.getElementById('bulk-mode');
@@ -1721,7 +1721,7 @@ async function loadFolderFilesBlock() {
         tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">Aucun fichier</td></tr>';
       } else {
         tbody.innerHTML = files.map(f => {
-          let stBadge = '<span class="badge pause">⏳ En attente</span>';
+          let stBadge = `<span class="badge pause">⏳ ${esc(t('ff_badge_pending') || 'En attente')}</span>`;
           let rowStyle = 'border-top:1px solid var(--border-muted);';
           if (f.status === 'done') stBadge = '<span class="badge ok">✅ Terminé</span>';
           else if (f.status === 'downloading') stBadge = '<span class="badge run">⬇️ En cours</span>';
@@ -1782,8 +1782,8 @@ function updateFolderExcludeBtnLabel() {
   const checkedCount = document.querySelectorAll('.ff-row-chk:checked').length;
   btn.disabled = checkedCount === 0;
   btn.textContent = checkedCount > 0
-    ? `🗑️ Exclure sélectionnés (${checkedCount})`
-    : '🗑️ Exclure sélectionnés';
+    ? `🗑️ ${(t('ff_exclude_selected_count') || 'Exclure sélectionnés ({n})').replace('{n}', String(checkedCount))}`
+    : `🗑️ ${t('ff_exclude_selected') || 'Exclure sélectionnés'}`;
 }
 
 function filterSmallFolderFiles() {
@@ -1854,7 +1854,7 @@ function _syncFolderPauseBtn() {
   if (!btn || !ffCurrentHash) return;
   const it = (window.currentQueueItems || []).find(x => x.hash === ffCurrentHash);
   const isPaused = it && it.state === 'pausedDL';
-  btn.textContent = isPaused ? '▶️ Reprendre' : '⏸️ Pause';
+  btn.textContent = isPaused ? `▶️ ${t('btn_resume') || 'Reprendre'}` : `⏸️ ${t('btn_pause') || 'Pause'}`;
   btn.className = isPaused ? 'btn-sec' : 'btn-warn';
 }
 
@@ -1887,19 +1887,19 @@ const DELETE_OPTIONS_BY_TYPE = {
   torrent: [
     {
       value: 'omnisym',
-      label: "Supprimer d'OmniSym uniquement",
+      label: t('del_opt_omnisym_only') || "Supprimer d'OmniSym uniquement",
       hint: 'Retire de la file OmniSym (conserve les fichiers locaux et le magnet)',
       targets: ['OmniSym'],
     },
     {
       value: 'local',
-      label: 'Supprimer en local uniquement',
+      label: t('del_opt_local_only') || 'Supprimer en local uniquement',
       hint: 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
       targets: ['Local'],
     },
     {
       value: 'local_and_magnets',
-      label: 'Supprimer local + magnets',
+      label: t('del_opt_local_magnets') || 'Supprimer local + magnets',
       hint: 'Supprime les fichiers locaux et les magnets associés (conserve dans OmniSym)',
       targets: ['Local', 'Magnets'],
     },
@@ -1925,7 +1925,7 @@ const DELETE_OPTIONS_BY_TYPE = {
     },
     {
       value: 'both',
-      label: 'Supprimer les deux (local + OmniSym)',
+      label: t('del_opt_both_full') || 'Supprimer les deux (local + OmniSym)',
       hint: 'Supprime les fichiers locaux et retire le lien d’OmniSym',
       targets: ['Local', 'OmniSym'],
     },
@@ -2128,7 +2128,7 @@ async function confirmDelete() {
   const btn = document.getElementById('del-confirm-btn');
   if (btn) {
     btn.disabled = true;
-    btn.textContent = 'Suppression en cours...';
+    btn.textContent = t('msg_deleting') || 'Suppression en cours...';
   }
 
   try {

@@ -713,6 +713,22 @@ const TRANSLATIONS = {
     ff_tip_exclude_file: "Exclure ce fichier",
     ff_toast_lt_1mb_on: "Filtre < 1 Mo actif ({n} fichier(s) visible(s) sur ce bloc)",
     ff_toast_lt_1mb_off: "Filtre < 1 Mo désactivé",
+    // Actions file & modale dossier DDL (v2.19.47)
+    btn_pause_all: "Tout pauser",
+    btn_stop_all: "Tout stopper",
+    btn_resume: "Reprendre",
+    btn_pause: "Pause",
+    q_selected_count: "{n} sél.",
+    unit_mbs: "Mo/s",
+    ff_badge_pending: "En attente",
+    ff_exclude_selected: "Exclure sélectionnés",
+    ff_exclude_selected_count: "Exclure sélectionnés ({n})",
+    del_opt_omnisym_only: "Supprimer d'OmniSym uniquement",
+    del_opt_local_only: "Supprimer en local uniquement",
+    del_opt_local_magnets: "Supprimer local + magnets",
+    del_opt_both_full: "Supprimer les deux (local + OmniSym)",
+    msg_deleting: "Suppression en cours...",
+
 
   },
   en: {
@@ -1428,6 +1444,22 @@ const TRANSLATIONS = {
     ff_tip_exclude_file: "Exclude this file",
     ff_toast_lt_1mb_on: "< 1 MB filter active ({n} file(s) visible in this block)",
     ff_toast_lt_1mb_off: "< 1 MB filter disabled",
+    // Queue actions & DDL folder modal (v2.19.47)
+    btn_pause_all: "Pause all",
+    btn_stop_all: "Stop all",
+    btn_resume: "Resume",
+    btn_pause: "Pause",
+    q_selected_count: "{n} sel.",
+    unit_mbs: "MB/s",
+    ff_badge_pending: "Pending",
+    ff_exclude_selected: "Exclude selected",
+    ff_exclude_selected_count: "Exclude selected ({n})",
+    del_opt_omnisym_only: "Remove from OmniSym only",
+    del_opt_local_only: "Delete local files only",
+    del_opt_local_magnets: "Delete local + magnets",
+    del_opt_both_full: "Delete both (local + OmniSym)",
+    msg_deleting: "Deleting...",
+
 
   }
 };
