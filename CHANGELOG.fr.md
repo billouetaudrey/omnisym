@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.25] — 2026-12-15
+
+### Corrigé
+- **Reprise DDL & optimisation batch Mega.nz** :
+  - Reprise automatique dans le worker des éléments DDL restés en état `copying` orphelin (après interruption ou redémarrage) et incrémentation de `restart_nonce` lors d'un ré-ajout dans `/api/ddl/upload`.
+  - Résolution groupée (par lots de 20 fichiers) des URLs de téléchargement dans [mega.py](app/mega.py) afin d'accélérer fortement les dossiers Mega contenant des centaines ou milliers de fichiers.
+
 ## [2.19.24] — 2026-12-15
 
 ### Ajouté

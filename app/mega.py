@@ -356,6 +356,32 @@ def _fetch_mega_file_download_url(client: httpx.Client, file_entry: Dict[str, An
     return str(entry["g"])
 
 
+def _fetch_mega_batch_download_urls(
+    client: httpx.Client, batch: List[Dict[str, Any]]
+) -> List[str]:
+    """Résout jusqu'à N URLs de téléchargement Mega en un seul appel API batch."""
+    if not batch:
+        return []
+    if len(batch) == 1:
+        return [_fetch_mega_file_download_url(client, batch[0])]
+    folder_id = str(batch[0].get("folder_id") or "")
+    payload = [
+        ({"a": "g", "g": 1, "n": str(f["node_id"])} if folder_id else {"a": "g", "g": 1, "p": str(f["node_id"])})
+        for f in batch
+    ]
+    res = _mega_api_call(client, payload, folder_id=folder_id or None)
+    if not isinstance(res, list) or len(res) != len(batch):
+        return [_fetch_mega_file_download_url(client, f) for f in batch]
+    urls: List[str] = []
+    for f_entry, entry in zip(batch, res):
+        if isinstance(entry, int) and entry < 0:
+            raise RuntimeError(MEGA_ERROR_MESSAGES.get(entry, f"Erreur API Mega ({entry})"))
+        if not isinstance(entry, dict) or not entry.get("g"):
+            raise RuntimeError(f"Impossible d'obtenir l'URL de téléchargement Mega pour {f_entry['node_id']}")
+        urls.append(str(entry["g"]))
+    return urls
+
+
 def _stream_and_decrypt_mega_file(
     client: httpx.Client,
     dl_url: str,
@@ -484,6 +510,7 @@ def download_mega_files(
     created_paths: List[str] = []
 
     with httpx.Client(follow_redirects=True, timeout=60.0) as client:
+        pending: List[Tuple[Dict[str, Any], Path, int]] = []
         for idx, f_entry in enumerate(files):
             rel = str(f_entry.get("rel_path") or f"file_{idx}")
             safe_parts = [sanitize_filename(p) for p in rel.split("/") if p and p not in (".", "..")]
@@ -498,24 +525,29 @@ def download_mega_files(
                 if progress_callback:
                     progress_callback(already_copied, total_expected, 0.0)
                 continue
+            pending.append((f_entry, dst, exp_size))
 
-            tmp_dst = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
-            dl_url = _fetch_mega_file_download_url(client, f_entry)
-            copied = _stream_and_decrypt_mega_file(
-                client=client,
-                dl_url=dl_url,
-                dst=dst,
-                tmp_dst=tmp_dst,
-                key_hex=str(f_entry["key_hex"]),
-                iv_hex=str(f_entry["iv_hex"]),
-                expected_size=exp_size,
-                already_copied=already_copied,
-                total_expected=total_expected,
-                speed_limit_bytes=speed_limit_bytes,
-                progress_callback=progress_callback,
-            )
-            already_copied += copied
-            created_paths.append(str(dst))
+        batch_size = 20
+        for b_start in range(0, len(pending), batch_size):
+            chunk = pending[b_start : b_start + batch_size]
+            dl_urls = _fetch_mega_batch_download_urls(client, [item[0] for item in chunk])
+            for (f_entry, dst, exp_size), dl_url in zip(chunk, dl_urls):
+                tmp_dst = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
+                copied = _stream_and_decrypt_mega_file(
+                    client=client,
+                    dl_url=dl_url,
+                    dst=dst,
+                    tmp_dst=tmp_dst,
+                    key_hex=str(f_entry["key_hex"]),
+                    iv_hex=str(f_entry["iv_hex"]),
+                    expected_size=exp_size,
+                    already_copied=already_copied,
+                    total_expected=total_expected,
+                    speed_limit_bytes=speed_limit_bytes,
+                    progress_callback=progress_callback,
+                )
+                already_copied += copied
+                created_paths.append(str(dst))
 
     duration = max(0.001, time.time() - t_start)
     if is_folder:

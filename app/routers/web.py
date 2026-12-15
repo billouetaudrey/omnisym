@@ -669,6 +669,7 @@ async def api_upload_ddl(
                 effective_save_dir = save_dir
             effective_save_dir.mkdir(parents=True, exist_ok=True)
 
+            prev_nonce = int((torrents_db.get(info_hash) or {}).get("restart_nonce") or 0)
             torrents_db[info_hash] = {
                 "hash": info_hash,
                 "ad_id": "DDL",
@@ -692,6 +693,7 @@ async def api_upload_ddl(
                 "error_msg": "",
                 "subfolder_mode": sub_mode,
                 "custom_subfolder": clean_custom,
+                "restart_nonce": prev_nonce + 1,
             }
             added_items.append({"hash": info_hash, "name": raw_fname, "type": "ddl"})
         save_state()

@@ -577,8 +577,8 @@ async def background_worker() -> None:
                                     save_state()
                             continue
 
-                    # Téléchargement si prêt et slot dispo
-                    if ddl_item.get("state") in ("queued", "downloading") and (
+                    # Téléchargement si prêt et slot dispo (inclut reprise auto d'un état 'copying' orphelin)
+                    if ddl_item.get("state") in ("queued", "downloading", "copying") and (
                         ddl_item.get("download_url") or ddl_item.get("is_mega")
                     ):
                         if len(active_downloads) < max_concurrent:

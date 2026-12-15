@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.25] — 2026-12-15
+
+### Fixed
+- **Orphaned DDL Recovery & Mega.nz Batch URL Resolution**:
+  - Automatically resumes orphaned DDL items left in `copying` state when not actively copying in `copying_hashes`, and increments `restart_nonce` when re-submitting an existing link via `/api/ddl/upload`.
+  - Batched Mega.nz download URL resolution (20 files per API call) in [mega.py](app/mega.py) to speed up large Mega folders with hundreds/thousands of files.
+
 ## [2.19.24] — 2026-12-15
 
 ### Added
