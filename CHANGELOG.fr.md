@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.24] — 2026-12-15
+
+### Ajouté
+- **Copie des liens ajoutés depuis la file d'attente (Torrents & DDL)** :
+  - Exposition de `source_link` (lien `original_url` pour les DDL/Mega ou `magnet_uri` pour les torrents) dans `/api/ui/queue`.
+  - Ajout d'un bouton **`📋`** sur chaque ligne (tableaux Torrents et DDL) et d'un bouton groupé **`📋 Copier liens`** dans la barre d'outils (copie multi-lignes avec fallback compatible HTTP local sans HTTPS).
+
 ## [2.19.23] — 2026-12-15
 
 ### Ajouté

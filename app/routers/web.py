@@ -149,6 +149,11 @@ async def ui_queue_feed():
                 "error_msg": item.get("error_msg") or "",
                 "is_ddl": bool(item.get("is_ddl", False)),
                 "download_url": item.get("download_url") or "",
+                "source_link": (
+                    (item.get("original_url") or "")
+                    if item.get("is_ddl")
+                    else (item.get("magnet_uri") or f"magnet:?xt=urn:btih:{h}")
+                ),
                 "is_debrided": bool(
                     item.get("is_debrided")
                     or item.get("state") in ("copying", "checkingDL", "pausedUP", "stalledUP")

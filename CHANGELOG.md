@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.24] — 2026-12-15
+
+### Added
+- **Copy Added Source Links from the Queue (Torrents & DDL)**:
+  - Exposed `source_link` (`original_url` for DDL/Mega items or `magnet_uri` for torrents) in `/api/ui/queue`.
+  - Added a per-row **`📋`** copy-link button (Torrents & DDL tables) and a toolbar **`📋 Copy links`** bulk button (copies one link per line with non-HTTPS local clipboard fallback).
+
 ## [2.19.23] — 2026-12-15
 
 ### Added

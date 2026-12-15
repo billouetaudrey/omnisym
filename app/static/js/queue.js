@@ -847,6 +847,7 @@ function renderQueueRow(item, checkedSet, groupId = '') {
     </td>
     <td class="actions col-actions">
       ${searchBtn}
+      <button type="button" class="btn-sec" onclick="copyItemLink('${fullId}', this)" title="${esc(t('tip_copy_link') || 'Copier le lien')}" style="padding:4px 7px;">📋</button>
       <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${modeTip}" style="padding:4px 7px;">⇄</button>
       ${retryBtn}
       ${pauseBtn}
@@ -871,6 +872,8 @@ function updateSelection() {
   if (bulkPause) bulkPause.disabled = selected.length === 0;
   const bulkMode = document.getElementById('bulk-mode');
   if (bulkMode) bulkMode.disabled = selected.length === 0;
+  const bulkCopy = document.getElementById('bulk-copy');
+  if (bulkCopy) bulkCopy.disabled = selected.length === 0;
   const bulkDel = document.getElementById('bulk-del');
   if (bulkDel) bulkDel.disabled = selected.length === 0;
   const chkAll = document.getElementById('chk-all');
@@ -882,8 +885,58 @@ function toggleAll(master) {
   updateSelection();
 }
 
+function copyTextToClipboard(txt) {
+  if (!txt) return Promise.resolve(false);
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(txt).then(() => true).catch(() => false);
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Promise.resolve(ok);
+  } catch (e) {
+    return Promise.resolve(false);
+  }
+}
+
 function copyId(txt) {
-  if (navigator.clipboard) navigator.clipboard.writeText(txt);
+  copyTextToClipboard(txt);
+}
+
+function _flashCopiedBtn(btnEl) {
+  if (!btnEl) return;
+  const orig = btnEl.textContent;
+  btnEl.textContent = '✅';
+  setTimeout(() => { btnEl.textContent = orig; }, 1200);
+}
+
+function copyItemLink(hashId, btnEl) {
+  const it = (window.currentQueueItems || []).find(x => x.hash === hashId);
+  if (!it) return;
+  const link = it.source_link || it.download_url || '';
+  if (!link) return;
+  copyTextToClipboard(link).then(ok => {
+    if (ok) _flashCopiedBtn(btnEl);
+  });
+}
+
+function copySelectedLinks(btnEl) {
+  const selected = new Set(getSelectedHashes());
+  if (!selected.size || !window.currentQueueItems) return;
+  const links = window.currentQueueItems
+    .filter(it => selected.has(it.hash))
+    .map(it => it.source_link || it.download_url || '')
+    .filter(Boolean);
+  if (!links.length) return;
+  copyTextToClipboard(links.join('\n')).then(ok => {
+    if (ok) _flashCopiedBtn(btnEl);
+  });
 }
 
 const INACTIVE_SPEED_STATES = new Set(['queued', 'pausedDL', 'error', 'pausedUP', 'stalledUP', 'checkingDL', 'resolving']);
@@ -1188,6 +1241,7 @@ function renderQueue(items) {
           </td>
           <td class="actions col-actions" style="text-align:right;">
             ${ddlSearchBtn}
+            <button type="button" class="btn-sec" onclick="copyItemLink('${fullId}', this)" title="${esc(t('tip_copy_link') || 'Copier le lien')}" style="padding:4px 7px;">📋</button>
             <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${esc(t('tip_change_mode') || 'Modifier le type / service et redémarrer')}" style="padding:4px 7px;">⇄</button>
             ${ddlRetryBtn}
             ${pauseBtn}

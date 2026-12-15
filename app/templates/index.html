@@ -125,6 +125,7 @@
         <button id="bulk-retry" class="btn-sec" disabled onclick="batchSelected('retry')" data-i18n="btn_retry">Relancer</button>
         <button id="bulk-pause" class="btn-warn" disabled onclick="batchSelected('pause')" data-i18n="btn_pause">Pause</button>
         <button id="bulk-mode" class="btn-sec" disabled onclick="openChangeModeSelected()" data-i18n="btn_change_mode">⇄ Changer type</button>
+        <button id="bulk-copy" class="btn-sec" disabled onclick="copySelectedLinks(this)" data-i18n="btn_copy_links">📋 Copier liens</button>
         <button id="bulk-del" class="btn-del" disabled onclick="deleteSelected()" data-i18n="btn_delete">Supprimer</button>
       </div>
       <div class="paths-bar">
@@ -2250,8 +2251,8 @@
   window.OMNISYM_ARR_SERVICES_STR = "__ARR_SERVICES_STR__";
   window.OMNISYM_CHECK_UPDATES_ENABLED = __CHECK_UPDATES_ENABLED_JS__;
 </script>
-<script src="/static/js/i18n.js?v=2.19.33"></script>
-<script src="/static/js/queue.js?v=2.19.34"></script>
+<script src="/static/js/i18n.js?v=2.19.34"></script>
+<script src="/static/js/queue.js?v=2.19.35"></script>
 <script src="/static/js/settings.js?v=2.19.24"></script>
 <script src="/static/js/onboarding.js?v=2.19.18"></script>
 <script src="/static/js/scanner.js?v=2.19.22"></script>
