@@ -364,7 +364,14 @@ async def background_worker() -> None:
                         {"name": f"Fichier #{i + 1}", "size": 0, "status": "pending"} for i in range(total_files)
                     ]
 
-                def _set_folder_file_meta(file_idx: int, status: str, fname_val: Optional[str] = None, sz_val: Optional[int] = None, err_val: str = "") -> None:
+                def _set_folder_file_meta(
+                    file_idx: int,
+                    status: str,
+                    fname_val: Optional[str] = None,
+                    sz_val: Optional[int] = None,
+                    err_val: str = "",
+                    rel_path_val: Optional[str] = None,
+                ) -> None:
                     ce = torrents_db.get(item_id)
                     if not ce:
                         return
@@ -375,6 +382,8 @@ async def background_worker() -> None:
                             ff[file_idx]["name"] = fname_val
                         if sz_val is not None and sz_val > 0:
                             ff[file_idx]["size"] = int(sz_val)
+                        if rel_path_val:
+                            ff[file_idx]["rel_path"] = rel_path_val
                         if err_val:
                             ff[file_idx]["error"] = err_val
                         elif "error" in ff[file_idx]:
@@ -382,14 +391,44 @@ async def background_worker() -> None:
 
                 folder_concurrency = max(1, min(10, int(settings_db.get("folder_concurrent_files", 3))))
                 idx_queue: asyncio.Queue[int] = asyncio.Queue()
-                for i in range(total_files):
-                    idx_queue.put_nowait(i)
 
                 done_or_skipped = 0
+                cur_ff_init = cur_entry.get("folder_files") if cur_entry else None
+                for i in range(total_files):
+                    if isinstance(cur_ff_init, list) and i < len(cur_ff_init):
+                        meta_i = cur_ff_init[i]
+                        st_i = meta_i.get("status")
+                        if st_i == "excluded":
+                            done_or_skipped += 1
+                            continue
+                        if st_i == "done":
+                            rel_p_i = meta_i.get("rel_path")
+                            exp_sz_i = int(meta_i.get("size") or 0)
+                            if rel_p_i:
+                                cand_i = folder_root / rel_p_i
+                                if cand_i.exists() and not cand_i.is_symlink():
+                                    sz_i = cand_i.stat().st_size
+                                    if exp_sz_i <= 0 or sz_i == exp_sz_i:
+                                        total_copied += sz_i
+                                        final_linked_paths.append(str(cand_i))
+                                        done_or_skipped += 1
+                                        continue
+                            else:
+                                fname_i = str(meta_i.get("name") or "")
+                                if fname_i and not fname_i.startswith("Fichier #"):
+                                    cand_i = folder_root / fname_i
+                                    sz_i = cand_i.stat().st_size if (cand_i.exists() and not cand_i.is_symlink()) else exp_sz_i
+                                    total_copied += sz_i
+                                    final_linked_paths.append(str(cand_i) if cand_i.exists() else str(folder_root))
+                                    done_or_skipped += 1
+                                    continue
+                    idx_queue.put_nowait(i)
+
                 active_speeds: Dict[int, float] = {}
                 active_fracs: Dict[int, float] = {}
                 abort_exc: Optional[Exception] = None
                 last_file_err: Optional[Exception] = None
+                files_since_save = 0
 
                 def _refresh_folder_progress(label_txt: str = "") -> None:
                     cur = torrents_db.get(item_id)
@@ -401,8 +440,10 @@ async def background_worker() -> None:
                     if label_txt:
                         cur["retry_status"] = label_txt
 
+                _refresh_folder_progress(f"{done_or_skipped}/{total_files} ({folder_concurrency} //)")
+
                 async def _folder_worker() -> None:
-                    nonlocal total_copied, consecutive_errors, skipped_count, done_or_skipped, abort_exc, last_file_err
+                    nonlocal total_copied, consecutive_errors, skipped_count, done_or_skipped, abort_exc, last_file_err, files_since_save
                     while abort_exc is None:
                         try:
                             idx = idx_queue.get_nowait()
@@ -457,10 +498,11 @@ async def background_worker() -> None:
                                     _set_folder_file_meta(idx, "downloading", fname, exp_sz)
                                     _refresh_folder_progress(f"{done_or_skipped}/{total_files} ({folder_concurrency} //) : {fname}")
 
+                                    rel_dst = str(dst.relative_to(folder_root))
                                     if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
                                         total_copied += exp_sz
                                         final_linked_paths.append(str(dst))
-                                        _set_folder_file_meta(idx, "done", fname, exp_sz)
+                                        _set_folder_file_meta(idx, "done", fname, exp_sz, rel_path_val=rel_dst)
                                         file_done = True
                                         consecutive_errors = 0
                                         break
@@ -486,7 +528,7 @@ async def background_worker() -> None:
                                     )
                                     total_copied += copied_f
                                     final_linked_paths.append(str(dst))
-                                    _set_folder_file_meta(idx, "done", fname, copied_f or exp_sz)
+                                    _set_folder_file_meta(idx, "done", fname, copied_f or exp_sz, rel_path_val=rel_dst)
                                     file_done = True
                                     consecutive_errors = 0
                                     break
@@ -526,6 +568,11 @@ async def background_worker() -> None:
                                         f"Trop d'erreurs consécutives ({consecutive_errors}) — dossier interrompu : {file_err}"
                                     )
                                     break
+                            files_since_save += 1
+                            if files_since_save >= 20:
+                                files_since_save = 0
+                                async with state_lock:
+                                    save_state()
                             _refresh_folder_progress()
                         finally:
                             active_folder_files.discard(f"{item_id}:{idx}")

@@ -1,7 +1,9 @@
 import os
 import re
 import shutil
+import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -120,14 +122,35 @@ def apply_io_cpu_optimizations(fd_src: Optional[int] = None, fd_dst: Optional[in
             pass
 
 
+_active_streams_lock = threading.Lock()
+_active_throttled_streams = 0
+
+
+@contextmanager
+def _throttled_stream_slot():
+    global _active_throttled_streams
+    with _active_streams_lock:
+        _active_throttled_streams += 1
+    try:
+        yield
+    finally:
+        with _active_streams_lock:
+            _active_throttled_streams = max(0, _active_throttled_streams - 1)
+
+
 def _live_speed_limit_bytes(default_bytes: int = 0) -> int:
+    total_limit = max(0, int(default_bytes or 0))
     try:
         mb = float(settings_db.get("download_speed_limit", 0))
         if mb >= 0:
-            return int(mb * 1024 * 1024)
+            total_limit = int(mb * 1024 * 1024)
     except (ValueError, TypeError):
         pass
-    return max(0, int(default_bytes or 0))
+    if total_limit <= 0:
+        return 0
+    with _active_streams_lock:
+        streams = max(1, _active_throttled_streams)
+    return max(65536, total_limit // streams)
 
 
 def copy_chunked_with_limit(
@@ -159,7 +182,7 @@ def copy_chunked_with_limit(
     last_callback_time = t_start
     last_callback_bytes = 0
 
-    with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
+    with _throttled_stream_slot(), open(src, "rb") as fsrc, open(dst, "wb") as fdst:
         if resource_prot:
             apply_io_cpu_optimizations(fsrc.fileno(), fdst.fileno())
 
@@ -564,7 +587,7 @@ def download_http_file_chunked(
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) OmniSym",
     }
 
-    with httpx.Client(follow_redirects=True, timeout=60.0) as client:
+    with _throttled_stream_slot(), httpx.Client(follow_redirects=True, timeout=60.0) as client:
         with client.stream("GET", url, headers=headers) as resp:
             resp.raise_for_status()
             content_len = resp.headers.get("content-length")

@@ -9,6 +9,16 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.34] — 2026-12-15
+
+### Corrigé & Optimisé
+- **Reprise instantanée des dossiers (fini le re-scan AllDebrid lent)** :
+  - Lors de la reprise d'un dossier (`worker.py`), les fichiers déjà marqués `done` ou `excluded` dans `folder_files` sont immédiatement ignorés (avec vérification locale instantanée via `rel_path` sur disque sans aucun appel HTTP `alldebrid_unlock_link`).
+  - Sauvegarde périodique de l'état tous les 20 fichiers terminés pour conserver la progression même en cas d'arrêt brutal.
+- **Limite de vitesse globale unique et partagée** :
+  - Suppression du sélecteur en double dans la barre de la file d'attente au profit d'un champ unique avec `<datalist>` et bouton `∞` ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+  - Partage réel de `download_speed_limit` entre les flux actifs simultanés via `_throttled_stream_slot` dans [storage.py](app/storage.py) (au lieu d'appliquer la limite par fichier).
+
 ## [2.19.33] — 2026-12-15
 
 ### Ajouté

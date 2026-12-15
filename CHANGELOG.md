@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.34] — 2026-12-15
+
+### Fixed & Optimized
+- **Instant Folder Resume (No More Slow AllDebrid Re-scan)**:
+  - On folder resume (`worker.py`), files already marked `done` or `excluded` in `folder_files` are skipped immediately (with instant local disk verification via `rel_path`, zero `alldebrid_unlock_link` HTTP calls).
+  - Periodic state persistence every 20 completed files so progress is preserved across restarts.
+- **Single & Truly Global Speed Limit**:
+  - Removed the duplicate preset `<select>` in the queue toolbar in favor of a single input with `<datalist>` presets and an `∞` reset button ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js)).
+  - Shared global `download_speed_limit` across concurrent active streams via `_throttled_stream_slot` in [storage.py](app/storage.py) instead of applying the full cap per file.
+
 ## [2.19.33] — 2026-12-15
 
 ### Added

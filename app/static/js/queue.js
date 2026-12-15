@@ -1392,11 +1392,6 @@ function syncQueueSpeedLimitUi(limitMb) {
   if (inp && document.activeElement !== inp) {
     inp.value = String(val);
   }
-  const preset = document.getElementById('queue-speed-preset');
-  if (preset && document.activeElement !== preset) {
-    const match = Array.from(preset.options).some(o => Number(o.value) === val);
-    if (match) preset.value = String(val);
-  }
 }
 
 async function applyQueueSpeedLimit(limitVal) {
