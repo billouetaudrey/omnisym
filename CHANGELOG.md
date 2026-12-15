@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.33] — 2026-12-15
+
+### Added
+- **Quick Start / Pause / Stop Controls & Live Speed Limit (`++`)**:
+  - Added `POST /api/v2/torrents/stop` ([qbittorrent.py](app/routers/qbittorrent.py)), `POST /api/queue/global-control` (`resume_all`, `pause_all`, `stop_all`), and `POST /api/queue/speed-limit` ([web.py](app/routers/web.py)).
+  - Dynamic real-time speed throttling inside `copy_chunked_with_limit` and `download_http_file_chunked` ([storage.py](app/storage.py)) so speed-limit changes take effect immediately on active downloads.
+  - Added **`▶️ Start`**, **`⏸️ Pause`**, **`⏹️ Stop`** buttons (bulk & global `Start / Pause / Stop all`) plus an inline **`⚡ ➖ [MB/s] ➕`** speed-limit stepper & presets in the queue toolbar ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js), [i18n.js](app/static/js/i18n.js)).
+
 ## [2.19.32] — 2026-12-15
 
 ### Improved

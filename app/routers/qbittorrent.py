@@ -421,6 +421,23 @@ async def qb_torrents_pause(hashes: str = Form(...)):
     return PlainTextResponse("Ok.")
 
 
+@router.post("/api/v2/torrents/stop")
+async def qb_torrents_stop(hashes: str = Form(...)):
+    """Arrête immédiatement les téléchargements sélectionnés sans supprimer les fichiers déjà présents."""
+    target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]
+    async with state_lock:
+        for h in target_hashes:
+            if h in torrents_db and torrents_db[h]["state"] not in ("pausedUP", "stalledUP"):
+                it = torrents_db[h]
+                it["state"] = "pausedDL"
+                it["dlspeed"] = 0
+                it["eta"] = 0
+                it["retry_status"] = ""
+                it["restart_nonce"] = int(it.get("restart_nonce") or 0) + 1
+        save_state()
+    return PlainTextResponse("Ok.")
+
+
 @router.post("/api/v2/torrents/resume")
 async def qb_torrents_resume(hashes: str = Form(...)):
     target_hashes = [h.strip().lower() for h in hashes.split("|") if h.strip()]

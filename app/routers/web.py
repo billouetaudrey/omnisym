@@ -368,6 +368,54 @@ async def api_queue_exclude_files(
     return JSONResponse({"status": "ok", "changed": changed, "action": target_status})
 
 
+@router.post("/api/queue/speed-limit")
+async def api_queue_speed_limit(limit_mb: float = Form(...)):
+    """Met à jour immédiatement la limite globale de vitesse de téléchargement (Mo/s, 0 = illimité)."""
+    val = max(0.0, round(float(limit_mb or 0.0), 2))
+    async with state_lock:
+        settings_db["download_speed_limit"] = val
+        save_state()
+    return JSONResponse({"status": "ok", "download_speed_limit": val})
+
+
+@router.post("/api/queue/global-control")
+async def api_queue_global_control(action: str = Form(...)):
+    """Démarre, met en pause ou stoppe tous les téléchargements actifs/en attente."""
+    act = (action or "").strip().lower()
+    if act not in ("pause_all", "resume_all", "stop_all"):
+        return JSONResponse({"status": "error", "detail": "Action invalide"}, status_code=400)
+    now_ts = int(time.time())
+    changed = 0
+    async with state_lock:
+        for _, it in torrents_db.items():
+            st = it.get("state")
+            if st in ("pausedUP", "stalledUP"):
+                continue
+            if act in ("pause_all", "stop_all"):
+                if st != "pausedDL":
+                    it["state"] = "pausedDL"
+                    it["dlspeed"] = 0
+                    it["retry_status"] = ""
+                    if act == "stop_all":
+                        it["eta"] = 0
+                        it["restart_nonce"] = int(it.get("restart_nonce") or 0) + 1
+                    changed += 1
+            elif act == "resume_all" and st == "pausedDL":
+                if it.get("is_ddl"):
+                    has_res = bool(it.get("download_url") or it.get("is_mega") or it.get("is_ad_folder"))
+                    it["state"] = "queued" if has_res else "resolving"
+                else:
+                    it["state"] = "downloading"
+                it["error_msg"] = ""
+                it["ready_since"] = now_ts
+                it["last_progress_ts"] = float(now_ts)
+                it["metadata_since"] = now_ts
+                changed += 1
+        if changed:
+            save_state()
+    return JSONResponse({"status": "ok", "action": act, "changed": changed})
+
+
 @router.post("/api/queue/folder-concurrency")
 async def api_queue_folder_concurrency(concurrency: int = Form(...)):
     """Met à jour le nombre de fichiers téléchargés en parallèle dans un dossier."""

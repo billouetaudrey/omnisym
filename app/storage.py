@@ -120,6 +120,16 @@ def apply_io_cpu_optimizations(fd_src: Optional[int] = None, fd_dst: Optional[in
             pass
 
 
+def _live_speed_limit_bytes(default_bytes: int = 0) -> int:
+    try:
+        mb = float(settings_db.get("download_speed_limit", 0))
+        if mb >= 0:
+            return int(mb * 1024 * 1024)
+    except (ValueError, TypeError):
+        pass
+    return max(0, int(default_bytes or 0))
+
+
 def copy_chunked_with_limit(
     src: Path,
     dst: Path,
@@ -177,10 +187,11 @@ def copy_chunked_with_limit(
                             pass
                     bytes_since_evict = 0
 
-            # Limitation de vitesse si active
-            if speed_limit_bytes > 0:
+            # Limitation de vitesse dynamique si active
+            cur_limit = _live_speed_limit_bytes(speed_limit_bytes)
+            if cur_limit > 0:
                 elapsed_chunk = time.time() - chunk_start
-                expected_chunk_time = buf_len / speed_limit_bytes
+                expected_chunk_time = buf_len / cur_limit
                 if elapsed_chunk < expected_chunk_time:
                     time.sleep(expected_chunk_time - elapsed_chunk)
 
@@ -588,10 +599,11 @@ def download_http_file_chunked(
                                     pass
                             bytes_since_evict = 0
 
-                    # Limitation manuelle de vitesse si active
-                    if speed_limit_bytes > 0:
+                    # Limitation manuelle dynamique de vitesse si active
+                    cur_limit = _live_speed_limit_bytes(speed_limit_bytes)
+                    if cur_limit > 0:
                         elapsed_chunk = time.time() - chunk_start
-                        expected_chunk_time = buf_len / speed_limit_bytes
+                        expected_chunk_time = buf_len / cur_limit
                         if elapsed_chunk < expected_chunk_time:
                             time.sleep(expected_chunk_time - elapsed_chunk)
 

@@ -878,8 +878,12 @@ function updateSelection() {
   if (selEl) selEl.textContent = t('sel_count', { n: selected.length });
   const bulkRetry = document.getElementById('bulk-retry');
   if (bulkRetry) bulkRetry.disabled = selected.length === 0;
+  const bulkResume = document.getElementById('bulk-resume');
+  if (bulkResume) bulkResume.disabled = selected.length === 0;
   const bulkPause = document.getElementById('bulk-pause');
   if (bulkPause) bulkPause.disabled = selected.length === 0;
+  const bulkStop = document.getElementById('bulk-stop');
+  if (bulkStop) bulkStop.disabled = selected.length === 0;
   const bulkMode = document.getElementById('bulk-mode');
   if (bulkMode) bulkMode.disabled = selected.length === 0;
   const bulkCopy = document.getElementById('bulk-copy');
@@ -1308,6 +1312,9 @@ async function refreshQueue() {
       if (data.hide_last_download_name !== undefined) {
         serverHideLastDlName = Boolean(data.hide_last_download_name);
       }
+      if (data.download_speed_limit !== undefined) {
+        syncQueueSpeedLimitUi(data.download_speed_limit);
+      }
       if (data.disk_status) {
         if (typeof updateDiskAlertBanner === 'function') {
           updateDiskAlertBanner(data.disk_status);
@@ -1370,6 +1377,42 @@ async function refreshQueue() {
     if (abortTimer) clearTimeout(abortTimer);
     isFetching = false;
   }
+}
+
+async function globalQueueControl(action) {
+  const fd = new FormData();
+  fd.append('action', action);
+  await fetch('/api/queue/global-control', { method: 'POST', body: fd });
+  await refreshQueue();
+}
+
+function syncQueueSpeedLimitUi(limitMb) {
+  const val = Math.max(0, Number(limitMb) || 0);
+  const inp = document.getElementById('queue-speed-limit-input');
+  if (inp && document.activeElement !== inp) {
+    inp.value = String(val);
+  }
+  const preset = document.getElementById('queue-speed-preset');
+  if (preset && document.activeElement !== preset) {
+    const match = Array.from(preset.options).some(o => Number(o.value) === val);
+    if (match) preset.value = String(val);
+  }
+}
+
+async function applyQueueSpeedLimit(limitVal) {
+  const val = Math.max(0, Number(limitVal) || 0);
+  syncQueueSpeedLimitUi(val);
+  const fd = new FormData();
+  fd.append('limit_mb', String(val));
+  await fetch('/api/queue/speed-limit', { method: 'POST', body: fd });
+}
+
+function stepQueueSpeedLimit(delta) {
+  const inp = document.getElementById('queue-speed-limit-input');
+  const cur = inp ? (Number(inp.value) || 0) : 0;
+  const step = Math.abs(delta) * (cur >= 50 || (delta > 0 && cur >= 20) ? 2 : 1);
+  const next = Math.max(0, cur + (delta >= 0 ? step : -step));
+  applyQueueSpeedLimit(next);
 }
 
 async function batchAction(action, hashes) {

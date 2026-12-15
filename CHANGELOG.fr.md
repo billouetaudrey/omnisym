@@ -9,6 +9,14 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.33] — 2026-12-15
+
+### Ajouté
+- **Contrôles rapides Démarrer / Pause / Stop & limite de vitesse en direct (`++`)** :
+  - Ajout de `POST /api/v2/torrents/stop` ([qbittorrent.py](app/routers/qbittorrent.py)), `POST /api/queue/global-control` (`resume_all`, `pause_all`, `stop_all`) et `POST /api/queue/speed-limit` ([web.py](app/routers/web.py)).
+  - Limitation de vitesse dynamique en temps réel dans `copy_chunked_with_limit` et `download_http_file_chunked` ([storage.py](app/storage.py)) : toute modification de la limite s'applique immédiatement aux transferts déjà en cours.
+  - Boutons **`▶️ Démarrer`**, **`⏸️ Pause`**, **`⏹️ Stop`** (sélection et global `Tout démarrer / pauser / stopper`) + contrôle **`⚡ ➖ [Mo/s] ➕`** et préréglages rapides directement dans la barre de la file d'attente ([index.html](app/templates/index.html), [queue.js](app/static/js/queue.js), [i18n.js](app/static/js/i18n.js)).
+
 ## [2.19.32] — 2026-12-15
 
 ### Amélioré
