@@ -1686,11 +1686,11 @@ async function loadFolderFilesBlock() {
     if (sumEl) {
       sumEl.innerHTML = `
         <span class="badge pause" style="cursor:pointer;" onclick="setFolderFilesFilter('all')" title="Tout afficher">📋 ${data.total_all ?? ffCurrentTotal} total</span>
-        <span class="badge ok" style="cursor:pointer;" onclick="setFolderFilesFilter('done')" title="Filtrer : terminés">✅ ${sum.done || 0} terminé(s)</span>
-        <span class="badge run" style="cursor:pointer;" onclick="setFolderFilesFilter('downloading')" title="Filtrer : en cours">⬇️ ${sum.downloading || 0} en cours</span>
-        <span class="badge pause" style="cursor:pointer;" onclick="setFolderFilesFilter('pending')" title="Filtrer : en attente">⏳ ${sum.pending || 0} en attente</span>
-        ${sum.skipped ? `<span class="badge err" style="cursor:pointer;" onclick="setFolderFilesFilter('skipped')" title="Filtrer : ignorés / échecs">⚠️ ${sum.skipped} ignoré(s)</span>` : ''}
-        ${sum.excluded ? `<span class="badge pause" style="opacity:0.75;cursor:pointer;" onclick="setFolderFilesFilter('excluded')" title="Filtrer : exclus">🚫 ${sum.excluded} exclu(s)</span>` : ''}
+        <span class="badge ok" style="cursor:pointer;" onclick="setFolderFilesFilter('done')" title="${esc(t('ff_tip_filter_done') || 'Filtrer : terminés')}">✅ ${sum.done || 0} terminé(s)</span>
+        <span class="badge run" style="cursor:pointer;" onclick="setFolderFilesFilter('downloading')" title="${esc(t('ff_tip_filter_downloading') || 'Filtrer : en cours')}">⬇️ ${sum.downloading || 0} en cours</span>
+        <span class="badge pause" style="cursor:pointer;" onclick="setFolderFilesFilter('pending')" title="${esc(t('ff_tip_filter_pending') || 'Filtrer : en attente')}">⏳ ${sum.pending || 0} en attente</span>
+        ${sum.skipped ? `<span class="badge err" style="cursor:pointer;" onclick="setFolderFilesFilter('skipped')" title="${esc(t('ff_tip_filter_skipped') || 'Filtrer : ignorés / échecs')}">⚠️ ${sum.skipped} ignoré(s)</span>` : ''}
+        ${sum.excluded ? `<span class="badge pause" style="opacity:0.75;cursor:pointer;" onclick="setFolderFilesFilter('excluded')" title="${esc(t('ff_tip_filter_excluded') || 'Filtrer : exclus')}">🚫 ${sum.excluded} exclu(s)</span>` : ''}
       `;
     }
 
@@ -1734,7 +1734,7 @@ async function loadFolderFilesBlock() {
           const sz = Number(f.size) > 0 ? formatSize(Number(f.size)) : '--';
           const actBtn = f.status === 'excluded'
             ? `<button type="button" class="btn-sec" onclick="toggleExcludeFolderFile(${f.index}, false)" title="Restaurer" style="padding:2px 6px;font-size:11px;">↩️</button>`
-            : `<button type="button" class="btn-del" onclick="toggleExcludeFolderFile(${f.index}, true)" title="Exclure ce fichier" style="padding:2px 6px;font-size:11px;">🗑️</button>`;
+            : `<button type="button" class="btn-del" onclick="toggleExcludeFolderFile(${f.index}, true)" title="${esc(t('ff_tip_exclude_file') || 'Exclure ce fichier')}" style="padding:2px 6px;font-size:11px;">🗑️</button>`;
           return `<tr style="${rowStyle}">
             <td style="padding:6px 8px;"><input type="checkbox" class="ff-row-chk" value="${f.index}" onchange="updateFolderFilesSel()"></td>
             <td class="mono" style="padding:6px 8px;color:#8b949e;">${f.index}</td>
@@ -1804,8 +1804,8 @@ function filterSmallFolderFiles() {
   if (typeof showToast === 'function') {
     showToast(
       ffMaxSizeFilterBytes > 0
-        ? `Filtre < 1 Mo actif (${matched} fichier(s) visible(s) sur ce bloc)`
-        : 'Filtre < 1 Mo désactivé',
+        ? (t('ff_toast_lt_1mb_on') || 'Filtre < 1 Mo actif ({n} fichier(s) visible(s) sur ce bloc)').replace('{n}', String(matched))
+        : (t('ff_toast_lt_1mb_off') || 'Filtre < 1 Mo d\u00e9sactiv\u00e9'),
       'info'
     );
   }

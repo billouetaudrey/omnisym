@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.46] - 2026-12-15
+### Amélioré
+- **Traductions FR/EN complétées sur la modale dossier DDL et les actions rapides** : ajout des clés manquantes dans `i18n.js` et liaison `data-i18n` / `t()` sur les boutons, filtres, colonnes et notifications.
+
 ## [2.19.45] - 2026-12-15
 ### Corrigé
 - **Notification Telegram d'attente de slot** : affichage explicite de `En attente de slot` lorsque le lot est en `queued` sans octet copié plutôt que `Téléchargement en cours`.

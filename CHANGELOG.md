@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.46] - 2026-12-15
+### Improved
+- **FR/EN localization coverage on DDL folder modal and quick actions**: added missing keys to `i18n.js` and wired `data-i18n` / `t()` on buttons, filters, columns, and toasts.
+
 ## [2.19.45] - 2026-12-15
 ### Fixed
 - **Telegram slot-wait notification**: displays `En attente de slot` when a batch is `queued` with no copied bytes instead of `Téléchargement en cours`.
