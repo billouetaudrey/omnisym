@@ -426,6 +426,7 @@ async def background_worker() -> None:
 
                 active_speeds: Dict[int, float] = {}
                 active_fracs: Dict[int, float] = {}
+                recent_bytes: List[Tuple[float, int]] = []
                 abort_exc: Optional[Exception] = None
                 last_file_err: Optional[Exception] = None
                 files_since_save = 0
@@ -434,7 +435,14 @@ async def background_worker() -> None:
                     cur = torrents_db.get(item_id)
                     if not cur:
                         return
-                    cur["dlspeed"] = int(sum(active_speeds.values()))
+                    now_r = time.time()
+                    cutoff = now_r - 4.0
+                    while recent_bytes and recent_bytes[0][0] < cutoff:
+                        recent_bytes.pop(0)
+                    live_sum = sum(active_speeds.values())
+                    window_span = min(4.0, max(0.5, now_r - t_ad_start))
+                    rolling_rate = (sum(b for _, b in recent_bytes) / window_span) if recent_bytes else 0.0
+                    cur["dlspeed"] = int(max(live_sum, rolling_rate))
                     total_frac = done_or_skipped + sum(active_fracs.values())
                     cur["progress"] = min(0.99, round(total_frac / total_files, 4)) if total_files > 0 else 0.0
                     if label_txt:
@@ -527,6 +535,8 @@ async def background_worker() -> None:
                                         folder_on_progress,
                                     )
                                     total_copied += copied_f
+                                    if copied_f > 0:
+                                        recent_bytes.append((time.time(), copied_f))
                                     final_linked_paths.append(str(dst))
                                     _set_folder_file_meta(idx, "done", fname, copied_f or exp_sz, rel_path_val=rel_dst)
                                     file_done = True

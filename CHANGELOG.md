@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.35] — 2026-12-15
+
+### Fixed
+- **Folder Speed Display for Small Files** ([worker.py](app/worker.py)): added a 4-second rolling byte window (`recent_bytes`) combined with active in-flight speeds so download speed remains visible even when small files complete in under 0.5s.
+
 ## [2.19.34] — 2026-12-15
 
 ### Fixed & Optimized

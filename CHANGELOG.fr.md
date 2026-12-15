@@ -9,6 +9,11 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.35] — 2026-12-15
+
+### Corrigé
+- **Affichage du débit sur les petits fichiers en dossier** ([worker.py](app/worker.py)) : calcul d'une vitesse glissante sur 4 secondes (`recent_bytes`) combinée au débit instantané des fichiers en cours afin que le débit reste visible même lorsque les fichiers se terminent en moins de 0,5 s.
+
 ## [2.19.34] — 2026-12-15
 
 ### Corrigé & Optimisé
