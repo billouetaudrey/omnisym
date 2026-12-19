@@ -1628,7 +1628,7 @@
                   <span>🛡️</span> <span data-i18n="title_resource_prot">Gestion de la Charge &amp; Ressources Système (CPU, RAM, I/O)</span>
                 </h4>
                 <small class="hint" style="display:block;margin-bottom:12px;" data-i18n="desc_resource_prot">
-                  Protège la réactivité du serveur (Plex, Jellyfin, Docker) pendant les téléchargements et copies de gros fichiers.
+                  Protège la réactivité du serveur et des processus plus gourmands pendant les téléchargements et copies de gros fichiers.
                 </small>
 
                 <div class="field full" style="background:var(--bg-card);padding:14px;border-radius:8px;border:1px solid var(--border-muted);">
@@ -1639,8 +1639,8 @@
                         <label for="system_resource_protection" style="font-weight:600;font-size:13px;" data-i18n="lbl_resource_protection">Activer la protection intelligente des ressources (CPU / RAM / I/O)</label>
                       </div>
                       <ul style="margin:6px 0 0 18px;padding:0;color:#8b949e;font-size:11.5px;line-height:1.6;">
-                        <li data-i18n="hint_prot_fadvise"><b>Zéro saturation RAM</b> : libération active du cache Linux (fadvise) après chaque bloc.</li>
-                        <li data-i18n="hint_prot_chunks"><b>I/O &amp; CPU lissés</b> : blocs optimisés de 1 Mo et priorité réduite (nice +10) pour laisser la priorité à Plex.</li>
+                        <li data-i18n="hint_prot_fadvise"><b>Cache RAM maîtrisé</b> : libération régulière du cache Linux (fadvise) pour limiter l'empreinte mémoire.</li>
+                        <li data-i18n="hint_prot_chunks"><b>I/O &amp; CPU lissés</b> : blocs optimisés de 1 Mo et priorité réduite (nice +10) pour laisser la priorité aux processus plus gourmands.</li>
                         <li data-i18n="hint_prot_adaptive"><b>Régulation adaptative</b> : baisse dynamique du débit selon le CPU (hors iowait), l'iowait/PSI disque, la charge système et la RAM, avec remontée progressive.</li>
                       </ul>
                     </div>
@@ -1654,7 +1654,7 @@
                         <option value="50" __SELECTED_CPU_50__ data-i18n="opt_cpu_50">50% (Très conservateur)</option>
                         <option value="60" __SELECTED_CPU_60__ data-i18n="opt_cpu_60">60% (Modéré)</option>
                         <option value="65" __SELECTED_CPU_65__ data-i18n="opt_cpu_65">65% (Équilibré)</option>
-                        <option value="70" __SELECTED_CPU_70__ data-i18n="opt_cpu_70">70% (Recommandé N100 / 4 cœurs)</option>
+                        <option value="70" __SELECTED_CPU_70__ data-i18n="opt_cpu_70">70% (Recommandé · 4 cœurs)</option>
                         <option value="75" __SELECTED_CPU_75__ data-i18n="opt_cpu_75">75% (Performant)</option>
                         <option value="80" __SELECTED_CPU_80__ data-i18n="opt_cpu_80">80% (Plein régime)</option>
                         <option value="90" __SELECTED_CPU_90__ data-i18n="opt_cpu_90">90% (Maximum toléré)</option>

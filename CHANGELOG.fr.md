@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.51] - 2026-12-19
+### Modifié
+- **Libellés de protection ressources généralisés (FR/EN)** : suppression des références spécifiques (`Plex`, `Jellyfin`, `Docker`, `N100`) au profit de formulations génériques (processus plus gourmands) et ajustement de `hint_prot_fadvise` pour refléter la libération périodique du cache.
+
 ## [2.19.50] - 2026-12-19
 ### Amélioré
 - **Régulation adaptative CPU / I/O / RAM refondue** : `iowait` séparé du temps inactif dans `/proc/stat`, verrou thread-safe, lecture `/proc/pressure/io` (PSI), `loadavg` et `MemAvailable`, hystérésis asymétrique, plafond dynamique (80 → 2 Mo/s total) et `fdatasync` avant `posix_fadvise`.

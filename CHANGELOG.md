@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.51] - 2026-12-19
+### Changed
+- **Generalized resource protection labels (FR/EN)**: removed specific references (`Plex`, `Jellyfin`, `Docker`, `N100`) in favor of generic wording (more demanding processes) and aligned `hint_prot_fadvise` with periodic cache release.
+
 ## [2.19.50] - 2026-12-19
 ### Improved
 - **Overhauled adaptive CPU / I/O / RAM throttling**: separated `iowait` from idle in `/proc/stat`, added thread lock, `/proc/pressure/io` (PSI), `loadavg` and `MemAvailable` monitoring, asymmetric hysteresis, dynamic cap (80 → 2 MB/s total), and `fdatasync` before `posix_fadvise`.
