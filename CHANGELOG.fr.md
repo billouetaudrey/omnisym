@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.50] - 2026-12-19
+### Amélioré
+- **Régulation adaptative CPU / I/O / RAM refondue** : `iowait` séparé du temps inactif dans `/proc/stat`, verrou thread-safe, lecture `/proc/pressure/io` (PSI), `loadavg` et `MemAvailable`, hystérésis asymétrique, plafond dynamique (80 → 2 Mo/s total) et `fdatasync` avant `posix_fadvise`.
+- **Alignement Mega** : `_throttled_stream_slot()`, `posix_fadvise` et régulateur partagé.
+- **Traductions FR/EN** : clés `opt_cpu_50..90` et `hint_prot_adaptive` dans `i18n.js`.
+
 ## [2.19.49] - 2026-12-15
 ### Amélioré
 - **Traductions FR/EN étendues sur la file, les groupes et les modales d'ajout** : ajout des clés manquantes et liaison `data-i18n` / `t()` sur les groupes de file, sélecteurs de dossiers prédéfinis et messages d'aide.

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.50] - 2026-12-19
+### Improved
+- **Overhauled adaptive CPU / I/O / RAM throttling**: separated `iowait` from idle in `/proc/stat`, added thread lock, `/proc/pressure/io` (PSI), `loadavg` and `MemAvailable` monitoring, asymmetric hysteresis, dynamic cap (80 → 2 MB/s total), and `fdatasync` before `posix_fadvise`.
+- **Mega alignment**: wired `_throttled_stream_slot()`, `posix_fadvise`, and shared pacer.
+- **FR/EN localization**: added `opt_cpu_50..90` and updated `hint_prot_adaptive` in `i18n.js`.
+
 ## [2.19.49] - 2026-12-15
 ### Improved
 - **Extended FR/EN translations on queue groups, presets, and upload modals**: added missing keys and wired `data-i18n` / `t()` on queue groups, preset dropdowns, and helper messages.

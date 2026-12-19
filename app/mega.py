@@ -13,7 +13,7 @@ import httpx
 from app.bencode import sanitize_filename
 from app.config import logger
 from app.state import settings_db
-from app.storage import apply_io_cpu_optimizations, cpu_monitor, get_auto_cpu_threshold
+from app.storage import _configured_cpu_threshold, _throttled_stream_slot, apply_io_cpu_optimizations, cpu_monitor, get_auto_cpu_threshold, pace_transfer_chunk
 
 MEGA_API_URL = "https://g.api.mega.co.nz/cs"
 
@@ -409,13 +409,16 @@ def _stream_and_decrypt_mega_file(
     cpu_threshold = float(cfg_thresh if cfg_thresh > 0 else get_auto_cpu_threshold())
 
     copied = 0
+    bytes_since_evict = 0
+    bytes_since_sync = 0
+    last_pressure = 0.0
     last_callback_time = time.time()
     last_callback_bytes = 0
     t_start = last_callback_time
 
     proc: Optional[subprocess.Popen] = None
     try:
-        with open(tmp_dst, "wb") as fdst:
+        with _throttled_stream_slot(), open(tmp_dst, "wb") as fdst:
             if resource_prot:
                 apply_io_cpu_optimizations(None, fdst.fileno())
             proc = subprocess.Popen(
@@ -435,18 +438,24 @@ def _stream_and_decrypt_mega_file(
                     buf_len = len(chunk)
                     copied += buf_len
 
-                    if speed_limit_bytes > 0:
-                        elapsed_chunk = time.time() - chunk_start
-                        expected_chunk_time = buf_len / speed_limit_bytes
-                        if elapsed_chunk < expected_chunk_time:
-                            time.sleep(expected_chunk_time - elapsed_chunk)
-
                     if resource_prot:
-                        cpu_cur = cpu_monitor.get_cpu_percent()
-                        if cpu_cur >= cpu_threshold:
-                            excess = min(50.0, cpu_cur - cpu_threshold)
-                            adaptive_sleep = 0.005 + (excess / 50.0) * 0.020
-                            time.sleep(adaptive_sleep)
+                        bytes_since_evict += buf_len
+                        if bytes_since_evict >= 4 * 1048576:
+                            bytes_since_sync += bytes_since_evict
+                            if (last_pressure >= 0.25 and bytes_since_sync >= 16 * 1048576) or bytes_since_sync >= 32 * 1048576:
+                                try:
+                                    if hasattr(os, "fdatasync"):
+                                        os.fdatasync(fdst.fileno())
+                                except Exception:
+                                    pass
+                                bytes_since_sync = 0
+                            if hasattr(os, "posix_fadvise"):
+                                try:
+                                    os.posix_fadvise(fdst.fileno(), max(0, copied - bytes_since_evict - 1048576), bytes_since_evict, os.POSIX_FADV_DONTNEED)
+                                except Exception:
+                                    pass
+                            bytes_since_evict = 0
+                    last_pressure = pace_transfer_chunk(buf_len, chunk_start, speed_limit_bytes, resource_prot, _configured_cpu_threshold())
 
                     now = time.time()
                     if progress_callback and (now - last_callback_time >= 0.5):
@@ -459,6 +468,9 @@ def _stream_and_decrypt_mega_file(
 
             proc.stdin.close()
             rc = proc.wait()
+            if resource_prot and hasattr(os, "posix_fadvise"):
+                try: os.posix_fadvise(fdst.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+                except Exception: pass
             if rc != 0:
                 err_txt = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
                 raise RuntimeError(f"Échec déchiffrement Mega (openssl code {rc}) : {err_txt}")

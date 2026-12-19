@@ -48,39 +48,139 @@ async def refresh_rclone_vfs(dir_name: str = "magnets") -> bool:
 
 
 class CPULoadMonitor:
-    """Moniteur léger de charge CPU globale basé sur /proc/stat avec cache pour éviter les I/O inutiles."""
-
     def __init__(self):
-        self._last_total = 0
-        self._last_idle = 0
+        self._lock = threading.Lock()
+        self._last_total = self._last_idle = self._last_iowait = 0.0
+        self._last_psi_s = self._last_psi_f = None
         self._last_check = 0.0
-        self._cached_cpu_pct = 0.0
+        self._cpu = self._iow = self._psi_s = self._psi_f = 0.0
+        self._load1 = 0.0
+        self._mem_avail = 100.0
+        self._smooth_p = self._raw_p = 0.0
+        self._last_log = 0.0
+        self._log_active = False
 
-    def get_cpu_percent(self) -> float:
-        now = time.time()
-        # Ne relit /proc/stat qu'au maximum toutes les 1.0s
-        if now - self._last_check < 1.0 and self._last_total > 0:
-            return self._cached_cpu_pct
+    def _read_psi_io(self, elapsed: float) -> Tuple[float, float]:
+        sp = fp = 0.0
+        try:
+            with open("/proc/pressure/io", "r") as f:
+                lines = f.read().splitlines()
+            for line in lines:
+                ma = re.search(r"avg10=([0-9.]+)", line)
+                mt = re.search(r"total=([0-9]+)", line)
+                avg10 = float(ma.group(1)) if ma else 0.0
+                tot = int(mt.group(1)) if mt else None
+                if line.startswith("some"):
+                    inst = 0.0 if (tot is None or self._last_psi_s is None or elapsed <= 0.1) else min(100.0, max(0, tot - self._last_psi_s) / (elapsed * 1e4))
+                    if tot is not None:
+                        self._last_psi_s = tot
+                    sp = max(avg10, inst)
+                elif line.startswith("full"):
+                    inst = 0.0 if (tot is None or self._last_psi_f is None or elapsed <= 0.1) else min(100.0, max(0, tot - self._last_psi_f) / (elapsed * 1e4))
+                    if tot is not None:
+                        self._last_psi_f = tot
+                    fp = max(avg10, inst)
+        except Exception:
+            pass
+        return sp, fp
 
+    def _read_mem_pct(self) -> float:
+        try:
+            mt = ma = 0.0
+            with open("/proc/meminfo", "r") as f:
+                for line in f:
+                    if line.startswith("MemTotal:"):
+                        mt = float(line.split()[1])
+                    elif line.startswith("MemAvailable:"):
+                        ma = float(line.split()[1])
+                    if mt > 0 and ma > 0:
+                        break
+            return max(0.0, min(100.0, (ma / mt) * 100.0)) if mt > 0 else 100.0
+        except Exception:
+            return 100.0
+
+    def _sample(self, now: float) -> None:
+        el = now - self._last_check if self._last_check > 0.0 else 0.0
+        if el > 10.0:
+            self._smooth_p = self._last_total = 0.0
+            self._last_psi_s = self._last_psi_f = None
+            el = 0.0
         try:
             with open("/proc/stat", "r") as f:
-                line = f.readline()
-            parts = [float(x) for x in line.strip().split()[1:8]]
-            idle = parts[3] + parts[4]  # idle + iowait
-            total = sum(parts)
-
-            if self._last_total > 0:
-                diff_total = total - self._last_total
-                diff_idle = idle - self._last_idle
-                if diff_total > 0:
-                    cpu_pct = max(0.0, min(100.0, (1.0 - (diff_idle / diff_total)) * 100.0))
-                    self._cached_cpu_pct = cpu_pct
-            self._last_total = total
-            self._last_idle = idle
-            self._last_check = now
-            return self._cached_cpu_pct
+                parts = [float(x) for x in f.readline().split()[1:9]]
+            idle_v = parts[3] if len(parts) > 3 else 0.0
+            iow_v = parts[4] if len(parts) > 4 else 0.0
+            tot_v = sum(parts)
+            if self._last_total > 0.0 and tot_v > self._last_total:
+                dt = tot_v - self._last_total
+                di = max(0.0, idle_v - self._last_idle)
+                dw = max(0.0, iow_v - self._last_iowait)
+                self._cpu = max(0.0, min(100.0, (max(0.0, dt - di - dw) / dt) * 100.0))
+                self._iow = max(0.0, min(100.0, (dw / dt) * 100.0))
+            self._last_total, self._last_idle, self._last_iowait = tot_v, idle_v, iow_v
         except Exception:
-            return 0.0
+            pass
+        self._psi_s, self._psi_f = self._read_psi_io(el)
+        try:
+            with open("/proc/loadavg", "r") as f:
+                self._load1 = float(f.read().split()[0])
+        except Exception:
+            pass
+        self._mem_avail = self._read_mem_pct()
+        self._last_check = now
+
+    def get_metrics(self) -> Dict[str, float]:
+        now = time.time()
+        with self._lock:
+            if self._last_check == 0.0 or now - self._last_check >= 0.8:
+                self._sample(now)
+            cores = max(1, os.cpu_count() or 4)
+            return {"cpu_pct": self._cpu, "iowait_pct": self._iow, "psi_some": self._psi_s, "psi_full": self._psi_f, "load1": self._load1, "load_ratio": self._load1 / cores, "cores": float(cores), "mem_avail_pct": self._mem_avail, "raw_pressure": self._raw_p, "pressure": self._smooth_p}
+
+    def get_cpu_percent(self) -> float:
+        return self.get_metrics()["cpu_pct"]
+
+    def get_throttle_pressure(self, cpu_threshold: float = 70.0) -> float:
+        now = time.time()
+        th = max(40.0, min(95.0, float(cpu_threshold or 70.0)))
+        sens = max(0.75, min(1.30, th / 70.0))
+        with self._lock:
+            if self._last_check == 0.0 or now - self._last_check >= 0.8:
+                self._sample(now)
+                cores = max(1, os.cpu_count() or 4)
+                lo = max(30.0, th - 5.0)
+                if self._cpu <= lo:
+                    p_cpu = 0.0
+                elif self._cpu <= th:
+                    p_cpu = 0.25 * ((self._cpu - lo) / max(1.0, th - lo))
+                else:
+                    p_cpu = min(1.0, 0.25 + 0.75 * ((self._cpu - th) / 20.0))
+                p_iow = max(0.0, min(1.0, (self._iow - 12.0 * sens) / (28.0 * sens)))
+                p_ps = max(0.0, min(1.0, (self._psi_s - 8.0 * sens) / (27.0 * sens)))
+                p_pf = max(0.0, min(1.0, (self._psi_f - 4.0 * sens) / (16.0 * sens)))
+                p_ld = max(0.0, min(1.0, ((self._load1 / cores) - 1.0 * sens) / (1.2 * sens)))
+                p_mem = max(0.0, min(1.0, (15.0 - self._mem_avail) / 10.0))
+                rp = max(p_cpu, p_iow, p_ps, p_pf, p_ld, p_mem)
+                self._raw_p = rp
+                if rp >= self._smooth_p:
+                    self._smooth_p = 0.65 * rp + 0.35 * self._smooth_p
+                else:
+                    self._smooth_p = 0.15 * rp + 0.85 * self._smooth_p
+                    if self._smooth_p < 0.04:
+                        self._smooth_p = 0.0
+            return self._smooth_p
+
+    def maybe_log_state(self, pressure: float, total_cap_bps: int, streams: int) -> None:
+        now = time.time()
+        with self._lock:
+            if pressure >= 0.15 and (not self._log_active or now - self._last_log >= 15.0):
+                cores = max(1, os.cpu_count() or 4)
+                cap_mb = total_cap_bps / 1048576.0 if total_cap_bps > 0 else 0.0
+                logger.info(f"[ResourceGuard] ACTIVE | p={pressure:.2f} | cpu={self._cpu:.1f}% | iow={self._iow:.1f}% | psi={self._psi_s:.1f}/{self._psi_f:.1f}% | load={self._load1:.2f}/{cores} | mem={self._mem_avail:.1f}% | cap={cap_mb:.1f} MB/s ({streams} streams)")
+                self._log_active, self._last_log = True, now
+            elif pressure < 0.05 and self._log_active:
+                logger.info(f"[ResourceGuard] RELEASED | cpu={self._cpu:.1f}% | iow={self._iow:.1f}% | psi={self._psi_s:.1f}/{self._psi_f:.1f}% | load={self._load1:.2f}")
+                self._log_active, self._last_log = False, now
 
 
 cpu_monitor = CPULoadMonitor()
@@ -138,6 +238,46 @@ def _throttled_stream_slot():
             _active_throttled_streams = max(0, _active_throttled_streams - 1)
 
 
+def _configured_cpu_threshold() -> float:
+    try:
+        cfg = int(settings_db.get("throttle_cpu_threshold", 0))
+    except (ValueError, TypeError):
+        cfg = 0
+    return float(cfg if cfg > 0 else get_auto_cpu_threshold())
+
+
+def _effective_speed_limit_bytes(default_bytes: int = 0, resource_prot: bool = True, cpu_threshold: float = 70.0) -> Tuple[int, float, int]:
+    manual = max(0, int(default_bytes or 0))
+    try:
+        mb = float(settings_db.get("download_speed_limit", 0))
+        if mb >= 0:
+            manual = int(mb * 1048576)
+    except (ValueError, TypeError):
+        pass
+    with _active_streams_lock:
+        streams = max(1, _active_throttled_streams)
+    pressure, adaptive = 0.0, 0
+    if resource_prot:
+        pressure = cpu_monitor.get_throttle_pressure(cpu_threshold)
+        if pressure >= 0.05:
+            adaptive = int((80 * 1048576) * ((2.0 / 80.0) ** pressure))
+            if manual > 0:
+                adaptive = min(adaptive, max(262144, int(manual * max(0.10, 1.0 - 0.90 * pressure))))
+    eff = min(manual, adaptive) if (manual > 0 and adaptive > 0) else (manual or adaptive)
+    return (max(65536, eff // streams) if eff > 0 else 0), pressure, streams
+
+
+def pace_transfer_chunk(buf_len: int, chunk_start: float, default_limit_bytes: int, resource_prot: bool, cpu_threshold: float) -> float:
+    lim, p, streams = _effective_speed_limit_bytes(default_limit_bytes, resource_prot, cpu_threshold)
+    if resource_prot:
+        cpu_monitor.maybe_log_state(p, lim * streams if lim > 0 else 0, streams)
+    if lim > 0 and buf_len > 0:
+        wait_s = (buf_len / lim) - (time.time() - chunk_start)
+        if wait_s > 0:
+            time.sleep(min(1.0, wait_s))
+    return p
+
+
 def _live_speed_limit_bytes(default_bytes: int = 0) -> int:
     total_limit = max(0, int(default_bytes or 0))
     try:
@@ -176,6 +316,8 @@ def copy_chunked_with_limit(
         cfg_thresh = 0
     cpu_threshold = float(cfg_thresh if cfg_thresh > 0 else get_auto_cpu_threshold())
     bytes_since_evict = 0
+    bytes_since_sync = 0
+    last_pressure = 0.0
     copied = 0
     t_start = time.time()
     t_first_byte: Optional[float] = None
@@ -202,6 +344,15 @@ def copy_chunked_with_limit(
             if resource_prot:
                 bytes_since_evict += buf_len
                 if bytes_since_evict >= 4 * 1024 * 1024:  # Tous les 4 Mo
+                    bytes_since_sync += bytes_since_evict
+                    if (last_pressure >= 0.25 and bytes_since_sync >= 16 * 1048576) or bytes_since_sync >= 32 * 1048576:
+                        try:
+                            fdst.flush()
+                            if hasattr(os, "fdatasync"):
+                                os.fdatasync(fdst.fileno())
+                        except Exception:
+                            pass
+                        bytes_since_sync = 0
                     if hasattr(os, "posix_fadvise"):
                         try:
                             os.posix_fadvise(fdst.fileno(), max(0, copied - bytes_since_evict), bytes_since_evict, os.POSIX_FADV_DONTNEED)
@@ -210,21 +361,7 @@ def copy_chunked_with_limit(
                             pass
                     bytes_since_evict = 0
 
-            # Limitation de vitesse dynamique si active
-            cur_limit = _live_speed_limit_bytes(speed_limit_bytes)
-            if cur_limit > 0:
-                elapsed_chunk = time.time() - chunk_start
-                expected_chunk_time = buf_len / cur_limit
-                if elapsed_chunk < expected_chunk_time:
-                    time.sleep(expected_chunk_time - elapsed_chunk)
-
-            # Régulation adaptative intelligente si la charge CPU de la machine dépasse le seuil (ex: 50%)
-            if resource_prot:
-                cpu_cur = cpu_monitor.get_cpu_percent()
-                if cpu_cur >= cpu_threshold:
-                    excess = min(50.0, cpu_cur - cpu_threshold)
-                    adaptive_sleep = 0.005 + (excess / 50.0) * 0.020
-                    time.sleep(adaptive_sleep)
+            last_pressure = pace_transfer_chunk(buf_len, chunk_start, speed_limit_bytes, resource_prot, _configured_cpu_threshold())
 
             # Notification de progression périodique (toutes les 0.5s)
             now = time.time()
@@ -626,20 +763,7 @@ def download_http_file_chunked(
                             bytes_since_evict = 0
 
                     # Limitation manuelle dynamique de vitesse si active
-                    cur_limit = _live_speed_limit_bytes(speed_limit_bytes)
-                    if cur_limit > 0:
-                        elapsed_chunk = time.time() - chunk_start
-                        expected_chunk_time = buf_len / cur_limit
-                        if elapsed_chunk < expected_chunk_time:
-                            time.sleep(expected_chunk_time - elapsed_chunk)
-
-                    # Régulation adaptative intelligente si la charge CPU de la machine dépasse le seuil (ex: 50%)
-                    if resource_prot:
-                        cpu_cur = cpu_monitor.get_cpu_percent()
-                        if cpu_cur >= cpu_threshold:
-                            excess = min(50.0, cpu_cur - cpu_threshold)
-                            adaptive_sleep = 0.005 + (excess / 50.0) * 0.020
-                            time.sleep(adaptive_sleep)
+                    pace_transfer_chunk(buf_len, chunk_start, speed_limit_bytes, resource_prot, _configured_cpu_threshold())
 
                     now = time.time()
                     if now - stall_check_time >= 30.0:
