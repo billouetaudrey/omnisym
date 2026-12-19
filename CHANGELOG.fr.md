@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.54] - 2026-12-19
+### Corrigé
+- **Libellé `opt_cpu_auto` (FR/EN)** : passage de `data-cpu-cores` et `data-auto-cpu-pct` depuis `index.html` et transmission à `t()` dans `setLanguage()` pour remplacer `{cores}` et `{pct}` au lieu d'afficher les variables brutes.
+
 ## [2.19.53] - 2026-12-19
 ### Corrigé
 - **Cache navigateur CSS/JS** : remplacement des `?v=` figés des 12 assets `/static/` dans `index.html` par `?v=__APP_VERSION__` et ajout de `Cache-Control: no-cache` sur les fichiers `.js`/`.css` servis via `/static/` (revalidation ETag/304).

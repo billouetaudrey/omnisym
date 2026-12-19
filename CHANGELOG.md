@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.54] - 2026-12-19
+### Fixed
+- **`opt_cpu_auto` label (FR/EN)**: passed `data-cpu-cores` and `data-auto-cpu-pct` from `index.html` into `t()` inside `setLanguage()` so `{cores}` and `{pct}` are substituted instead of rendered literally.
+
 ## [2.19.53] - 2026-12-19
 ### Fixed
 - **Browser cache for CSS/JS**: replaced hardcoded `?v=` strings on the 12 `/static/` assets in `index.html` with `?v=__APP_VERSION__` and added `Cache-Control: no-cache` for `.js`/`.css` files served under `/static/` (ETag/304 revalidation).

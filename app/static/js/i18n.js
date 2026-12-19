@@ -1685,6 +1685,12 @@ function setLanguage(lang) {
     if (key === 'lbl_auto_research_dead') {
       const svcs = window.OMNISYM_ARR_SERVICES_STR || (currentLang === 'en' ? 'no configured services' : 'aucun service configuré');
       el.textContent = t(key, { services: svcs });
+    } else if (key === 'opt_cpu_auto') {
+      const cores = el.dataset.cpuCores;
+      const pct = el.dataset.autoCpuPct;
+      if (cores && pct) {
+        el.textContent = t(key, { cores, pct });
+      }
     } else {
       el.textContent = t(key);
     }
