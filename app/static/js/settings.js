@@ -46,6 +46,14 @@ function showSettingsPage(pageId) {
     if (navBtn) navBtn.classList.toggle('active', p === pageId);
   });
 
+  const activeNavBtn = document.getElementById('snav-' + pageId);
+  const settingsSb = activeNavBtn ? activeNavBtn.closest('.settings-sidebar') : null;
+  if (activeNavBtn && settingsSb && settingsSb.scrollWidth > settingsSb.clientWidth + 2) {
+    const br = activeNavBtn.getBoundingClientRect();
+    const sr = settingsSb.getBoundingClientRect();
+    settingsSb.scrollLeft = Math.max(0, settingsSb.scrollLeft + (br.left - sr.left) - (sr.width - br.width) / 2);
+  }
+
   const whEl = document.getElementById('webhook-url-display');
   if (whEl) whEl.textContent = window.location.origin + '/api/scanner/webhook';
 
@@ -64,6 +72,12 @@ function showSettingsPage(pageId) {
   updateArrServicesLabel();
 
   if (pageId === 'system') {
+    if (!window.OMNISYM_DISK_STATUS) {
+      try {
+        const rawDisk = localStorage.getItem('omnisym_disk_status_cache');
+        if (rawDisk) window.OMNISYM_DISK_STATUS = JSON.parse(rawDisk);
+      } catch (e) {}
+    }
     if (window.OMNISYM_DISK_STATUS) {
       renderSystemDiskSpace(window.OMNISYM_DISK_STATUS);
     }
@@ -412,6 +426,8 @@ function renderSystemDiskSpace(diskData, useInputThreshold = true) {
   if (!container) return;
 
   if (!diskData || !Array.isArray(diskData.volumes) || diskData.volumes.length === 0) {
+    container.style.minHeight = '';
+    try { localStorage.removeItem('omnisym_disk_vols_cache'); } catch (e) {}
     container.innerHTML = `<div style="color:var(--text-muted);font-size:12px;">${esc(currentLang === 'en' ? 'No writable storage volume detected.' : 'Aucun volume de stockage détecté.')}</div>`;
     if (alertBox) alertBox.style.display = 'none';
     return;
@@ -459,6 +475,22 @@ function renderSystemDiskSpace(diskData, useInputThreshold = true) {
       </div>
     `;
   }).join('');
+  container.style.minHeight = '';
+  try {
+    let prevH = 0;
+    const rawPrev = localStorage.getItem('omnisym_disk_vols_cache');
+    if (rawPrev) {
+      const parsedPrev = JSON.parse(rawPrev);
+      if (parsedPrev && Number(parsedPrev.h) > 0) prevH = Number(parsedPrev.h);
+    }
+    const curH = container.offsetHeight || 0;
+    localStorage.setItem('omnisym_disk_vols_cache', JSON.stringify({
+      lang: currentLang,
+      html: container.innerHTML,
+      h: curH > 0 ? curH : prevH,
+    }));
+    localStorage.setItem('omnisym_disk_status_cache', JSON.stringify(diskData));
+  } catch (e) {}
 
   if (alertBox) {
     if (lowVols.length > 0) {
@@ -492,6 +524,7 @@ async function fetchSystemDiskSpace(forceRefresh = false) {
     const res = await fetch('/api/system/disk', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
+      window.OMNISYM_DISK_STATUS = data;
       updateDiskAlertBanner(data);
       renderSystemDiskSpace(data, true);
     }

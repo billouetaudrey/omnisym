@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.57] - 2026-12-19
+### Fixed
+- **Reload & navigation flicker / layout shifts**:
+  - **Settings**: removed the `fadeIn` (`opacity: 0`) animation on `.settings-page`, synced `.active` and horizontal scroll centering on `.settings-sidebar` before first paint (plus on `showTab('settings')` / `showSettingsPage()`), and cached disk space cards locally (`omnisym_disk_vols_cache`, `omnisym_disk_status_cache`).
+  - **Queue**: restored sort selection (`queue-sort-select`), smart bulk button (`#bulk-smart-ctrl`, when nothing is selected), average speed bar (`#last-download-stat-bar`, keeping the file name hidden), and active `#main-tabs` button before first paint.
+  - **HTML cleanup**: removed the obsolete duplicate `#last-download-stat-bar` block in `index.html`.
+
 ## [2.19.56] - 2026-12-19
 ### Fixed
 - **Home tab flash on reload**: added a synchronous `<head>` boot script and CSS rules (`data-init-tab` / `data-init-setpage`) to display the active tab and settings sub-page on first paint before `DOMContentLoaded`.

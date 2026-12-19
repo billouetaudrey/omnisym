@@ -76,6 +76,17 @@ function showTab(tab) {
     loadScannerData();
     checkScannerStatusOnLoad();
   }
+  if (tab === 'settings') {
+    requestAnimationFrame(() => {
+      const activeNav = document.querySelector('.settings-sidebar .settings-nav-item.active');
+      const sb = activeNav ? activeNav.closest('.settings-sidebar') : null;
+      if (activeNav && sb && sb.scrollWidth > sb.clientWidth + 2) {
+        const br = activeNav.getBoundingClientRect();
+        const sr = sb.getBoundingClientRect();
+        sb.scrollLeft = Math.max(0, sb.scrollLeft + (br.left - sr.left) - (sr.width - br.width) / 2);
+      }
+    });
+  }
 }
 
 function goHome() {
@@ -997,6 +1008,16 @@ function updateSmartBulkButton(selected, allItems) {
       ? `▶️ ${t('btn_resume') || 'Démarrer'} (${selected.length})`
       : '▶️ Tout démarrer';
   }
+  if (!hasSel && btn.className) {
+    try {
+      localStorage.setItem('omnisym_bulk_smart_cache', JSON.stringify({
+        lang: typeof currentLang !== 'undefined' ? currentLang : 'fr',
+        cls: btn.className,
+        action: btn.dataset.smartAction || '',
+        text: btn.textContent || '',
+      }));
+    } catch (e) {}
+  }
 }
 
 function triggerSmartBulkAction() {
@@ -1509,8 +1530,23 @@ async function refreshQueue() {
             if (speedEl) speedEl.textContent = '--';
           }
           updateLastDlDisplay();
+          try {
+            localStorage.setItem('omnisym_last_dl_bar_cache', JSON.stringify({
+              lang: typeof currentLang !== 'undefined' ? currentLang : 'fr',
+              visible: true,
+              justify: hasGlobal ? 'space-between' : 'flex-end',
+              gShow: hasGlobal,
+              gLabel: (hasGlobal && gLblEl) ? gLblEl.textContent : '',
+              gSpeed: (hasGlobal && gSpdEl) ? gSpdEl.textContent : '',
+              lLabel: lLblEl ? lLblEl.textContent : '',
+              lSpeed: hasLast ? formatSpeed(lastStat.avg_speed) : '--',
+            }));
+          } catch (e) {}
         } else {
           statBar.style.display = 'none';
+          try {
+            localStorage.setItem('omnisym_last_dl_bar_cache', JSON.stringify({ visible: false }));
+          } catch (e) {}
         }
       }
     }

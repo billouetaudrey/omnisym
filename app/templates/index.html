@@ -213,6 +213,10 @@ html[data-init-setpage="security"] #setpage-security,
 html[data-init-setpage="appearance"] #setpage-appearance,
 html[data-init-setpage="notifications"] #setpage-notifications,
 html[data-init-setpage="system"] #setpage-system { display: block !important; }
+html[data-init-tab] .tab-btn,
+html[data-init-setpage] .settings-nav-item { transition: none !important; }
+html[data-init-setpage] .settings-page { animation: none !important; }
+html[data-init-setpage] #snav-alldebrid { background: transparent !important; color: var(--text-muted) !important; border: 0 !important; border-radius: 6px !important; }
 </style>
 <script>
 (function () {
@@ -291,6 +295,7 @@ html[data-init-setpage="system"] #setpage-system { display: block !important; }
         <div class="tabs-separator" role="separator"></div>
         <button id="btn-settings" class="tab-btn" onclick="showTab('settings')"><span class="tab-icon">⚙️</span> <span class="tab-label" data-i18n="tab_settings">Paramètres</span></button>
       </nav>
+      <script>(function(){try{var t=document.documentElement.getAttribute('data-init-tab');if(!t)return;document.querySelectorAll('#main-tabs .tab-btn.active').forEach(function(b){b.classList.remove('active');});var el=document.getElementById('btn-'+t);if(el)el.classList.add('active');}catch(e){}})();</script>
 
       <div class="header-utils">
         <!-- Bouton Thème (Clair / Nuit) -->
@@ -324,6 +329,7 @@ html[data-init-setpage="system"] #setpage-system { display: block !important; }
         <button type="button" id="btn-open-upload" class="btn-main" onclick="openUploadModal('magnet')" style="display:inline-flex;align-items:center;gap:6px;" title="Ajouter un magnet, fichier .torrent ou lien DDL" data-i18n-title="tip_add_queue_item"><span>➕</span> <span data-i18n="btn_add_queue_item">Ajouter (Magnet / Torrent / DDL)</span></button>
         <span id="sel-count" data-i18n="q_selected_zero" style="color:#8b949e;font-size:13px;margin-right:4px;">0 sélectionné(s)</span>
         <button type="button" id="bulk-smart-ctrl" class="btn-warn" data-smart-action="pause" onclick="triggerSmartBulkAction()" title="Action rapide selon l'état (Pauser / Démarrer / Relancer)" data-i18n-title="tip_smart_bulk" data-i18n="btn_pause_all">⏸️ Tout pauser</button>
+        <script>(function(){try{var r=localStorage.getItem('omnisym_bulk_smart_cache');if(!r)return;var c=JSON.parse(r);var l=document.documentElement.lang||'fr';if(!c||c.lang!==l||!c.cls||!c.text)return;var b=document.getElementById('bulk-smart-ctrl');if(!b)return;b.removeAttribute('data-i18n');b.className=c.cls;if(c.action)b.dataset.smartAction=c.action;b.textContent=c.text;}catch(e){}})();</script>
         <button id="bulk-stop" class="btn-warn" onclick="batchSelected('stop')" data-i18n="btn_stop_all">⏹️ Tout stopper</button>
         <button id="bulk-mode" class="btn-sec" disabled onclick="openChangeModeSelected()" data-i18n="btn_change_mode">⇄ Changer type</button>
         <button id="bulk-copy" class="btn-sec" disabled onclick="copySelectedLinks(this)" data-i18n="btn_copy_links">📋 Copier liens</button>
@@ -386,25 +392,7 @@ html[data-init-setpage="system"] #setpage-system { display: block !important; }
         </span>
       </div>
     </div>
-
-    <!-- Résumé discret du dernier téléchargement terminé (masqué si transfert actif) -->
-    <div id="last-download-stat-bar" class="last-dl-subtle-bar" style="display:none;margin-bottom:10px;padding:5px 12px;background:transparent;border:1px solid var(--border-muted);border-radius:6px;font-size:11.5px;color:var(--text-muted);opacity:0.82;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-      <div style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;">
-        <span style="font-weight:600;">⚡ <span data-i18n="lbl_last_download">Dernier téléchargement :</span></span>
-        <span id="last-dl-toggle-btn" onclick="toggleLastDlName()" style="cursor:pointer;padding:1px 6px;background:var(--bg-card);border:1px dashed var(--border-muted);border-radius:4px;color:var(--text-muted);font-size:10.5px;user-select:none;display:inline-flex;align-items:center;gap:4px;" title="Cliquer pour afficher / masquer le nom" data-i18n-title="tip_toggle_name">
-          <span id="last-dl-toggle-icon">👁️</span>
-          <span id="last-dl-toggle-text" data-i18n="lbl_show_last_dl">Afficher le nom</span>
-        </span>
-        <span id="last-dl-info-revealed" style="display:none;align-items:center;gap:6px;">
-          <span id="last-dl-name" style="font-weight:600;color:var(--text-main);"></span>
-          <span id="last-dl-details" style="color:var(--text-muted);"></span>
-        </span>
-      </div>
-      <div>
-        <span style="margin-right:4px;" data-i18n="lbl_avg_speed">Vitesse moyenne :</span>
-        <span style="font-weight:600;color:var(--text-muted);font-size:11.5px;" id="last-dl-speed"></span>
-      </div>
-    </div>
+    <script>(function(){try{var r=localStorage.getItem('omnisym_last_dl_bar_cache');if(!r)return;var c=JSON.parse(r);var l=document.documentElement.lang||'fr';if(!c||!c.visible||c.lang!==l)return;var bar=document.getElementById('last-download-stat-bar');if(!bar)return;bar.style.display='flex';bar.style.justifyContent=c.justify||'flex-end';var gg=document.getElementById('global-dl-stat-group');if(gg)gg.style.display=c.gShow?'inline-flex':'none';var gl=document.getElementById('global-dl-avg-label');var gs=document.getElementById('global-dl-avg-speed');if(c.gShow&&gl&&c.gLabel){gl.removeAttribute('data-i18n');gl.textContent=c.gLabel;}if(c.gShow&&gs&&c.gSpeed)gs.textContent=c.gSpeed;var ll=document.getElementById('last-dl-avg-label');if(ll&&c.lLabel)ll.textContent=c.lLabel;var ls=document.getElementById('last-dl-speed');if(ls&&c.lSpeed)ls.textContent=c.lSpeed;}catch(e){}})();</script>
 
     <!-- Barre de Filtres & Regroupement Pliable/Dépliable & Tri & Recherche -->
     <div class="queue-controls-bar">
@@ -447,6 +435,7 @@ html[data-init-setpage="system"] #setpage-system { display: block !important; }
             <option value="category_asc" data-i18n="opt_sort_cat_asc">📁 Catégorie (A &rarr; Z)</option>
             <option value="category_desc" data-i18n="opt_sort_cat_desc">📁 Catégorie (Z &rarr; A)</option>
           </select>
+          <script>(function(){try{var f=localStorage.getItem('omnisym_queue_sort_field');var o=localStorage.getItem('omnisym_queue_sort_order');var s=document.getElementById('queue-sort-select');if(s&&f&&o){var v=f+'_'+o;if(s.querySelector('option[value="'+v+'"]'))s.value=v;}}catch(e){}})();</script>
         </div>
       </div>
 
@@ -989,6 +978,7 @@ html[data-init-setpage="system"] #setpage-system { display: block !important; }
           <span data-i18n="nav_system">Performances &amp; Système</span>
         </button>
       </aside>
+      <script>(function(){try{var sp=document.documentElement.getAttribute('data-init-setpage');if(!sp)return;var sb=document.querySelector('.settings-sidebar');if(!sb)return;sb.querySelectorAll('.settings-nav-item.active').forEach(function(el){el.classList.remove('active');});var btn=document.getElementById('snav-'+sp);if(btn){btn.classList.add('active');if(sb.scrollWidth>sb.clientWidth+2){var br=btn.getBoundingClientRect();var sr=sb.getBoundingClientRect();sb.scrollLeft=Math.max(0,sb.scrollLeft+(br.left-sr.left)-(sr.width-br.width)/2);}}}catch(e){}})();</script>
 
       <!-- Contenu de la sous-page active -->
       <main class="settings-content">
@@ -1657,6 +1647,7 @@ html[data-init-setpage="system"] #setpage-system { display: block !important; }
                 <div id="sys-disk-volumes" class="disk-vol-grid">
                   <div style="color:var(--text-muted);font-size:12px;padding:10px;" data-i18n="msg_loading_disk">Analyse de l'espace disque...</div>
                 </div>
+                <script>(function(){try{var r=localStorage.getItem('omnisym_disk_vols_cache');if(!r)return;var c=JSON.parse(r);var el=document.getElementById('sys-disk-volumes');if(!el||!c)return;var l=document.documentElement.lang||'fr';if(c.lang===l&&c.html){el.innerHTML=c.html;}else if(c.h>0){el.style.minHeight=c.h+'px';}}catch(e){}})();</script>
 
                 <div class="grid" style="margin-top:12px;">
                   <div class="field">

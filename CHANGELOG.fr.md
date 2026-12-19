@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.57] - 2026-12-19
+### Corrigé
+- **Clignotements & sauts visuels au rafraîchissement / navigation** :
+  - **Paramètres** : suppression de l'animation `fadeIn` (`opacity: 0`) sur `.settings-page`, bascule synchrone de `.active` et centrage horizontal de `.settings-sidebar` (aussi à l'ouverture via `showTab('settings')` / `showSettingsPage()`), et mise en cache locale des cartes d'espace disque (`omnisym_disk_vols_cache`, `omnisym_disk_status_cache`).
+  - **File d'attente** : restauration synchrone du tri (`queue-sort-select`), du bouton intelligent (`#bulk-smart-ctrl`, hors sélection), de la barre de moyennes (`#last-download-stat-bar`, sans révéler le nom) et de l'onglet actif dans `#main-tabs`.
+  - **Nettoyage HTML** : suppression du doublon obsolète `#last-download-stat-bar` dans `index.html`.
+
 ## [2.19.56] - 2026-12-19
 ### Corrigé
 - **Flash de l'onglet Accueil au rafraîchissement** : ajout d'un script et d'un style de pré-rendu dans `<head>` (`data-init-tab` / `data-init-setpage`) pour afficher directement l'onglet et la sous-page Paramètres actifs dès le premier affichage, avant `DOMContentLoaded`.

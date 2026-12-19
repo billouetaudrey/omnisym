@@ -836,7 +836,7 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
 }
 
 .settings-page {
-  animation: fadeIn 0.2s ease-in-out;
+  animation: none;
 }
 
 @keyframes fadeIn {
