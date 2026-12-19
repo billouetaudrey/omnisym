@@ -12,10 +12,29 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const urlParams = new URLSearchParams(window.location.search);
+  const validTabs = ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'];
   const requestedTab = (urlParams.get('tab') || '').trim().toLowerCase();
-  if (requestedTab && ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'].includes(requestedTab) && !urlParams.has('saved')) {
-    showTab(requestedTab);
+  const hashTab = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+  let savedTab = '';
+  try { savedTab = (sessionStorage.getItem('pyrdt_active_tab') || '').trim().toLowerCase(); } catch (e) {}
+  if (!urlParams.has('saved')) {
+    if (requestedTab && validTabs.includes(requestedTab)) {
+      showTab(requestedTab);
+    } else if (!urlParams.has('shared') && !urlParams.has('magnet')) {
+      const initialTab = validTabs.includes(hashTab) ? hashTab : (validTabs.includes(savedTab) ? savedTab : '');
+      if (initialTab && initialTab !== 'queue') {
+        showTab(initialTab);
+      } else if (hashTab === 'queue') {
+        showTab('queue');
+      }
+    }
   }
+  window.addEventListener('hashchange', () => {
+    const h = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (validTabs.includes(h) && (typeof currentTab === 'undefined' || h !== currentTab)) {
+      showTab(h);
+    }
+  });
   const activeSubPage = sessionStorage.getItem('pyrdt_settings_page') || 'alldebrid';
   showSettingsPage(activeSubPage);
 
@@ -30,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (urlParams.has('saved')) {
     showTab('settings');
     try {
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
     } catch (e) {}
 
     const alertEl = document.querySelector('.alert');
@@ -59,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => banner.remove(), 600);
     }, 4500);
     try {
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
     } catch (e) {}
   }
 
@@ -75,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(r => r.json())
         .then(() => {
           refreshQueue();
-          try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+          try { window.history.replaceState({}, document.title, window.location.pathname + window.location.hash); } catch (e) {}
         })
         .catch(err => console.error('Erreur auto-ajout magnet:', err));
     }
@@ -86,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     openOnboarding(false);
     if (urlParams.has('onboarding')) {
       try {
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
       } catch (e) {}
     }
   }

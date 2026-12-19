@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.55] - 2026-12-19
+### Corrigé
+- **Persistance de l'onglet au rafraîchissement** : synchronisation de l'onglet actif avec `#hash` dans l'URL (via `replaceState`) et `sessionStorage` (`pyrdt_active_tab`) pour conserver la page courante (ainsi que la sous-page des paramètres) après `F5`/rechargement, et supporter les liens directs (`#settings`, `#scanner`, etc.).
+
 ## [2.19.54] - 2026-12-19
 ### Corrigé
 - **Libellé `opt_cpu_auto` (FR/EN)** : passage de `data-cpu-cores` et `data-auto-cpu-pct` depuis `index.html` et transmission à `t()` dans `setLanguage()` pour remplacer `{cores}` et `{pct}` au lieu d'afficher les variables brutes.

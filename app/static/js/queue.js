@@ -52,9 +52,18 @@ function showTab(tab) {
   const btnSettings = document.getElementById('btn-settings');
   if (btnSettings) btnSettings.classList.toggle('active', tab === 'settings');
 
-  if (window.location.search) {
+  const validTabs = ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'];
+  if (validTabs.includes(tab)) {
+    try { sessionStorage.setItem('pyrdt_active_tab', tab); } catch (e) {}
+    const targetHash = tab === 'queue' ? '' : '#' + tab;
+    if (window.location.search || window.location.hash !== targetHash) {
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname + targetHash);
+      } catch (e) {}
+    }
+  } else if (window.location.search) {
     try {
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
     } catch (e) {}
   }
 

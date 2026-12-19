@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.55] - 2026-12-19
+### Fixed
+- **Tab persistence on page reload**: synced the active tab with the URL `#hash` (via `replaceState`) and `sessionStorage` (`pyrdt_active_tab`) so refreshing keeps the current view (along with the active settings sub-page) and enables direct links (`#settings`, `#scanner`, etc.).
+
 ## [2.19.54] - 2026-12-19
 ### Fixed
 - **`opt_cpu_auto` label (FR/EN)**: passed `data-cpu-cores` and `data-auto-cpu-pct` from `index.html` into `t()` inside `setLanguage()` so `{cores}` and `{pct}` are substituted instead of rendered literally.
