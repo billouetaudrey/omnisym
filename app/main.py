@@ -176,7 +176,15 @@ app.include_router(speedtest.router)
 app.include_router(wanted.router)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+class _RevalidatingStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        if resp.status_code in (200, 304) and path.lower().endswith((".js", ".css")):
+            resp.headers.setdefault("Cache-Control", "no-cache")
+        return resp
+
+
+app.mount("/static", _RevalidatingStaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.api_route("/manifest.json", methods=["GET", "HEAD"], include_in_schema=False)

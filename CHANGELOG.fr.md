@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.53] - 2026-12-19
+### Corrigé
+- **Cache navigateur CSS/JS** : remplacement des `?v=` figés des 12 assets `/static/` dans `index.html` par `?v=__APP_VERSION__` et ajout de `Cache-Control: no-cache` sur les fichiers `.js`/`.css` servis via `/static/` (revalidation ETag/304).
+
 ## [2.19.52] - 2026-12-19
 ### Corrigé
 - **Affichage `hint_prot_adaptive`** : suppression des balises `<b>` brutes dans `i18n.js` (`data-i18n` injecté via `textContent`).

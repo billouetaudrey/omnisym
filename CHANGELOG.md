@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.53] - 2026-12-19
+### Fixed
+- **Browser cache for CSS/JS**: replaced hardcoded `?v=` strings on the 12 `/static/` assets in `index.html` with `?v=__APP_VERSION__` and added `Cache-Control: no-cache` for `.js`/`.css` files served under `/static/` (ETag/304 revalidation).
+
 ## [2.19.52] - 2026-12-19
 ### Fixed
 - **`hint_prot_adaptive` rendering**: removed literal `<b>` tags from `i18n.js` (`data-i18n` is applied via `textContent`).
