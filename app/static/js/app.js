@@ -64,6 +64,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  document.documentElement.removeAttribute('data-init-tab');
+  document.documentElement.removeAttribute('data-init-setpage');
+
   // Notification d'élément reçu via le partage Android PWA
   if (urlParams.has('shared')) {
     const itemName = urlParams.get('name') || '';

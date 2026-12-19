@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.56] - 2026-12-19
+### Fixed
+- **Home tab flash on reload**: added a synchronous `<head>` boot script and CSS rules (`data-init-tab` / `data-init-setpage`) to display the active tab and settings sub-page on first paint before `DOMContentLoaded`.
+
 ## [2.19.55] - 2026-12-19
 ### Fixed
 - **Tab persistence on page reload**: synced the active tab with the URL `#hash` (via `replaceState`) and `sessionStorage` (`pyrdt_active_tab`) so refreshing keeps the current view (along with the active settings sub-page) and enables direct links (`#settings`, `#scanner`, etc.).

@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.56] - 2026-12-19
+### Corrigé
+- **Flash de l'onglet Accueil au rafraîchissement** : ajout d'un script et d'un style de pré-rendu dans `<head>` (`data-init-tab` / `data-init-setpage`) pour afficher directement l'onglet et la sous-page Paramètres actifs dès le premier affichage, avant `DOMContentLoaded`.
+
 ## [2.19.55] - 2026-12-19
 ### Corrigé
 - **Persistance de l'onglet au rafraîchissement** : synchronisation de l'onglet actif avec `#hash` dans l'URL (via `replaceState`) et `sessionStorage` (`pyrdt_active_tab`) pour conserver la page courante (ainsi que la sous-page des paramètres) après `F5`/rechargement, et supporter les liens directs (`#settings`, `#scanner`, etc.).

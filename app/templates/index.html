@@ -196,6 +196,51 @@
   }
 }
 </style>
+<style id="init-tab-guard">
+html[data-init-tab] #tab-queue { display: none !important; }
+html[data-init-tab="ddl"] #tab-ddl,
+html[data-init-tab="finder"] #tab-finder,
+html[data-init-tab="wanted"] #tab-wanted,
+html[data-init-tab="scanner"] #tab-scanner,
+html[data-init-tab="settings"] #tab-settings { display: block !important; }
+html[data-init-setpage] #setpage-alldebrid { display: none !important; }
+html[data-init-setpage="storage"] #setpage-storage,
+html[data-init-setpage="services"] #setpage-services,
+html[data-init-setpage="finder"] #setpage-finder,
+html[data-init-setpage="scanner"] #setpage-scanner,
+html[data-init-setpage="automation"] #setpage-automation,
+html[data-init-setpage="security"] #setpage-security,
+html[data-init-setpage="appearance"] #setpage-appearance,
+html[data-init-setpage="notifications"] #setpage-notifications,
+html[data-init-setpage="system"] #setpage-system { display: block !important; }
+</style>
+<script>
+(function () {
+  try {
+    var tabs = ['queue', 'ddl', 'finder', 'wanted', 'scanner', 'settings'];
+    var pages = ['alldebrid', 'storage', 'services', 'finder', 'scanner', 'automation', 'security', 'appearance', 'notifications', 'system'];
+    var p = new URLSearchParams(window.location.search);
+    var h = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    var q = (p.get('tab') || '').trim().toLowerCase();
+    var s = '';
+    try { s = (sessionStorage.getItem('pyrdt_active_tab') || '').trim().toLowerCase(); } catch (e) {}
+    var t = '';
+    if (p.has('saved')) {
+      t = 'settings';
+    } else if (tabs.indexOf(q) !== -1) {
+      t = q;
+    } else if (!p.has('shared') && !p.has('magnet')) {
+      t = tabs.indexOf(h) !== -1 ? h : (tabs.indexOf(s) !== -1 ? s : '');
+    }
+    if (t && t !== 'queue') document.documentElement.setAttribute('data-init-tab', t);
+    var sp = '';
+    try { sp = (sessionStorage.getItem('pyrdt_settings_page') || '').trim().toLowerCase(); } catch (e) {}
+    if (sp && sp !== 'alldebrid' && pages.indexOf(sp) !== -1) {
+      document.documentElement.setAttribute('data-init-setpage', sp);
+    }
+  } catch (e) {}
+})();
+</script>
 </head>
 <body data-onboarding-auto="__ONBOARDING_AUTO_OPEN__">
 <div class="wrap" id="app-wrap">
