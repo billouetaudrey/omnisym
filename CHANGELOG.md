@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.52] - 2026-12-19
+### Fixed
+- **`hint_prot_adaptive` rendering**: removed literal `<b>` tags from `i18n.js` (`data-i18n` is applied via `textContent`).
+
 ## [2.19.51] - 2026-12-19
 ### Changed
 - **Generalized resource protection labels (FR/EN)**: removed specific references (`Plex`, `Jellyfin`, `Docker`, `N100`) in favor of generic wording (more demanding processes) and aligned `hint_prot_fadvise` with periodic cache release.

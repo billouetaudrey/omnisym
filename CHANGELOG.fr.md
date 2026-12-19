@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.52] - 2026-12-19
+### Corrigé
+- **Affichage `hint_prot_adaptive`** : suppression des balises `<b>` brutes dans `i18n.js` (`data-i18n` injecté via `textContent`).
+
 ## [2.19.51] - 2026-12-19
 ### Modifié
 - **Libellés de protection ressources généralisés (FR/EN)** : suppression des références spécifiques (`Plex`, `Jellyfin`, `Docker`, `N100`) au profit de formulations génériques (processus plus gourmands) et ajustement de `hint_prot_fadvise` pour refléter la libération périodique du cache.
