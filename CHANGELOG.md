@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.59] - 2026-12-20
+### Fixed
+- **Mobile queue (`app/static/css/style.css`)**: added `flex-wrap: wrap`, `gap: 6px`, `flex: 1 1 auto`, and `justify-content: center` to `#queue-table tbody td.col-actions` (≤ 820 px) so the **Delete** button no longer overflows when **Search** is shown.
+
 ## [2.19.58] - 2026-12-20
 ### Fixed
 - **DDL downloads (`app/storage.py`)**: fixed `NameError: name 'cur_limit' is not defined` occurring after 30 s since the adaptive throttling refactor (`v2.19.50`). `cur_limit` is now recomputed via `_live_speed_limit_bytes(speed_limit_bytes)` inside the stall check.

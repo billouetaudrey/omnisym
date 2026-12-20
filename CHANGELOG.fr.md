@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.59] - 2026-12-20
+### Corrigé
+- **File d'attente mobile (`app/static/css/style.css`)** : ajout de `flex-wrap: wrap`, `gap: 6px`, `flex: 1 1 auto` et `justify-content: center` sur `#queue-table tbody td.col-actions` (≤ 820 px) pour éviter le débordement du bouton **Supprimer** lorsque **Rechercher** est affiché.
+
 ## [2.19.58] - 2026-12-20
 ### Corrigé
 - **Téléchargements DDL (`app/storage.py`)** : correction du `NameError: name 'cur_limit' is not defined` survenant après 30 s depuis le refactor de régulation adaptative (`v2.19.50`). `cur_limit` est désormais recalculé via `_live_speed_limit_bytes(speed_limit_bytes)` dans le contrôle anti-blocage.

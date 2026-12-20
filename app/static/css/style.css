@@ -1268,8 +1268,8 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   #queue-table tbody td.col-speed { order: 4; margin-left: auto; display: flex; align-items: center; }
   #queue-table tbody td.col-name { order: 5; width: 100%; font-weight: 600; font-size: 14px; margin-top: 4px; word-break: break-word; overflow-wrap: anywhere; }
   #queue-table tbody td.col-status { order: 6; width: 100%; }
-  #queue-table tbody td.col-actions { order: 7; width: 100%; display: flex; gap: 8px; margin-top: 8px; }
-  #queue-table tbody td.col-actions button { flex: 1; padding: 9px 6px; text-align: center; }
+  #queue-table tbody td.col-actions { order: 7; width: 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; box-sizing: border-box; }
+  #queue-table tbody td.col-actions button { flex: 1 1 auto; min-width: 0; max-width: 100%; padding: 9px 6px; text-align: center; justify-content: center; box-sizing: border-box; }
 
   /* Scanner Responsive */
   .scanner-header-bar { flex-direction: column; align-items: stretch; gap: 10px; }
