@@ -9,6 +9,11 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.62] - 2026-12-20
+### Corrigé
+- **`ResourceGuard` (`app/storage.py`)** : utilisation d'`avg10` uniquement pour le PSI I/O (fin des faux déclenchements sur micro-pics de 0,8 s), relèvement des seuils (`iowait` 18–50 %, `psi_some` 20–55 %, `psi_full` 12–40 %) et adoucissement de la courbe de bridage (`pressure ** 1.4`).
+- **Telegram `429` (`app/notifications.py`)** : respect du délai `parameters.retry_after` par `chat_id` lors des éditions de message (`editMessageText`) pour éviter la boucle de tentatives.
+
 ## [2.19.61] - 2026-12-20
 ### Ajouté
 - **Indicateur de limitation de vitesse sous OmniSym** : ajout d'un badge discret sous le statut de l'en-tête (`#header-speed-limit-badge`) affichant la limite manuelle active (`🐢 Limité`) ou la régulation adaptative `ResourceGuard` en cours (`🛡️ Régulé` / `Limité`), exposé via `speed_limit_status` dans `/api/ui/queue` (masqué automatiquement sans limitation, restauré sans flash au rechargement).

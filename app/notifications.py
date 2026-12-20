@@ -167,6 +167,13 @@ class TelegramNotifier:
         if not enabled or not bot_token or not chat_id or not message_id:
             return False
 
+        retry_map = getattr(self, "_edit_retry_until", None)
+        if retry_map is None:
+            retry_map = {}
+            self._edit_retry_until = retry_map
+        if time.monotonic() < retry_map.get(chat_id, 0.0):
+            return False
+
         url = f"https://api.telegram.org/bot{bot_token}/editMessageText"
         payload: Dict[str, Any] = {
             "chat_id": chat_id,
@@ -190,6 +197,15 @@ class TelegramNotifier:
                 resp2 = await client.post(url, json=payload)
                 if resp2.status_code == 200 or "message is not modified" in resp2.text:
                     return True
+            if resp.status_code == 429:
+                retry_after = 15
+                try:
+                    retry_after = max(1, int(resp.json().get("parameters", {}).get("retry_after", 15)))
+                except Exception:
+                    pass
+                retry_map[chat_id] = max(retry_map.get(chat_id, 0.0), time.monotonic() + retry_after + 1.0)
+                logger.warning(f"Telegram 429 sur chat {chat_id} : pause des éditions pendant {retry_after}s (msg {message_id})")
+                return False
             logger.warning(f"Échec édition message Telegram {message_id} (status {resp.status_code}): {resp.text}")
             return False
         except Exception as e:

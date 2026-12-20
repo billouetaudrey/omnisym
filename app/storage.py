@@ -71,15 +71,13 @@ class CPULoadMonitor:
                 avg10 = float(ma.group(1)) if ma else 0.0
                 tot = int(mt.group(1)) if mt else None
                 if line.startswith("some"):
-                    inst = 0.0 if (tot is None or self._last_psi_s is None or elapsed <= 0.1) else min(100.0, max(0, tot - self._last_psi_s) / (elapsed * 1e4))
                     if tot is not None:
                         self._last_psi_s = tot
-                    sp = max(avg10, inst)
+                    sp = avg10
                 elif line.startswith("full"):
-                    inst = 0.0 if (tot is None or self._last_psi_f is None or elapsed <= 0.1) else min(100.0, max(0, tot - self._last_psi_f) / (elapsed * 1e4))
                     if tot is not None:
                         self._last_psi_f = tot
-                    fp = max(avg10, inst)
+                    fp = avg10
         except Exception:
             pass
         return sp, fp
@@ -155,9 +153,9 @@ class CPULoadMonitor:
                     p_cpu = 0.25 * ((self._cpu - lo) / max(1.0, th - lo))
                 else:
                     p_cpu = min(1.0, 0.25 + 0.75 * ((self._cpu - th) / 20.0))
-                p_iow = max(0.0, min(1.0, (self._iow - 12.0 * sens) / (28.0 * sens)))
-                p_ps = max(0.0, min(1.0, (self._psi_s - 8.0 * sens) / (27.0 * sens)))
-                p_pf = max(0.0, min(1.0, (self._psi_f - 4.0 * sens) / (16.0 * sens)))
+                p_iow = max(0.0, min(1.0, (self._iow - 18.0 * sens) / (32.0 * sens)))
+                p_ps = max(0.0, min(1.0, (self._psi_s - 20.0 * sens) / (35.0 * sens)))
+                p_pf = max(0.0, min(1.0, (self._psi_f - 12.0 * sens) / (28.0 * sens)))
                 p_ld = max(0.0, min(1.0, ((self._load1 / cores) - 1.0 * sens) / (1.2 * sens)))
                 p_mem = max(0.0, min(1.0, (15.0 - self._mem_avail) / 10.0))
                 rp = max(p_cpu, p_iow, p_ps, p_pf, p_ld, p_mem)
@@ -260,7 +258,7 @@ def _effective_speed_limit_bytes(default_bytes: int = 0, resource_prot: bool = T
     if resource_prot:
         pressure = cpu_monitor.get_throttle_pressure(cpu_threshold)
         if pressure >= 0.05:
-            adaptive = int((80 * 1048576) * ((2.0 / 80.0) ** pressure))
+            adaptive = int((80 * 1048576) * ((2.0 / 80.0) ** (pressure ** 1.4)))
             if manual > 0:
                 adaptive = min(adaptive, max(262144, int(manual * max(0.10, 1.0 - 0.90 * pressure))))
     eff = min(manual, adaptive) if (manual > 0 and adaptive > 0) else (manual or adaptive)

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.62] - 2026-12-20
+### Fixed
+- **`ResourceGuard` (`app/storage.py`)**: switched PSI I/O tracking to `avg10` only (removes 0.8 s micro-spike false triggers), raised thresholds (`iowait` 18–50%, `psi_some` 20–55%, `psi_full` 12–40%), and smoothed the adaptive throttle curve (`pressure ** 1.4`).
+- **Telegram `429` (`app/notifications.py`)**: honors `parameters.retry_after` per `chat_id` on `editMessageText` calls to stop retry storms.
+
 ## [2.19.61] - 2026-12-20
 ### Added
 - **Speed limit indicator under OmniSym**: added a compact header badge (`#header-speed-limit-badge`) showing active manual speed limits (`🐢 Limited`) and active adaptive `ResourceGuard` throttling (`🛡️ Throttled` / `Limited`), backed by `speed_limit_status` in `/api/ui/queue` (auto-hidden when unrestricted, restored without reload flicker).
