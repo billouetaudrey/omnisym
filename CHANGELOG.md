@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.60] - 2026-12-20
+### Fixed
+- **Queue (`app/static/js/queue.js`)**: removed the inline `max-width:180px` and added `flex-wrap:wrap` / `white-space:nowrap` in `getTimeInfoHtml()` so **Elapsed** and **Remaining** durations stay cleanly on one line without mid-value wrapping.
+
 ## [2.19.59] - 2026-12-20
 ### Fixed
 - **Mobile queue (`app/static/css/style.css`)**: added `flex-wrap: wrap`, `gap: 6px`, `flex: 1 1 auto`, and `justify-content: center` to `#queue-table tbody td.col-actions` (≤ 820 px) so the **Delete** button no longer overflows when **Search** is shown.

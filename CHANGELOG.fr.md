@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.60] - 2026-12-20
+### Corrigé
+- **File d'attente (`app/static/js/queue.js`)** : retrait du `max-width:180px` inline et ajout de `flex-wrap:wrap` / `white-space:nowrap` dans `getTimeInfoHtml()` afin que les durées **Écoulé** et **Restant** restent lisibles sur une seule ligne sans césure.
+
 ## [2.19.59] - 2026-12-20
 ### Corrigé
 - **File d'attente mobile (`app/static/css/style.css`)** : ajout de `flex-wrap: wrap`, `gap: 6px`, `flex: 1 1 auto` et `justify-content: center` sur `#queue-table tbody td.col-actions` (≤ 820 px) pour éviter le débordement du bouton **Supprimer** lorsque **Rechercher** est affiché.

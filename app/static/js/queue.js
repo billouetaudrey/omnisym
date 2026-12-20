@@ -224,9 +224,9 @@ function getTimeInfoHtml(item, state) {
     const tipElapsed = (typeof t === 'function' ? t('tip_elapsed_time') : null) || 'Temps écoulé';
     const tipEta = (typeof t === 'function' ? t('tip_eta_time') : null) || 'Temps restant estimé';
 
-    return `<div class="queue-time-info" style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10.5px;color:#8b949e;margin-top:4px;max-width:180px;">
-      <span title="${esc(tipElapsed)}">⏱️ ${esc(lblElapsed)} ${elapsedStr}</span>
-      <span title="${esc(tipEta)}">⏳ ${esc(lblEta)} ${etaStr}</span>
+    return `<div class="queue-time-info" style="display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;color:#8b949e;margin-top:4px;max-width:100%;">
+      <span style="white-space:nowrap;" title="${esc(tipElapsed)}">⏱️ ${esc(lblElapsed)} ${elapsedStr}</span>
+      <span style="white-space:nowrap;" title="${esc(tipEta)}">⏳ ${esc(lblEta)} ${etaStr}</span>
     </div>`;
   } catch (e) {
     return '';
