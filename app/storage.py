@@ -769,6 +769,7 @@ def download_http_file_chunked(
                     if now - stall_check_time >= 30.0:
                         delta_b = copied - stall_check_bytes
                         delta_t = now - stall_check_time
+                        cur_limit = _live_speed_limit_bytes(speed_limit_bytes)
                         if (cur_limit == 0 or cur_limit >= 16384) and (delta_b / delta_t) < 4096:
                             raise TimeoutError("Débit nul / téléchargement bloqué depuis 30s")
                         stall_check_time = now

@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.58] - 2026-12-20
+### Corrigé
+- **Téléchargements DDL (`app/storage.py`)** : correction du `NameError: name 'cur_limit' is not defined` survenant après 30 s depuis le refactor de régulation adaptative (`v2.19.50`). `cur_limit` est désormais recalculé via `_live_speed_limit_bytes(speed_limit_bytes)` dans le contrôle anti-blocage.
+
 ## [2.19.57] - 2026-12-19
 ### Corrigé
 - **Clignotements & sauts visuels au rafraîchissement / navigation** :
