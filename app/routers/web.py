@@ -201,6 +201,8 @@ async def ui_queue_feed():
             for it in torrents_db.values()
             if it.get("state") in ("copying", "downloading")
         )
+    from app.storage import get_speed_limit_status
+    speed_limit_status = get_speed_limit_status()
     disk_status = await _get_cached_disk_status()
     return JSONResponse(
         {
@@ -209,6 +211,7 @@ async def ui_queue_feed():
             "last_download_stat": last_stat,
             "global_download_stat": global_stat,
             "download_speed_limit": float(settings_db.get("download_speed_limit", 0)),
+            "speed_limit_status": speed_limit_status,
             "max_concurrent_downloads": max_concurrent,
             "active_downloads_count": active_dl_count,
             "total_cloud_speed": total_cloud_spd,

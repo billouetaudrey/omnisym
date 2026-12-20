@@ -1445,6 +1445,90 @@ function renderQueue(items) {
   updateSelection();
 }
 
+function formatSpeedLimitMb(mb) {
+  const n = Number(mb) || 0;
+  if (n <= 0) return '0';
+  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, '');
+}
+
+function updateHeaderSpeedLimitBadge(status, fallbackManualMb) {
+  const el = document.getElementById('header-speed-limit-badge');
+  if (!el) return;
+  const lang = typeof currentLang !== 'undefined' ? currentLang : (document.documentElement.lang || 'fr');
+  const isEn = lang === 'en';
+  const unit = isEn ? 'MB/s' : 'Mo/s';
+
+  let mode = 'none';
+  let manualMb = Number(fallbackManualMb) || 0;
+  let adaptiveMb = 0;
+  let effMb = 0;
+  let pressure = 0;
+  let streams = 0;
+
+  if (status && typeof status === 'object') {
+    mode = status.mode || 'none';
+    manualMb = Number(status.manual_mb) || 0;
+    adaptiveMb = Number(status.adaptive_mb) || 0;
+    effMb = Number(status.effective_mb) || 0;
+    pressure = Number(status.pressure) || 0;
+    streams = Number(status.streams) || 0;
+  } else if (manualMb > 0) {
+    mode = 'manual';
+    effMb = manualMb;
+  }
+
+  if (mode === 'none' || effMb <= 0) {
+    el.style.display = 'none';
+    el.className = 'header-speed-limit-badge';
+    el.textContent = '';
+    el.title = '';
+    try { localStorage.removeItem('omnisym_speed_limit_badge_cache'); } catch (e) {}
+    return;
+  }
+
+  const effStr = `${formatSpeedLimitMb(effMb)} ${unit}`;
+  const manStr = `${formatSpeedLimitMb(manualMb)} ${unit}`;
+  const adaptStr = `${formatSpeedLimitMb(adaptiveMb)} ${unit}`;
+  let cls = 'is-manual';
+  let text = '';
+  let title = '';
+
+  if (mode === 'both') {
+    cls = 'is-both';
+    text = isEn ? `🛡️ Limited: ${effStr}` : `🛡️ Limité : ${effStr}`;
+    title = isEn
+      ? `Adaptive throttling (${adaptStr}, p=${pressure.toFixed(2)}, ${streams} stream${streams > 1 ? 's' : ''}) below manual limit (${manStr})`
+      : `Régulation système (${adaptStr}, p=${pressure.toFixed(2)}, ${streams} flux) sous la limite manuelle (${manStr})`;
+  } else if (mode === 'adaptive') {
+    cls = 'is-adaptive';
+    text = isEn ? `🛡️ Throttled: ${effStr}` : `🛡️ Régulé : ${effStr}`;
+    title = isEn
+      ? `Adaptive system throttling active (p=${pressure.toFixed(2)}, ${streams} stream${streams > 1 ? 's' : ''}) — cap: ${adaptStr}`
+      : `Régulation système active (p=${pressure.toFixed(2)}, ${streams} flux) — plafond : ${adaptStr}`;
+  } else {
+    cls = 'is-manual';
+    text = isEn ? `🐢 Limited: ${effStr}` : `🐢 Limité : ${effStr}`;
+    title = isEn
+      ? `Manual download speed limit active: ${manStr}`
+      : `Limite manuelle de vitesse active : ${manStr}`;
+  }
+
+  el.className = `header-speed-limit-badge ${cls}`;
+  el.textContent = text;
+  el.title = title;
+  el.style.display = 'inline-flex';
+  try {
+    localStorage.setItem('omnisym_speed_limit_badge_cache', JSON.stringify({
+      ts: Date.now(),
+      lang,
+      mode,
+      cls,
+      text,
+      title,
+    }));
+  } catch (e) {}
+}
+
 async function refreshQueue() {
   if (isFetching || modalOpen) return;
   isFetching = true;
@@ -1481,6 +1565,9 @@ async function refreshQueue() {
       }
       if (data.download_speed_limit !== undefined) {
         syncQueueSpeedLimitUi(data.download_speed_limit);
+      }
+      if (typeof updateHeaderSpeedLimitBadge === 'function') {
+        updateHeaderSpeedLimitBadge(data.speed_limit_status, data.download_speed_limit);
       }
       if (data.disk_status) {
         if (typeof updateDiskAlertBanner === 'function') {

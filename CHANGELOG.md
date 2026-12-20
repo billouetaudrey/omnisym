@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.61] - 2026-12-20
+### Added
+- **Speed limit indicator under OmniSym**: added a compact header badge (`#header-speed-limit-badge`) showing active manual speed limits (`🐢 Limited`) and active adaptive `ResourceGuard` throttling (`🛡️ Throttled` / `Limited`), backed by `speed_limit_status` in `/api/ui/queue` (auto-hidden when unrestricted, restored without reload flicker).
+
 ## [2.19.60] - 2026-12-20
 ### Fixed
 - **Queue (`app/static/js/queue.js`)**: removed the inline `max-width:180px` and added `flex-wrap:wrap` / `white-space:nowrap` in `getTimeInfoHtml()` so **Elapsed** and **Remaining** durations stay cleanly on one line without mid-value wrapping.

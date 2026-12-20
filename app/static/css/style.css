@@ -123,6 +123,44 @@ body {
 .api-sub.err { color: #f85149; }
 .api-sub.dl { color: #d2a8ff; }
 .api-sub.sym { color: #58a6ff; }
+.header-speed-limit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-speed-limit-badge.is-manual {
+  background: rgba(210, 153, 34, 0.16);
+  color: #e3b341;
+  border: 1px solid rgba(210, 153, 34, 0.42);
+}
+.header-speed-limit-badge.is-adaptive,
+.header-speed-limit-badge.is-both {
+  background: rgba(56, 139, 253, 0.16);
+  color: #58a6ff;
+  border: 1px solid rgba(56, 139, 253, 0.42);
+}
+[data-theme="light"] .header-speed-limit-badge.is-manual {
+  background: rgba(210, 153, 34, 0.14);
+  color: #9a6700;
+  border-color: rgba(154, 103, 0, 0.35);
+}
+[data-theme="light"] .header-speed-limit-badge.is-adaptive,
+[data-theme="light"] .header-speed-limit-badge.is-both {
+  background: rgba(9, 105, 218, 0.10);
+  color: #0969da;
+  border-color: rgba(9, 105, 218, 0.32);
+}
 
 /* Status Orb */
 .status-orb {
@@ -948,6 +986,14 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   }
   .brand-text h2 {
     font-size: 17px;
+  }
+  .brand-text {
+    min-width: 0;
+  }
+  .header-speed-limit-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    margin-top: 3px;
   }
   .status-orb {
     width: 22px;

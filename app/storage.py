@@ -267,10 +267,58 @@ def _effective_speed_limit_bytes(default_bytes: int = 0, resource_prot: bool = T
     return (max(65536, eff // streams) if eff > 0 else 0), pressure, streams
 
 
+_guard_status_lock = threading.Lock()
+_guard_status = {"ts": 0.0, "pressure": 0.0, "cap_bps": 0, "streams": 1}
+
+
+def get_speed_limit_status() -> dict:
+    try:
+        manual_mb = max(0.0, float(settings_db.get("download_speed_limit", 0) or 0))
+    except (ValueError, TypeError):
+        manual_mb = 0.0
+    resource_prot = bool(settings_db.get("system_resource_protection", True))
+    now = time.time()
+    with _guard_status_lock:
+        ts = float(_guard_status["ts"])
+        pressure = float(_guard_status["pressure"])
+        cap_bps = int(_guard_status["cap_bps"])
+        streams = int(_guard_status["streams"])
+    adaptive_active = resource_prot and (now - ts) <= 10.0 and pressure >= 0.05 and cap_bps > 0
+    adaptive_mb = round(cap_bps / 1048576.0, 1) if adaptive_active else 0.0
+    if manual_mb > 0 and adaptive_active:
+        eff_mb = min(manual_mb, adaptive_mb)
+        mode = "both" if adaptive_mb < (manual_mb - 0.05) else "manual"
+    elif adaptive_active:
+        eff_mb = adaptive_mb
+        mode = "adaptive"
+    elif manual_mb > 0:
+        eff_mb = manual_mb
+        mode = "manual"
+    else:
+        eff_mb = 0.0
+        mode = "none"
+    return {
+        "limited": mode != "none",
+        "mode": mode,
+        "manual_mb": round(manual_mb, 2),
+        "adaptive_active": adaptive_active,
+        "adaptive_mb": adaptive_mb,
+        "effective_mb": round(eff_mb, 2),
+        "pressure": round(pressure, 2) if adaptive_active else 0.0,
+        "streams": streams if adaptive_active else 0,
+    }
+
+
 def pace_transfer_chunk(buf_len: int, chunk_start: float, default_limit_bytes: int, resource_prot: bool, cpu_threshold: float) -> float:
     lim, p, streams = _effective_speed_limit_bytes(default_limit_bytes, resource_prot, cpu_threshold)
+    total_cap = lim * streams if lim > 0 else 0
+    with _guard_status_lock:
+        _guard_status["ts"] = time.time()
+        _guard_status["pressure"] = float(p) if resource_prot else 0.0
+        _guard_status["cap_bps"] = int(total_cap) if (resource_prot and p >= 0.05) else 0
+        _guard_status["streams"] = int(streams)
     if resource_prot:
-        cpu_monitor.maybe_log_state(p, lim * streams if lim > 0 else 0, streams)
+        cpu_monitor.maybe_log_state(p, total_cap, streams)
     if lim > 0 and buf_len > 0:
         wait_s = (buf_len / lim) - (time.time() - chunk_start)
         if wait_s > 0:

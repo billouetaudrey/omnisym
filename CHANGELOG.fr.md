@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.61] - 2026-12-20
+### Ajouté
+- **Indicateur de limitation de vitesse sous OmniSym** : ajout d'un badge discret sous le statut de l'en-tête (`#header-speed-limit-badge`) affichant la limite manuelle active (`🐢 Limité`) ou la régulation adaptative `ResourceGuard` en cours (`🛡️ Régulé` / `Limité`), exposé via `speed_limit_status` dans `/api/ui/queue` (masqué automatiquement sans limitation, restauré sans flash au rechargement).
+
 ## [2.19.60] - 2026-12-20
 ### Corrigé
 - **File d'attente (`app/static/js/queue.js`)** : retrait du `max-width:180px` inline et ajout de `flex-wrap:wrap` / `white-space:nowrap` dans `getTimeInfoHtml()` afin que les durées **Écoulé** et **Restant** restent lisibles sur une seule ligne sans césure.
