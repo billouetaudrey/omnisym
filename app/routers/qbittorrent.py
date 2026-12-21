@@ -173,6 +173,7 @@ async def qb_add_torrent(
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
                         "subfolder_resolved": sub_resolved,
+                        "from_arr": True,
                     }
                     save_state()
                 logger.info(f"Magnet ajouté [{cat} | {mode} -> {effective_save_dir}] ID={ad_id} ({info_hash[:8]}) : {ad_name}")
@@ -229,6 +230,7 @@ async def qb_add_torrent(
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
                         "subfolder_resolved": sub_resolved,
+                        "from_arr": True,
                     }
                     if len(parsed_files) > 1:
                         entry_dict["folder_files"] = parsed_files

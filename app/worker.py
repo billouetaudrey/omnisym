@@ -1355,7 +1355,8 @@ async def background_worker() -> None:
                                 save_state()
 
                     # Détection non bloquante de fichiers identiques déjà existants à la destination
-                    if not item.get("conflict_action"):
+                    # (désactivée pour les ajouts automatiques Radarr/Sonarr/Whisparr via /api/v2/torrents/add)
+                    if not item.get("conflict_action") and not item.get("from_arr"):
                         conflicts = [
                             {"name": dst.name, "dst": str(dst)}
                             for _, dst in planned_pairs
