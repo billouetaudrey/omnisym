@@ -555,6 +555,11 @@ async def background_worker() -> None:
                                                     }
                                                     save_state()
                                             abort_exc = TransferAbortedError("Conflit fichier existant")
+                                            try:
+                                                from app.notifications import notifier
+                                                await notifier.notify_file_conflict(item_id, clean_name, [{"name": fname, "dst": str(dst)}], 1)
+                                            except Exception:
+                                                pass
                                             return
                                         elif c_act == "skip":
                                             _set_folder_file_meta(idx, "skipped", fname, exp_sz, err_val="Fichier existant ignoré", rel_path_val=rel_dst)
@@ -693,6 +698,11 @@ async def background_worker() -> None:
                                 }
                                 save_state()
                         logger.info(f"Conflit fichier existant détecté pour DDL [{item_id[:8]}] : {target_file}")
+                        try:
+                            from app.notifications import notifier
+                            await notifier.notify_file_conflict(item_id, clean_name, [{"name": target_file.name, "dst": str(target_file)}], 1)
+                        except Exception:
+                            pass
                         return
                     elif c_act == "skip":
                         now_done = int(time.time())
@@ -1374,6 +1384,11 @@ async def background_worker() -> None:
                                     }
                                     save_state()
                             logger.info(f"Conflit fichier existant détecté pour '{ad_filename}' ({len(conflicts)} fichier(s))")
+                            try:
+                                from app.notifications import notifier
+                                await notifier.notify_file_conflict(info_hash, ad_filename, conflicts[:20], len(conflicts))
+                            except Exception:
+                                pass
                             continue
 
                     target_path = str(root_path) if len(mounted_files) > 1 else str(planned_pairs[0][1])

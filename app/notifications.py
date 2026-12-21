@@ -814,6 +814,9 @@ class TelegramNotifier:
         if data.startswith("tgdl:"):
             await self._handle_tgdl_callback(bot_token, sender_chat_id, cb_id, msg_id, data)
             return
+        if data.startswith("cf:"):
+            await self._handle_conflict_callback(bot_token, sender_chat_id, cb_id, msg_id, data)
+            return
         if not data.startswith("dl:"):
             await self.answer_callback_query(bot_token, cb_id)
             return
@@ -1038,6 +1041,86 @@ class TelegramNotifier:
             return
         text = self.format_complete_message(name, category, mode, size_bytes, duration, avg_speed)
         await self.send_message(text)
+
+    async def notify_file_conflict(
+        self,
+        item_hash: str,
+        name: str,
+        files: List[Dict[str, Any]],
+        total: Optional[int] = None,
+    ) -> None:
+        if not settings_db.get("telegram_enabled", False):
+            return
+        cnt = int(total or len(files) or 1)
+        preview_lines = [
+            f"• <code>{html.escape(str(f.get('name') or f.get('dst') or ''))}</code>"
+            for f in (files or [])[:5]
+            if f.get("name") or f.get("dst")
+        ]
+        if cnt > 5:
+            preview_lines.append(f"• <i>(+{cnt - 5} autre(s))</i>")
+        files_block = "\n".join(preview_lines) if preview_lines else "• <i>Fichier existant</i>"
+        text = (
+            f"⚠️ <b>OmniSym — Conflit : fichier déjà existant</b>\n\n"
+            f"📦 <b>Élément</b> : {html.escape(str(name))}\n"
+            f"📄 <b>Fichier(s)</b> :\n{files_block}\n\n"
+            f"Choisissez une action :"
+        )
+        h = str(item_hash).strip().lower()
+        reply_markup = {
+            "inline_keyboard": [
+                [
+                    {"text": "📝 Renommer", "callback_data": f"cf:rename:{h}"},
+                    {"text": "⏭️ Ignorer", "callback_data": f"cf:skip:{h}"},
+                    {"text": "♻️ Écraser", "callback_data": f"cf:overwrite:{h}"},
+                ]
+            ]
+        }
+        await self.send_message(text, reply_markup=reply_markup)
+
+    async def _handle_conflict_callback(
+        self,
+        bot_token: str,
+        chat_id: str,
+        cb_id: str,
+        msg_id: Optional[int],
+        data: str,
+    ) -> None:
+        parts = data.split(":", 2)
+        if len(parts) != 3:
+            await self.answer_callback_query(bot_token, cb_id, "Action invalide.")
+            return
+        action, item_hash = parts[1].strip().lower(), parts[2].strip().lower()
+        if action not in ("rename", "skip", "overwrite"):
+            await self.answer_callback_query(bot_token, cb_id, "Action inconnue.")
+            return
+        labels = {"rename": "📝 Renommer", "skip": "⏭️ Ignorer", "overwrite": "♻️ Écraser"}
+        item_name = item_hash[:8]
+        found = False
+        async with state_lock:
+            item = torrents_db.get(item_hash)
+            if item:
+                found = True
+                item_name = str(item.get("name") or item_hash[:8])
+                item["conflict_action"] = action
+                item.pop("conflict_info", None)
+                item["error_msg"] = ""
+                item["state"] = "queued" if item.get("is_ddl") else "checkingDL"
+                item["restart_nonce"] = int(item.get("restart_nonce") or 0) + 1
+                save_state()
+        if not found:
+            await self.answer_callback_query(bot_token, cb_id, "Élément introuvable dans la file.")
+            return
+        from app.worker import wake_worker
+        wake_worker()
+        await self.answer_callback_query(bot_token, cb_id, f"Action appliquée : {labels[action]}")
+        if msg_id:
+            await self.edit_message(
+                msg_id,
+                f"✅ <b>Conflit résolu</b>\n📦 {html.escape(item_name)}\n➡️ Action : <b>{labels[action]}</b>",
+                reply_markup={"inline_keyboard": []},
+                target_chat_id=chat_id,
+            )
 
     async def notify_error(self, title: str, message: str):
         if not settings_db.get("telegram_notify_error", True):
