@@ -95,6 +95,7 @@ async def run_periodic_disk_monitor():
 
 @asynccontextmanager
 async def lifespan(app_instance: FastAPI):
+    t_boot = time.perf_counter()
     load_state()
 
     def _on_task_done(t: asyncio.Task):
@@ -115,11 +116,31 @@ async def lifespan(app_instance: FastAPI):
     scanner_task.add_done_callback(_on_task_done)
     disk_task = asyncio.create_task(run_periodic_disk_monitor(), name="OmniSym-DiskSpaceMonitor")
     disk_task.add_done_callback(_on_task_done)
+
+    startup_scan_task = None
+    if settings_db.get("scan_on_startup", False):
+        async def _deferred_startup_scan():
+            await asyncio.sleep(2)
+            from app.scanner import scanner_service
+            if scanner_service.status != "scanning":
+                logger.info("Scanner: lancement non bloquant du scan au démarrage (SCAN_ON_STARTUP=true)...")
+                await scanner_service.start_scan(force=False, force_full=False)
+
+        startup_scan_task = asyncio.create_task(_deferred_startup_scan(), name="OmniSym-StartupScan")
+        startup_scan_task.add_done_callback(_on_task_done)
+
+    boot_ms = (time.perf_counter() - t_boot) * 1000.0
+    logger.info(
+        f"Démarrage OmniSym v{APP_VERSION} prêt en {boot_ms:.0f} ms "
+        f"(scan_on_startup={bool(settings_db.get('scan_on_startup', False))})."
+    )
     yield
     task.cancel()
     tg_task.cancel()
     scanner_task.cancel()
     disk_task.cancel()
+    if startup_scan_task and not startup_scan_task.done():
+        startup_scan_task.cancel()
 
 
 app = FastAPI(title="OmniSym - Fast Multi-Debrid Symlink & Download Client", version=APP_VERSION, lifespan=lifespan)

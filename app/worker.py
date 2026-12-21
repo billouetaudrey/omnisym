@@ -851,11 +851,16 @@ async def background_worker() -> None:
             active_downloads.discard(item_id)
             active_folder_items.discard(item_id)
 
+    last_import_check: Dict[str, int] = {}
+
     async with httpx.AsyncClient() as client:
-        try:
-            await check_alldebrid_api_health(client)
-        except Exception as health_err:
-            logger.warning(f"Erreur vérification santé API initiale : {health_err}")
+        async def _safe_health_check() -> None:
+            try:
+                await check_alldebrid_api_health(client)
+            except Exception as health_err:
+                logger.warning(f"Erreur vérification santé API initiale : {health_err}")
+
+        asyncio.create_task(_safe_health_check(), name="OmniSym-InitialHealthCheck")
 
         while True:
             poll_interval = max(1.5, float(settings_db.get("poll_interval", 3.0)))
@@ -874,8 +879,14 @@ async def background_worker() -> None:
                         for h, item in list(torrents_db.items()):
                             if item.get("state") in ("pausedUP", "stalledUP"):
                                 comp_ts = int(item.get("completion_on") or 0)
-                                if comp_ts > 0 and (now_ts - comp_ts) >= 15 and is_already_imported_by_arr(item):
+                                if comp_ts <= 0 or (now_ts - comp_ts) < 15:
+                                    continue
+                                if (now_ts - last_import_check.get(h, 0)) < 30:
+                                    continue
+                                last_import_check[h] = now_ts
+                                if is_already_imported_by_arr(item):
                                     moved_hashes.append(h)
+                                    last_import_check.pop(h, None)
                                     if (
                                         settings_db.get("delete_on_provider")
                                         and item.get("ad_id")

@@ -15,7 +15,7 @@ def _get_default_state_file() -> Path:
 
 STATE_FILE = _get_default_state_file()
 
-APP_VERSION = "2.19.63"
+APP_VERSION = "2.19.64"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
@@ -109,6 +109,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "telegram_notify_disk_space": os.getenv("TELEGRAM_NOTIFY_DISK_SPACE", "true").lower() == "true",
     "disk_free_threshold_gb": float(os.getenv("DISK_FREE_THRESHOLD_GB", "20")),
     "auto_scan_interval": int(os.getenv("AUTO_SCAN_INTERVAL", "60")),
+    "scan_on_startup": os.getenv("SCAN_ON_STARTUP", "false").lower() == "true",
     "auto_research_dead_links": os.getenv("AUTO_RESEARCH_DEAD_LINKS", "false").lower() == "true",
     "default_subfolder_mode": os.getenv("DEFAULT_SUBFOLDER_MODE", "none").strip().lower(),
     "default_subfolder_custom": os.getenv("DEFAULT_SUBFOLDER_CUSTOM", "").strip(),

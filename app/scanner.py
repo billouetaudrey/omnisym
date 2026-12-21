@@ -10,10 +10,10 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 
-from app.config import logger
+from app.config import STATE_FILE, logger
 from app.state import get_arr_instances, get_services_config, resolve_service, settings_db, state_lock, torrents_db
 
-SCANNER_CACHE_FILE = Path("/data/scanner_cache.json") if Path("/data").is_dir() else Path(__file__).resolve().parent.parent / "data" / "scanner_cache.json"
+SCANNER_CACHE_FILE = Path(os.getenv("SCANNER_CACHE_FILE") or (STATE_FILE.parent / "scanner_cache.json"))
 
 
 def is_category_in_scan_paths(category: str, scan_paths: List[Path]) -> bool:
@@ -154,9 +154,13 @@ class ScannerService:
         self._stop_requested: bool = False
         self._current_scan_task: Optional[asyncio.Task] = None
         self.dir_mtimes: Dict[str, float] = {}
+        self.dir_subdirs: Dict[str, List[str]] = {}
+        self.file_sizes: Dict[str, int] = {}
         self.file_entries: Dict[str, List[Dict[str, Any]]] = {}
         self.torrent_categories: Dict[str, str] = {}
         self._load_cache()
+        if self.last_update and self._last_scan_end == 0.0:
+            self._last_scan_end = float(self.last_update)
 
     def _load_cache(self) -> None:
         if SCANNER_CACHE_FILE.exists():
@@ -183,6 +187,8 @@ class ScannerService:
                     self.total_magnets = data.get("total_magnets", 0)
                     self.stats = data.get("stats", self.stats)
                     self.dir_mtimes = data.get("dir_mtimes", {})
+                    self.dir_subdirs = data.get("dir_subdirs", {})
+                    self.file_sizes = data.get("file_sizes", {})
                     self.file_entries = data.get("file_entries", {})
                     self.torrent_categories = data.get("torrent_categories", {})
             except Exception as e:
@@ -200,17 +206,22 @@ class ScannerService:
                 "total_magnets": self.total_magnets,
                 "stats": self.stats,
                 "dir_mtimes": self.dir_mtimes,
+                "dir_subdirs": self.dir_subdirs,
+                "file_sizes": self.file_sizes,
                 "file_entries": self.file_entries,
                 "torrent_categories": self.torrent_categories,
             }
-            with open(SCANNER_CACHE_FILE, "w", encoding="utf-8") as f:
+            tmp_cache = SCANNER_CACHE_FILE.with_suffix(".tmp")
+            with open(tmp_cache, "w", encoding="utf-8") as f:
                 json.dump(payload, f, ensure_ascii=False)
+            os.replace(tmp_cache, SCANNER_CACHE_FILE)
         except Exception as e:
             logger.error(f"Erreur sauvegarde cache scanner : {e}")
 
     def _scan_filesystem_sync(
         self, scan_paths: List[Path], force_full: bool = False
     ) -> tuple[Dict[str, List[str]], List[Dict[str, Any]]]:
+        t_fs_start = time.perf_counter()
         # 1. Charger la liste des magnets montés dans rclone en 0.3s (évite des milliers d'appels réseau)
         rclone_mount = Path(settings_db.get("rclone_mount_dir", "/mnt/alldebrid/magnets"))
         active_magnets: Set[str] = set()
@@ -223,16 +234,21 @@ class ScannerService:
         # Si un scan complet est forcé, vider le cache de répertoires
         if force_full:
             self.dir_mtimes.clear()
+            self.dir_subdirs.clear()
+            self.file_sizes.clear()
             self.file_entries.clear()
 
         reused_folders = 0
         updated_folders = 0
+        seen_entries: Set[str] = set()
+        scanned_roots: List[str] = []
 
         # 2. Parcours incrémental par horodatage (mtime)
         for f_idx, base_path in enumerate(scan_paths):
             if not base_path.is_dir() or not os.access(base_path, os.R_OK):
                 continue
 
+            scanned_roots.append(os.path.normpath(str(base_path)))
             folder_name = base_path.name
             self.progress["current_folder"] = folder_name
             self.progress["stage"] = f"Vérification des dossiers ({folder_name})..."
@@ -256,40 +272,72 @@ class ScannerService:
 
                     # Cas 1 : Sous-dossier (ex: dossier de film ou série)
                     if entry.is_dir(follow_symlinks=False):
+                        seen_entries.add(entry_path_str)
                         try:
-                            st = entry.stat()
+                            st = entry.stat(follow_symlinks=False)
                             mtime = st.st_mtime
-                            # Détecter également les changements dans les sous-dossiers immédiats (ex: Saison 02, etc.)
-                            try:
-                                with os.scandir(entry.path) as sub_it:
-                                    for sub_entry in sub_it:
-                                        if sub_entry.is_dir(follow_symlinks=False):
-                                            try:
-                                                sub_mtime = sub_entry.stat().st_mtime
-                                                if sub_mtime > mtime:
-                                                    mtime = sub_mtime
-                                            except OSError:
-                                                pass
-                            except OSError:
-                                pass
                         except OSError:
                             continue
 
                         cached_mtime = self.dir_mtimes.get(entry_path_str, 0.0)
+                        is_cached = not force_full and cached_mtime > 0 and entry_path_str in self.file_entries
 
-                        # Si le dossier est inchangé et déjà en cache -> réutilisation instantanée !
-                        if not force_full and cached_mtime > 0 and mtime <= cached_mtime and entry_path_str in self.file_entries:
-                            reused_folders += 1
-                            continue
+                        # Vérifier les sous-dossiers immédiats (ex: Saison 02) sans scandir sur les dossiers déjà en cache sans sous-dossiers
+                        if is_cached and mtime <= cached_mtime:
+                            if entry_path_str in self.dir_subdirs:
+                                subdirs_list = self.dir_subdirs[entry_path_str]
+                                sub_changed = False
+                                for sub_p in subdirs_list:
+                                    try:
+                                        sub_mtime = os.stat(sub_p, follow_symlinks=False).st_mtime
+                                        if sub_mtime > cached_mtime:
+                                            mtime = sub_mtime
+                                            sub_changed = True
+                                    except OSError:
+                                        sub_changed = True
+                                if not sub_changed:
+                                    reused_folders += 1
+                                    continue
+                            else:
+                                # Migration depuis un ancien cache sans dir_subdirs : une seule passe scandir
+                                detected_subdirs: List[str] = []
+                                try:
+                                    with os.scandir(entry.path) as sub_it:
+                                        for sub_entry in sub_it:
+                                            if sub_entry.is_dir(follow_symlinks=False):
+                                                detected_subdirs.append(sub_entry.path)
+                                                try:
+                                                    sub_mtime = sub_entry.stat(follow_symlinks=False).st_mtime
+                                                    if sub_mtime > mtime:
+                                                        mtime = sub_mtime
+                                                except OSError:
+                                                    pass
+                                except OSError:
+                                    pass
+                                self.dir_subdirs[entry_path_str] = detected_subdirs
+                                if mtime <= cached_mtime:
+                                    reused_folders += 1
+                                    continue
 
                         # Le dossier est nouveau ou modifié -> indexation de ses fichiers
                         updated_folders += 1
                         dir_items: List[Dict[str, Any]] = []
+                        immediate_subdirs: List[str] = []
                         try:
                             for root, dirs, files in os.walk(entry.path, followlinks=False):
                                 if self._stop_requested:
                                     break
                                 rel = Path(root).relative_to(entry.path)
+                                if len(rel.parts) == 0:
+                                    for dname in dirs:
+                                        dpath = os.path.join(root, dname)
+                                        immediate_subdirs.append(dpath)
+                                        try:
+                                            dm = os.stat(dpath, follow_symlinks=False).st_mtime
+                                            if dm > mtime:
+                                                mtime = dm
+                                        except OSError:
+                                            pass
                                 if len(rel.parts) > 4:
                                     dirs.clear()
                                     continue
@@ -324,9 +372,28 @@ class ScannerService:
 
                         self.file_entries[entry_path_str] = dir_items
                         self.dir_mtimes[entry_path_str] = mtime
+                        self.dir_subdirs[entry_path_str] = immediate_subdirs
 
                     # Cas 2 : Fichier direct à la racine
                     elif entry.is_file(follow_symlinks=False) or entry.is_symlink():
+                        seen_entries.add(entry_path_str)
+                        try:
+                            st = entry.stat(follow_symlinks=False)
+                            f_mtime = st.st_mtime
+                            f_size = st.st_size
+                        except OSError:
+                            continue
+
+                        if (
+                            not force_full
+                            and entry_path_str in self.file_entries
+                            and self.dir_mtimes.get(entry_path_str, 0.0) == f_mtime
+                            and self.file_sizes.get(entry_path_str, -1) == f_size
+                        ):
+                            reused_folders += 1
+                            continue
+
+                        updated_folders += 1
                         is_link = entry.is_symlink()
                         target = ""
                         if is_link:
@@ -344,16 +411,25 @@ class ScannerService:
                             "target": target,
                             "simp_keys": [k for k in set(simp_keys) if k],
                         }]
+                        self.dir_mtimes[entry_path_str] = f_mtime
+                        self.file_sizes[entry_path_str] = f_size
 
             except Exception as exc:
                 logger.warning(f"Erreur lors du scan de {base_path} : {exc}")
 
-        # Nettoyage des dossiers supprimés du disque
-        all_cached_dirs = list(self.file_entries.keys())
-        for cdir in all_cached_dirs:
-            if not os.path.exists(cdir):
-                self.file_entries.pop(cdir, None)
-                self.dir_mtimes.pop(cdir, None)
+        # Nettoyage des dossiers/fichiers supprimés sans stat() inutile sur FUSE
+        if not self._stop_requested and scanned_roots:
+            all_cached_dirs = list(self.file_entries.keys())
+            for cdir in all_cached_dirs:
+                norm_cdir = os.path.normpath(cdir)
+                in_scanned_root = any(
+                    norm_cdir.startswith(r + os.sep) or norm_cdir == r for r in scanned_roots
+                )
+                if in_scanned_root and cdir not in seen_entries:
+                    self.file_entries.pop(cdir, None)
+                    self.dir_mtimes.pop(cdir, None)
+                    self.dir_subdirs.pop(cdir, None)
+                    self.file_sizes.pop(cdir, None)
 
         # 3. Assembler le cache de recherche et valider les liens morts
         self.progress["stage"] = "Validation des liens symboliques..."
@@ -412,12 +488,13 @@ class ScannerService:
                             "tmdb_id": "",
                         })
 
+        fs_duration = time.perf_counter() - t_fs_start
         self.progress["files_scanned"] = total_files
         self.progress["dead_found"] = dead_found
         self.progress["percent"] = 65
         logger.info(
-            f"Scanner [Incrémental] : {total_files} fichiers indexés "
-            f"({reused_folders} dossiers en cache réutilisés, {updated_folders} analysés). "
+            f"Scanner [Incrémental] : {total_files} fichiers indexés en {fs_duration:.2f}s "
+            f"({reused_folders} éléments en cache réutilisés, {updated_folders} analysés). "
             f"{dead_found} lien(s) mort(s)."
         )
         return cache, dead
@@ -890,7 +967,7 @@ class ScannerService:
                 except Exception as notif_err:
                     logger.warning(f"Scanner: erreur notif scan complete : {notif_err}")
                 logger.info(
-                    f"Scan médiathèque terminé : {len(dead)} lien(s) mort(s), {total_mags} magnet(s), {duplicates_count} doublon(s)."
+                    f"Scan médiathèque terminé en {scan_duration:.2f}s : {len(dead)} lien(s) mort(s), {total_mags} magnet(s), {duplicates_count} doublon(s)."
                 )
 
                 # Si de nouveaux téléchargements sont arrivés pendant l'analyse
