@@ -195,6 +195,63 @@
     min-width: 110px;
   }
 }
+.pack-files-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.pack-files-panel {
+  margin-top: 6px;
+  border: 1px solid var(--border-muted, rgba(255,255,255,0.12));
+  border-radius: 6px;
+  background: var(--bg-subpanel, rgba(255,255,255,0.03));
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px 6px;
+}
+.pack-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 4px;
+  font-size: 11px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.pack-file-row:last-child {
+  border-bottom: none;
+}
+.pack-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-bright, #e6edf3);
+}
+.conflict-box {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(210, 153, 34, 0.12);
+  border: 1px solid rgba(210, 153, 34, 0.45);
+  font-size: 11px;
+}
+.conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+.conflict-actions button {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
 </style>
 <style id="init-tab-guard">
 html[data-init-tab] #tab-queue { display: none !important; }

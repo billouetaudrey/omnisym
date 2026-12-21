@@ -8,7 +8,8 @@ from fastapi import APIRouter, Body, Form, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.alldebrid import alldebrid_upload_file, alldebrid_upload_magnet
-from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
+from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, parse_torrent_files, sanitize_filename
+from app.storage import resolve_effective_save_dir
 from app.config import logger
 from app.finder import (
     AVAILABLE_ENGINES,
@@ -181,16 +182,10 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                     if real_hash:
                         info_hash = real_hash
 
-                    if sub_mode == "manual" and clean_custom:
-                        effective_save_dir = save_dir / clean_custom
-                    elif sub_mode == "auto":
-                        sub_name = get_subfolder_name(ad_name)
-                        effective_save_dir = save_dir / sub_name
-                    else:
-                        effective_save_dir = save_dir
-                    effective_save_dir.mkdir(parents=True, exist_ok=True)
-
                     async with state_lock:
+                        effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                            save_dir, ad_name, sub_mode, clean_custom, exclude_hash=info_hash
+                        )
                         torrents_db[info_hash] = {
                             "hash": info_hash,
                             "ad_id": ad_id,
@@ -211,6 +206,7 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                             "is_ddl": False,
                             "subfolder_mode": sub_mode,
                             "custom_subfolder": clean_custom,
+                            "subfolder_resolved": sub_resolved,
                         }
                         save_state()
                     added_items.append({"hash": info_hash, "name": ad_name, "type": "magnet"})
@@ -232,17 +228,13 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                     if real_hash:
                         info_hash = real_hash
 
-                    if sub_mode == "manual" and clean_custom:
-                        effective_save_dir = save_dir / clean_custom
-                    elif sub_mode == "auto":
-                        sub_name = get_subfolder_name(ad_name)
-                        effective_save_dir = save_dir / sub_name
-                    else:
-                        effective_save_dir = save_dir
-                    effective_save_dir.mkdir(parents=True, exist_ok=True)
+                    parsed_files = parse_torrent_files(torrent_bytes)
 
                     async with state_lock:
-                        torrents_db[info_hash] = {
+                        effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                            save_dir, ad_name, sub_mode, clean_custom, exclude_hash=info_hash
+                        )
+                        entry_dict: Dict[str, Any] = {
                             "hash": info_hash,
                             "ad_id": ad_id,
                             "name": ad_name,
@@ -262,7 +254,11 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                             "is_ddl": False,
                             "subfolder_mode": sub_mode,
                             "custom_subfolder": clean_custom,
+                            "subfolder_resolved": sub_resolved,
                         }
+                        if len(parsed_files) > 1:
+                            entry_dict["folder_files"] = parsed_files
+                        torrents_db[info_hash] = entry_dict
                         save_state()
                     added_items.append({"hash": info_hash, "name": ad_name, "type": "torrent"})
 
@@ -276,16 +272,10 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                     else:
                         ddl_save_dir = save_dir
 
-                    if sub_mode == "manual" and clean_custom:
-                        effective_ddl_dir = ddl_save_dir / clean_custom
-                    elif sub_mode == "auto":
-                        sub_name = get_subfolder_name(clean_item_name)
-                        effective_ddl_dir = ddl_save_dir / sub_name
-                    else:
-                        effective_ddl_dir = ddl_save_dir
-                    effective_ddl_dir.mkdir(parents=True, exist_ok=True)
-
                     async with state_lock:
+                        effective_ddl_dir, sub_resolved = resolve_effective_save_dir(
+                            ddl_save_dir, clean_item_name, sub_mode, clean_custom, exclude_hash=info_hash
+                        )
                         torrents_db[info_hash] = {
                             "hash": info_hash,
                             "ad_id": "DDL",
@@ -309,6 +299,7 @@ async def api_finder_download(payload: Dict[str, Any] = Body(...)):
                             "error_msg": "",
                             "subfolder_mode": sub_mode,
                             "custom_subfolder": clean_custom,
+                            "subfolder_resolved": sub_resolved,
                         }
                         save_state()
                     added_items.append({"hash": info_hash, "name": hint_name or raw_fname, "type": "ddl"})

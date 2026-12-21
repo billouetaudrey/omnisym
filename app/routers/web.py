@@ -19,10 +19,10 @@ from app.alldebrid import (
     alldebrid_upload_magnet,
     check_alldebrid_api_health,
 )
-from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
+from app.bencode import get_subfolder_name, parse_magnet_uri, parse_torrent_bytes, parse_torrent_files, sanitize_filename
 from app.config import APP_VERSION, DEFAULT_SERVICES, DEFAULT_SETTINGS, GITHUB_URL, logger
 from app.providers import SUPPORTED_PROVIDERS, get_provider, normalize_provider_name
-from app.storage import get_auto_cpu_threshold, get_disk_usage_info
+from app.storage import get_auto_cpu_threshold, get_disk_usage_info, resolve_effective_save_dir
 from app.updater import check_for_updates, perform_update
 from app.state import (
     api_health,
@@ -181,6 +181,18 @@ async def ui_queue_feed():
                     if not isinstance(f, dict) or f.get("status") != "excluded"
                 ),
                 "folder_done_files": sum(1 for f in (item.get("folder_files") or []) if f.get("status") == "done"),
+                "files": [
+                    {
+                        "name": str(f.get("name") or f"Fichier #{i + 1}"),
+                        "size": int(f.get("size") or 0),
+                        "status": str(f.get("status") or "pending"),
+                        "progress": float(f.get("progress") or (1.0 if f.get("status") == "done" else 0.0)),
+                    }
+                    for i, f in enumerate(item.get("folder_files") or [])
+                    if isinstance(f, dict)
+                ],
+                "conflict_info": item.get("conflict_info") or None,
+                "conflict_action": item.get("conflict_action") or "",
             }
             for h, item in items_sorted
         ]
@@ -369,6 +381,43 @@ async def api_queue_exclude_files(
             save_state()
 
     return JSONResponse({"status": "ok", "changed": changed, "action": target_status})
+
+
+@router.post("/api/queue/{item_hash}/conflict")
+async def api_queue_resolve_conflict(
+    request: Request,
+    item_hash: str,
+    action: Optional[str] = Form(None),
+):
+    """Résout un conflit de fichier existant (rename, skip, overwrite) sans bloquer le worker."""
+    h = item_hash.strip().lower()
+    act = (action or "").strip().lower()
+    if not act:
+        try:
+            body = await request.json()
+            if isinstance(body, dict):
+                act = str(body.get("action") or "").strip().lower()
+        except Exception:
+            pass
+    if act not in ("rename", "skip", "overwrite"):
+        return JSONResponse(
+            {"status": "error", "detail": "Action invalide (attendu : rename, skip, overwrite)"},
+            status_code=400,
+        )
+
+    async with state_lock:
+        item = torrents_db.get(h)
+        if not item:
+            return JSONResponse({"status": "error", "detail": "Élément introuvable"}, status_code=404)
+        item["conflict_action"] = act
+        item.pop("conflict_info", None)
+        item["error_msg"] = ""
+        item["state"] = "queued" if item.get("is_ddl") else "checkingDL"
+        item["restart_nonce"] = int(item.get("restart_nonce") or 0) + 1
+        save_state()
+    wake_worker()
+    logger.info(f"Conflit résolu pour [{h[:8]}] -> action='{act}'")
+    return JSONResponse({"status": "ok", "hash": h, "action": act})
 
 
 @router.post("/api/queue/speed-limit")
@@ -647,14 +696,9 @@ async def api_upload_torrent(
                 raw_fname = Path(raw_url.split("?")[0]).name or "fichier_ddl"
                 clean_item_name = sanitize_filename(raw_fname) or "fichier_ddl"
 
-                if sub_mode == "manual" and clean_custom:
-                    effective_ddl_dir = ddl_save_dir / clean_custom
-                elif sub_mode == "auto":
-                    sub_name = get_subfolder_name(clean_item_name)
-                    effective_ddl_dir = ddl_save_dir / sub_name
-                else:
-                    effective_ddl_dir = ddl_save_dir
-                effective_ddl_dir.mkdir(parents=True, exist_ok=True)
+                effective_ddl_dir, sub_resolved = resolve_effective_save_dir(
+                    ddl_save_dir, clean_item_name, sub_mode, clean_custom, exclude_hash=info_hash
+                )
 
                 torrents_db[info_hash] = {
                     "hash": info_hash,
@@ -683,6 +727,7 @@ async def api_upload_torrent(
                     "cloud_status": "En attente de débridage",
                     "subfolder_mode": sub_mode,
                     "custom_subfolder": clean_custom,
+                    "subfolder_resolved": sub_resolved,
                 }
                 added_items.append({"hash": info_hash, "name": raw_fname, "type": "ddl"})
             save_state()
@@ -701,17 +746,11 @@ async def api_upload_torrent(
                 if real_hash:
                     info_hash = real_hash
 
-                if sub_mode == "manual" and clean_custom:
-                    effective_save_dir = save_dir / clean_custom
-                elif sub_mode == "auto":
-                    sub_name = get_subfolder_name(ad_name)
-                    effective_save_dir = save_dir / sub_name
-                else:
-                    effective_save_dir = save_dir
-                effective_save_dir.mkdir(parents=True, exist_ok=True)
-
                 torrent_mag_uri = raw_url
                 async with state_lock:
+                    effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                        save_dir, ad_name, sub_mode, clean_custom, exclude_hash=info_hash
+                    )
                     torrents_db[info_hash] = {
                         "hash": info_hash,
                         "ad_id": ad_id,
@@ -735,6 +774,7 @@ async def api_upload_torrent(
                         "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
+                        "subfolder_resolved": sub_resolved,
                     }
                     save_state()
                 logger.info(f"Magnet ajouté manuellement [{cat} | {mode} -> {effective_save_dir}] ID={ad_id} ({info_hash[:8]}) : {ad_name}")
@@ -759,18 +799,13 @@ async def api_upload_torrent(
                 if real_hash:
                     info_hash = real_hash
 
-                if sub_mode == "manual" and clean_custom:
-                    effective_save_dir = save_dir / clean_custom
-                elif sub_mode == "auto":
-                    sub_name = get_subfolder_name(ad_name)
-                    effective_save_dir = save_dir / sub_name
-                else:
-                    effective_save_dir = save_dir
-                effective_save_dir.mkdir(parents=True, exist_ok=True)
-
+                parsed_files = parse_torrent_files(raw_bytes)
                 synthetic_magnet = f"magnet:?xt=urn:btih:{info_hash}&dn={ad_name}"
                 async with state_lock:
-                    torrents_db[info_hash] = {
+                    effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                        save_dir, ad_name, sub_mode, clean_custom, exclude_hash=info_hash
+                    )
+                    entry_dict: Dict[str, Any] = {
                         "hash": info_hash,
                         "ad_id": ad_id,
                         "name": ad_name,
@@ -793,7 +828,11 @@ async def api_upload_torrent(
                         "cloud_status": "Débridé (Cache)" if ad_data.get("ready") else "En attente débridage",
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
+                        "subfolder_resolved": sub_resolved,
                     }
+                    if len(parsed_files) > 1:
+                        entry_dict["folder_files"] = parsed_files
+                    torrents_db[info_hash] = entry_dict
                     save_state()
                 logger.info(f"Fichier .torrent ajouté manuellement [{cat} | {mode} -> {effective_save_dir}] ID={ad_id} ({info_hash[:8]}) : {ad_name}")
                 added_items.append({"name": ad_name, "hash": info_hash, "id": str(ad_id)})
@@ -880,14 +919,9 @@ async def api_upload_ddl(
                 raw_fname = Path(raw_url.split("?")[0]).name or "fichier_ddl"
             clean_item_name = sanitize_filename(raw_fname) or "fichier_ddl"
 
-            if sub_mode == "manual" and clean_custom:
-                effective_save_dir = save_dir / clean_custom
-            elif sub_mode == "auto":
-                sub_name = get_subfolder_name(clean_item_name)
-                effective_save_dir = save_dir / sub_name
-            else:
-                effective_save_dir = save_dir
-            effective_save_dir.mkdir(parents=True, exist_ok=True)
+            effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                save_dir, clean_item_name, sub_mode, clean_custom, exclude_hash=info_hash
+            )
 
             prev_nonce = int((torrents_db.get(info_hash) or {}).get("restart_nonce") or 0)
             torrents_db[info_hash] = {
@@ -913,6 +947,7 @@ async def api_upload_ddl(
                 "error_msg": "",
                 "subfolder_mode": sub_mode,
                 "custom_subfolder": clean_custom,
+                "subfolder_resolved": sub_resolved,
                 "restart_nonce": prev_nonce + 1,
             }
             added_items.append({"hash": info_hash, "name": raw_fname, "type": "ddl"})

@@ -59,6 +59,38 @@ def parse_torrent_bytes(raw_bytes: bytes) -> Tuple[str, str]:
     return info_hash, name
 
 
+def parse_torrent_files(raw_bytes: bytes) -> list[dict[str, Any]]:
+    """Extrait la liste des fichiers (nom relatif et taille) d'un fichier .torrent brut."""
+    try:
+        decoded, _ = _bdecode(raw_bytes, 0)
+        info = decoded.get(b"info") or {}
+        files_raw = info.get(b"files")
+        if isinstance(files_raw, list):
+            res = []
+            for f in files_raw:
+                if not isinstance(f, dict):
+                    continue
+                parts = f.get(b"path.utf-8") or f.get(b"path") or []
+                rel_path = "/".join(
+                    p.decode("utf-8", errors="replace") if isinstance(p, bytes) else str(p)
+                    for p in parts
+                )
+                if rel_path:
+                    res.append({
+                        "name": rel_path,
+                        "size": int(f.get(b"length") or 0),
+                        "status": "pending",
+                    })
+            return res
+        raw_name = info.get(b"name.utf-8") or info.get(b"name")
+        if raw_name:
+            name = raw_name.decode("utf-8", errors="replace") if isinstance(raw_name, bytes) else str(raw_name)
+            return [{"name": name, "size": int(info.get(b"length") or 0), "status": "pending"}]
+    except Exception:
+        pass
+    return []
+
+
 def parse_magnet_uri(magnet: str) -> Tuple[str, str]:
     """Extrait le hash et le nom (dn) d'un URI magnet ou d'un hash brut."""
     raw = magnet.strip()

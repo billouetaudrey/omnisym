@@ -11,7 +11,84 @@ import httpx
 
 from app.bencode import get_subfolder_name, sanitize_filename
 from app.config import STATE_FILE, logger
-from app.state import get_allowed_exts, get_ignored_exts, settings_db
+from app.state import get_allowed_exts, get_ignored_exts, settings_db, torrents_db
+
+
+def ensure_unique_target_dir(candidate: Path, exclude_hash: Optional[str] = None) -> Path:
+    """
+    Garantit un chemin de dossier unique : si le dossier existe déjà sur disque
+    ou est utilisé par un autre élément actif/en file d'attente dans torrents_db,
+    suffixe automatiquement avec _1, _2, ...
+    """
+    used_paths = set()
+    excl = (exclude_hash or "").strip().lower()
+    for h, it in list(torrents_db.items()):
+        if excl and h.lower() == excl:
+            continue
+        if it.get("state") in ("pausedUP", "stalledUP", "error"):
+            continue
+        for key in ("content_path", "target_folder"):
+            val = it.get(key)
+            if val:
+                used_paths.add(os.path.normpath(str(val)))
+        if it.get("subfolder_mode") in ("auto", "manual") and it.get("save_path"):
+            used_paths.add(os.path.normpath(str(it["save_path"])))
+
+    def _is_taken(p: Path) -> bool:
+        norm = os.path.normpath(str(p))
+        return p.exists() or p.is_symlink() or norm in used_paths
+
+    if not _is_taken(candidate):
+        return candidate
+    idx = 1
+    while True:
+        alt = candidate.parent / f"{candidate.name}_{idx}"
+        if not _is_taken(alt):
+            return alt
+        idx += 1
+
+
+def get_unique_file_path(dst: Path, reserved: Optional[set] = None) -> Path:
+    """Retourne un chemin de fichier unique en suffixant le nom (_1, _2, ...) avant l'extension."""
+    def _is_taken(p: Path) -> bool:
+        norm = os.path.normpath(str(p))
+        return p.exists() or p.is_symlink() or (reserved is not None and norm in reserved)
+
+    if not _is_taken(dst):
+        return dst
+    stem = dst.stem
+    suffix = dst.suffix
+    idx = 1
+    while True:
+        alt = dst.parent / f"{stem}_{idx}{suffix}"
+        if not _is_taken(alt):
+            return alt
+        idx += 1
+
+
+def resolve_effective_save_dir(
+    base_dir: Path,
+    item_name: str,
+    sub_mode: str,
+    clean_custom: str = "",
+    exclude_hash: Optional[str] = None,
+) -> Tuple[Path, bool]:
+    """
+    Résout le dossier de destination effectif selon sub_mode (none/auto/manual)
+    et garantit l'unicité du sous-dossier (_1, _2, ...) s'il existe déjà ou est utilisé.
+    Retourne (chemin_resolu, subfolder_resolved).
+    """
+    if sub_mode == "manual" and clean_custom:
+        cand = ensure_unique_target_dir(base_dir / clean_custom, exclude_hash=exclude_hash)
+        cand.mkdir(parents=True, exist_ok=True)
+        return cand, True
+    if sub_mode == "auto":
+        sub_name = get_subfolder_name(item_name)
+        cand = ensure_unique_target_dir(base_dir / sub_name, exclude_hash=exclude_hash)
+        cand.mkdir(parents=True, exist_ok=True)
+        return cand, True
+    base_dir.mkdir(parents=True, exist_ok=True)
+    return base_dir, False
 
 
 def simplify_name(name: str) -> str:
@@ -556,6 +633,45 @@ def find_mounted_files(
     return []
 
 
+def plan_torrent_destinations(
+    entry: Dict[str, Any],
+    source_files: List[Path],
+    dest_dir: Path,
+) -> Tuple[Path, List[Tuple[Path, Path]]]:
+    """
+    Calcule le dossier racine et les paires (source, destination) pour un torrent,
+    en évitant les collisions de dossiers (_1, _2, ...) pour les dossiers multi-fichiers.
+    """
+    subfolder_mode = (entry.get("subfolder_mode") or "none").strip().lower()
+    custom_subfolder = (entry.get("custom_subfolder") or entry.get("subfolder") or "").strip()
+    clean_root_name = sanitize_filename(entry["name"])
+
+    if entry.get("subfolder_resolved"):
+        target_dir = dest_dir
+    elif subfolder_mode == "auto":
+        sub_name = get_subfolder_name(entry["name"])
+        target_dir = dest_dir if dest_dir.name == sub_name else (dest_dir / sub_name)
+    elif subfolder_mode == "manual":
+        clean_sub = sanitize_filename(custom_subfolder) or get_subfolder_name(entry["name"])
+        target_dir = dest_dir if dest_dir.name == clean_sub else (dest_dir / clean_sub)
+    else:
+        target_dir = dest_dir
+
+    if subfolder_mode in ("auto", "manual") or len(source_files) <= 1:
+        root_path = target_dir
+        pairs = [(src, target_dir / src.name) for src in source_files]
+        return root_path, pairs
+
+    if entry.get("target_folder"):
+        release_dir = Path(str(entry["target_folder"]))
+    else:
+        release_dir = ensure_unique_target_dir(
+            target_dir / clean_root_name,
+            exclude_hash=entry.get("hash"),
+        )
+    return release_dir, [(src, release_dir / src.name) for src in source_files]
+
+
 def materialize_files_for_torrent(
     entry: Dict[str, Any],
     source_files: List[Path],
@@ -570,33 +686,22 @@ def materialize_files_for_torrent(
     if not source_files:
         return str(dest_dir), [], 0, 0.0
 
-    clean_root_name = sanitize_filename(entry["name"])
     created_paths: List[str] = []
+    skipped_paths: List[str] = []
     total_copied_bytes = 0
     t_transfer_start = time.time()
     copy_durations: List[float] = []
     info_h = str(entry.get("hash") or "")[:8]
+    conflict_action = str(entry.get("conflict_action") or "").strip().lower()
 
     total_expected_bytes = int(entry.get("size") or sum(f.stat().st_size for f in source_files if f.exists()))
-
-    subfolder_mode = (entry.get("subfolder_mode") or "none").strip().lower()
-    custom_subfolder = (entry.get("custom_subfolder") or entry.get("subfolder") or "").strip()
-
-    if subfolder_mode == "auto":
-        sub_name = get_subfolder_name(entry["name"])
-        target_dir = dest_dir if dest_dir.name == sub_name else (dest_dir / sub_name)
-    elif subfolder_mode == "manual":
-        clean_sub = sanitize_filename(custom_subfolder) or get_subfolder_name(entry["name"])
-        target_dir = dest_dir if dest_dir.name == clean_sub else (dest_dir / clean_sub)
-    else:
-        target_dir = dest_dir
-
-    target_dir.mkdir(parents=True, exist_ok=True)
+    root_path, planned_pairs = plan_torrent_destinations(entry, source_files, dest_dir)
+    root_path.mkdir(parents=True, exist_ok=True)
 
     def _transfer(src: Path, dst: Path, already_copied: int) -> int:
         dst.parent.mkdir(parents=True, exist_ok=True)
-        # Si le fichier de destination existe déjà et possède exactement la même taille que la source, il est complet
-        if mode == "download" and dst.exists() and not dst.is_symlink():
+        # Si aucune action explicite n'est demandée et que le fichier de destination a la même taille, on le réutilise
+        if not conflict_action and mode == "download" and dst.exists() and not dst.is_symlink():
             try:
                 src_sz = src.stat().st_size
                 if dst.stat().st_size == src_sz:
@@ -640,42 +745,31 @@ def materialize_files_for_torrent(
             os.symlink(src, dst)
             return 0
 
-    if subfolder_mode in ("auto", "manual"):
-        if len(source_files) == 1:
-            src = source_files[0]
-            dst = target_dir / src.name
-            bytes_copied = _transfer(src, dst, 0)
-            total_copied_bytes += bytes_copied
-            duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
-            return str(dst), [str(dst)], total_copied_bytes, duration
-
-        for src in source_files:
-            dst = target_dir / src.name
-            bytes_copied = _transfer(src, dst, total_copied_bytes)
-            total_copied_bytes += bytes_copied
-            created_paths.append(str(dst))
-
-        duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
-        return str(target_dir), created_paths, total_copied_bytes, duration
-
-    if len(source_files) == 1:
-        src = source_files[0]
-        dst = target_dir / src.name
-        bytes_copied = _transfer(src, dst, 0)
-        total_copied_bytes += bytes_copied
-        duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
-        return str(dst), [str(dst)], total_copied_bytes, duration
-
-    release_dir = target_dir / clean_root_name
-    release_dir.mkdir(parents=True, exist_ok=True)
-    for src in source_files:
-        dst = release_dir / src.name
+    reserved_paths: set = set()
+    for src, dst in planned_pairs:
+        if dst.exists() or dst.is_symlink():
+            if conflict_action == "skip":
+                skipped_paths.append(str(dst))
+                try:
+                    if progress_callback and src.exists():
+                        total_copied_bytes += src.stat().st_size
+                        progress_callback(total_copied_bytes, total_expected_bytes, 0.0)
+                except OSError:
+                    pass
+                continue
+            elif conflict_action == "rename":
+                dst = get_unique_file_path(dst, reserved=reserved_paths)
+        reserved_paths.add(os.path.normpath(str(dst)))
         bytes_copied = _transfer(src, dst, total_copied_bytes)
         total_copied_bytes += bytes_copied
         created_paths.append(str(dst))
 
     duration = max(0.001, sum(copy_durations) if copy_durations else (time.time() - t_transfer_start))
-    return str(release_dir), created_paths, total_copied_bytes, duration
+    if len(planned_pairs) == 1:
+        single_path = created_paths[0] if created_paths else (skipped_paths[0] if skipped_paths else str(planned_pairs[0][1]))
+        return single_path, created_paths, total_copied_bytes, duration
+
+    return str(root_path), created_paths, total_copied_bytes, duration
 
 
 def remove_local_artifacts(item: Dict[str, Any]) -> None:

@@ -26,9 +26,12 @@ from app.state import (
 )
 from app.storage import (
     download_http_file_chunked,
+    ensure_unique_target_dir,
     find_mounted_files,
+    get_unique_file_path,
     is_already_imported_by_arr,
     materialize_files_for_torrent,
+    plan_torrent_destinations,
     refresh_rclone_vfs,
     remove_local_artifacts,
 )
@@ -187,6 +190,14 @@ async def background_worker() -> None:
                     if mode == "download" and settings_db.get("delete_on_dl_complete") and ad_id and settings_db.get("api_key"):
                         await alldebrid_delete_magnet(http_client, ad_id)
                         deleted_on_ad = True
+                    if isinstance(cur_item.get("folder_files"), list):
+                        ff_status = "skipped" if cur_item.get("conflict_action") == "skip" and not linked_paths else "done"
+                        for ff_it in cur_item["folder_files"]:
+                            if isinstance(ff_it, dict) and ff_it.get("status") != "excluded":
+                                ff_it["status"] = ff_status
+                                ff_it["progress"] = 1.0
+                    cur_item.pop("conflict_action", None)
+                    cur_item.pop("conflict_info", None)
                     cur_item.update(
                         {
                             "name": item_snapshot["name"],
@@ -288,7 +299,9 @@ async def background_worker() -> None:
             subfolder_mode = (item_snapshot.get("subfolder_mode") or "none").strip().lower()
             custom_subfolder = (item_snapshot.get("custom_subfolder") or "").strip()
 
-            if subfolder_mode == "auto":
+            if item_snapshot.get("subfolder_resolved"):
+                target_dir = dest_dir
+            elif subfolder_mode == "auto":
                 sub_name = get_subfolder_name(clean_name)
                 target_dir = dest_dir if dest_dir.name == sub_name else (dest_dir / sub_name)
             elif subfolder_mode == "manual":
@@ -349,7 +362,16 @@ async def background_worker() -> None:
             if is_ad_folder:
                 ad_links: List[str] = list(item_snapshot.get("ad_redirect_links") or [])
                 total_files = len(ad_links)
-                folder_root = target_dir if target_dir.name == clean_name else (target_dir / clean_name)
+                if item_snapshot.get("target_folder"):
+                    folder_root = Path(str(item_snapshot["target_folder"]))
+                elif target_dir.name == clean_name:
+                    folder_root = target_dir
+                else:
+                    async with state_lock:
+                        folder_root = ensure_unique_target_dir(target_dir / clean_name, exclude_hash=item_id)
+                        if item_id in torrents_db:
+                            torrents_db[item_id]["target_folder"] = str(folder_root)
+                            save_state()
                 folder_root.mkdir(parents=True, exist_ok=True)
                 t_ad_start = time.time()
                 total_copied = 0
@@ -519,13 +541,36 @@ async def background_worker() -> None:
                                     _refresh_folder_progress(f"{done_or_skipped}/{total_files} ({folder_concurrency} //) : {fname}")
 
                                     rel_dst = str(dst.relative_to(folder_root))
-                                    if dst.exists() and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
-                                        total_copied += exp_sz
-                                        final_linked_paths.append(str(dst))
-                                        _set_folder_file_meta(idx, "done", fname, exp_sz, rel_path_val=rel_dst)
-                                        file_done = True
-                                        consecutive_errors = 0
-                                        break
+                                    if dst.exists() or dst.is_symlink():
+                                        c_act = str(cur_check.get("conflict_action") or "").strip().lower()
+                                        if not c_act and not (not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz):
+                                            async with state_lock:
+                                                if item_id in torrents_db:
+                                                    torrents_db[item_id]["state"] = "conflict"
+                                                    torrents_db[item_id]["dlspeed"] = 0
+                                                    torrents_db[item_id]["conflict_info"] = {
+                                                        "files": [{"name": fname, "dst": str(dst)}],
+                                                        "total": 1,
+                                                        "detected_at": int(time.time()),
+                                                    }
+                                                    save_state()
+                                            abort_exc = TransferAbortedError("Conflit fichier existant")
+                                            return
+                                        elif c_act == "skip":
+                                            _set_folder_file_meta(idx, "skipped", fname, exp_sz, err_val="Fichier existant ignoré", rel_path_val=rel_dst)
+                                            file_done = True
+                                            consecutive_errors = 0
+                                            break
+                                        elif c_act == "rename":
+                                            dst = get_unique_file_path(dst)
+                                            rel_dst = str(dst.relative_to(folder_root))
+                                        elif not c_act and not dst.is_symlink() and exp_sz > 0 and dst.stat().st_size == exp_sz:
+                                            total_copied += exp_sz
+                                            final_linked_paths.append(str(dst))
+                                            _set_folder_file_meta(idx, "done", fname, exp_sz, rel_path_val=rel_dst)
+                                            file_done = True
+                                            consecutive_errors = 0
+                                            break
 
                                     f_tmp = dst.with_name(f".{dst.name}.{item_id[:8]}.part")
 
@@ -634,6 +679,47 @@ async def background_worker() -> None:
                     on_progress,
                 )
             else:
+                if target_file.exists() or target_file.is_symlink():
+                    c_act = str(item_snapshot.get("conflict_action") or "").strip().lower()
+                    if not c_act:
+                        async with state_lock:
+                            if item_id in torrents_db:
+                                torrents_db[item_id]["state"] = "conflict"
+                                torrents_db[item_id]["dlspeed"] = 0
+                                torrents_db[item_id]["conflict_info"] = {
+                                    "files": [{"name": target_file.name, "dst": str(target_file)}],
+                                    "total": 1,
+                                    "detected_at": int(time.time()),
+                                }
+                                save_state()
+                        logger.info(f"Conflit fichier existant détecté pour DDL [{item_id[:8]}] : {target_file}")
+                        return
+                    elif c_act == "skip":
+                        now_done = int(time.time())
+                        async with state_lock:
+                            if item_id in torrents_db:
+                                torrents_db[item_id].pop("conflict_action", None)
+                                torrents_db[item_id].pop("conflict_info", None)
+                                torrents_db[item_id].update({
+                                    "name": clean_name,
+                                    "progress": 1.0,
+                                    "dlspeed": 0,
+                                    "state": "pausedUP",
+                                    "transfer_mode": "download",
+                                    "save_path": str(target_dir),
+                                    "content_path": str(target_file),
+                                    "linked_paths": [],
+                                    "completion_on": now_done,
+                                    "cloud_status": "Ignoré (fichier existant)",
+                                    "error_msg": "",
+                                })
+                                save_state()
+                        logger.info(f"Fichier DDL existant ignoré [{item_id[:8]}] : {target_file}")
+                        return
+                    elif c_act == "rename":
+                        target_file = get_unique_file_path(target_file)
+                        tmp_file = target_file.with_name(f".{target_file.name}.{item_id[:8]}.part")
+
                 total_copied, duration = await asyncio.to_thread(
                     download_http_file_chunked,
                     download_url,
@@ -801,7 +887,7 @@ async def background_worker() -> None:
                     active_items = [
                         (h, dict(item))
                         for h, item in torrents_db.items()
-                        if item["state"] not in ("pausedUP", "stalledUP", "pausedDL", "error")
+                        if item["state"] not in ("pausedUP", "stalledUP", "pausedDL", "error", "conflict")
                         and h not in copying_hashes
                     ]
 
@@ -1234,12 +1320,65 @@ async def background_worker() -> None:
                                 torrents_db[info_hash]["retry_status"] = ""
                                 save_state()
 
-                    clean_root_name = sanitize_filename(ad_filename)
-                    target_path = str(dest_dir / clean_root_name) if len(mounted_files) > 1 else str(dest_dir / mounted_files[0].name)
+                    # Peupler folder_files une seule fois pour les packs torrents multi-fichiers (sans scan disque périodique)
+                    if len(mounted_files) > 1 and not item.get("folder_files"):
+                        link_sizes = {
+                            str(lnk.get("filename") or ""): int(lnk.get("size") or 0)
+                            for lnk in links
+                            if isinstance(lnk, dict) and lnk.get("filename")
+                        }
+                        pack_files = [
+                            {
+                                "name": mf.name,
+                                "size": link_sizes.get(mf.name, 0),
+                                "status": "pending",
+                            }
+                            for mf in mounted_files
+                        ]
+                        async with state_lock:
+                            if info_hash in torrents_db and not torrents_db[info_hash].get("folder_files"):
+                                torrents_db[info_hash]["folder_files"] = pack_files
+                                save_state()
+                        item["folder_files"] = pack_files
+
+                    entry_copy = dict(item, name=ad_filename, size=ad_size)
+                    async with state_lock:
+                        root_path, planned_pairs = plan_torrent_destinations(entry_copy, mounted_files, dest_dir)
+                        if (
+                            len(mounted_files) > 1
+                            and (entry_copy.get("subfolder_mode") or "none").strip().lower() == "none"
+                            and not entry_copy.get("target_folder")
+                        ):
+                            entry_copy["target_folder"] = str(root_path)
+                            if info_hash in torrents_db:
+                                torrents_db[info_hash]["target_folder"] = str(root_path)
+                                save_state()
+
+                    # Détection non bloquante de fichiers identiques déjà existants à la destination
+                    if not item.get("conflict_action"):
+                        conflicts = [
+                            {"name": dst.name, "dst": str(dst)}
+                            for _, dst in planned_pairs
+                            if dst.exists() or dst.is_symlink()
+                        ]
+                        if conflicts:
+                            async with state_lock:
+                                if info_hash in torrents_db:
+                                    torrents_db[info_hash]["state"] = "conflict"
+                                    torrents_db[info_hash]["dlspeed"] = 0
+                                    torrents_db[info_hash]["conflict_info"] = {
+                                        "files": conflicts[:20],
+                                        "total": len(conflicts),
+                                        "detected_at": now_ts,
+                                    }
+                                    save_state()
+                            logger.info(f"Conflit fichier existant détecté pour '{ad_filename}' ({len(conflicts)} fichier(s))")
+                            continue
+
+                    target_path = str(root_path) if len(mounted_files) > 1 else str(planned_pairs[0][1])
 
                     if mode == "symlink":
                         copying_hashes.add(info_hash)
-                        entry_copy = dict(item, name=ad_filename, size=ad_size)
                         asyncio.create_task(_run_transfer(client, info_hash, entry_copy, mounted_files, mode, dest_dir, target_path))
                     else:
                         # mode == "download" (DDL copie locale)
@@ -1260,7 +1399,6 @@ async def background_worker() -> None:
                                     torrents_db[info_hash]["state"] = "copying"
                                     save_state()
                             logger.info(f"Début copie locale ({len(mounted_files)} fichier(s)) -> {dest_dir} : {ad_filename}")
-                            entry_copy = dict(item, name=ad_filename, size=ad_size)
                             asyncio.create_task(_run_transfer(client, info_hash, entry_copy, mounted_files, mode, dest_dir, target_path))
                         else:
                             async with state_lock:

@@ -230,6 +230,9 @@ def load_state() -> None:
             logger.info(f"État chargé : {len(torrents_db)} torrent(s), {len(get_services_config())} service(s) configuré(s).")
         except Exception as exc:
             logger.error(f"Impossible de lire {STATE_FILE} : {exc}")
+    env_rclone_rc = os.getenv("RCLONE_RC_URL", "").strip()
+    if env_rclone_rc:
+        settings_db["rclone_rc_url"] = env_rclone_rc
     rebuild_categories()
 
 

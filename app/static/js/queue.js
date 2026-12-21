@@ -565,7 +565,7 @@ function getItemTypeGroup(item) {
   if (isError) {
     return 'failed';
   }
-  const isPaused = state === 'pausedDL';
+  const isPaused = state === 'pausedDL' || state === 'conflict';
   if (isPaused) {
     return 'paused';
   }
@@ -830,6 +830,9 @@ function renderQueueRow(item, checkedSet, groupId = '') {
   if (state === 'pausedUP' || state === 'stalledUP') {
     badgeCls = 'ok';
     stateTxt = `${esc(t('st_completed'))} (${pct}%)`;
+  } else if (state === 'conflict') {
+    badgeCls = 'pause';
+    stateTxt = `⚠️ ${esc(t('st_conflict') || 'Conflit : fichier existant')}`;
   } else if (state === 'pausedDL') {
     badgeCls = 'pause';
     stateTxt = `${esc(t('st_paused'))} (${pct}%)`;
@@ -903,9 +906,18 @@ function renderQueueRow(item, checkedSet, groupId = '') {
     : '';
   const folderTotal = Number(item.folder_total_files) || 0;
   const folderDone = Number(item.folder_done_files) || 0;
-  const filesBtn = folderTotal > 0
-    ? `<button type="button" class="btn-sec" onclick="openFolderFilesModal('${fullId}')" style="font-size:10.5px;padding:1px 6px;border-radius:4px;" title="${esc(t('btn_folder_files') || 'Afficher la liste des fichiers par bloc')}">📁 ${folderDone}/${folderTotal}</button>`
+  const packFiles = Array.isArray(item.files) ? item.files : [];
+  const isPackExpanded = expandedPackHashes.has(item.hash);
+  const packToggleBtn = (folderTotal > 1 || packFiles.length > 1)
+    ? `<button type="button" class="btn-sec pack-files-toggle" onclick="togglePackFiles('${fullId}')" title="${esc(t('tip_toggle_pack_files') || 'Afficher / masquer la liste des fichiers')}">${isPackExpanded ? '📂' : '📁'} ${folderDone} / ${folderTotal || packFiles.length} ${esc(t('lbl_files_count') || 'fichiers')} ${isPackExpanded ? '▴' : '▾'}</button>`
     : '';
+  const filesBtn = folderTotal > 0
+    ? `<button type="button" class="btn-sec" onclick="openFolderFilesModal('${fullId}')" style="font-size:10.5px;padding:1px 6px;border-radius:4px;" title="${esc(t('btn_folder_files') || 'Afficher la liste des fichiers par bloc')}">🗂️</button>`
+    : '';
+  const packPanelHtml = (isPackExpanded && packFiles.length > 0)
+    ? `<div class="pack-files-panel">${renderPackFilesHtml(packFiles)}</div>`
+    : '';
+  const conflictHtml = state === 'conflict' ? renderConflictBoxHtml(fullId, item.conflict_info) : '';
 
   return `<tr class="queue-item-row ${groupClass} ${collapsedClass}" data-hash="${fullId}" data-group-id="${groupId}">
     <td class="col-chk"><input type="checkbox" class="row-chk" value="${fullId}" ${isChecked} onchange="updateSelection()"></td>
@@ -914,10 +926,13 @@ function renderQueueRow(item, checkedSet, groupId = '') {
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <span style="font-weight:500;">${esc(item.name)}</span>
         ${sizeBadge}
+        ${packToggleBtn}
         ${filesBtn}
         ${canSearch ? ` <a href="javascript:void(0)" onclick="searchAlternative('${fullId}')" title="${esc(t('tip_search_alternative'))}" style="text-decoration:none;font-size:12px;opacity:0.85;">🔍</a>` : ''}
       </div>
       <div style="color:#8b949e;font-size:11px;margin-top:2px;">${esc(item.save_path)}</div>
+      ${conflictHtml}
+      ${packPanelHtml}
     </td>
     <td class="col-cat">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -1402,19 +1417,31 @@ function renderQueue(items) {
           : '';
         const folderTotal = Number(item.folder_total_files) || 0;
         const folderDone = Number(item.folder_done_files) || 0;
-        const ddlFilesBtn = folderTotal > 0
-          ? `<button type="button" class="btn-sec" onclick="openFolderFilesModal('${fullId}')" style="font-size:10.5px;padding:1px 6px;border-radius:4px;">📁 ${folderDone}/${folderTotal}</button>`
+        const packFiles = Array.isArray(item.files) ? item.files : [];
+        const isPackExpanded = expandedPackHashes.has(item.hash);
+        const ddlPackToggleBtn = (folderTotal > 1 || packFiles.length > 1)
+          ? `<button type="button" class="btn-sec pack-files-toggle" onclick="togglePackFiles('${fullId}')">${isPackExpanded ? '📂' : '📁'} ${folderDone} / ${folderTotal || packFiles.length} ${esc(t('lbl_files_count') || 'fichiers')} ${isPackExpanded ? '▴' : '▾'}</button>`
           : '';
+        const ddlFilesBtn = folderTotal > 0
+          ? `<button type="button" class="btn-sec" onclick="openFolderFilesModal('${fullId}')" style="font-size:10.5px;padding:1px 6px;border-radius:4px;">🗂️</button>`
+          : '';
+        const ddlPackPanel = (isPackExpanded && packFiles.length > 0)
+          ? `<div class="pack-files-panel">${renderPackFilesHtml(packFiles)}</div>`
+          : '';
+        const ddlConflictHtml = state === 'conflict' ? renderConflictBoxHtml(fullId, item.conflict_info) : '';
 
         return `<tr>
           <td class="col-name">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <strong>${esc(item.name)}</strong>
               ${sizeBadge}
+              ${ddlPackToggleBtn}
               ${ddlFilesBtn}
               ${canDdlSearch ? ` <a href="javascript:void(0)" onclick="searchAlternative('${fullId}')" title="${esc(t('tip_search_alternative'))}" style="text-decoration:none;font-size:12px;opacity:0.85;">🔍</a>` : ''}
             </div>
             <div style="color:#8b949e;font-size:11px;margin-top:2px;">${esc(item.save_path)}</div>
+            ${ddlConflictHtml}
+            ${ddlPackPanel}
           </td>
           <td class="col-cat"><span class="tag">${esc(item.category)}</span><div style="color:#8b949e;font-size:11px;margin-top:2px;">${esc(item.save_path)}</div></td>
           <td class="col-status">
@@ -1747,6 +1774,65 @@ let ffCurrentOffset = 0;
 let ffCurrentLimit = 50;
 let ffCurrentTotal = 0;
 let ffCurrentFilter = 'all';
+
+const expandedPackHashes = new Set();
+
+function togglePackFiles(hashId) {
+  if (!hashId) return;
+  if (expandedPackHashes.has(hashId)) {
+    expandedPackHashes.delete(hashId);
+  } else {
+    expandedPackHashes.add(hashId);
+  }
+  if (window.currentQueueItems) {
+    renderQueue(window.currentQueueItems);
+  }
+}
+
+function renderPackFilesHtml(files) {
+  return files.map((f, idx) => {
+    const st = String(f.status || 'pending');
+    let icon = '⏳';
+    if (st === 'done') icon = '✅';
+    else if (st === 'downloading') icon = '⬇️';
+    else if (st === 'skipped' || st === 'error') icon = '⚠️';
+    else if (st === 'excluded') icon = '🚫';
+    const sz = Number(f.size) > 0 ? formatSize(Number(f.size)) : '--';
+    return `<div class="pack-file-row">
+      <span style="color:#8b949e;font-size:10px;min-width:22px;">#${idx + 1}</span>
+      <span class="pack-file-name" title="${esc(f.name)}">${esc(f.name)}</span>
+      <span class="mono" style="color:#8b949e;font-size:10.5px;">${sz}</span>
+      <span>${icon}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderConflictBoxHtml(hashId, conflictInfo) {
+  const files = (conflictInfo && Array.isArray(conflictInfo.files)) ? conflictInfo.files : [];
+  const total = (conflictInfo && conflictInfo.total) || files.length || 1;
+  const preview = files.slice(0, 3).map(f => esc(f.name || f.dst || '')).filter(Boolean).join(', ');
+  const more = total > 3 ? ` (+${total - 3})` : '';
+  return `<div class="conflict-box">
+    <div style="color:#d29922;font-weight:600;">⚠️ ${esc(t('conflict_detected') || 'Fichier identique déjà existant')} : <span style="color:var(--text-bright,#e6edf3);font-weight:400;">${preview}${more}</span></div>
+    <div class="conflict-actions">
+      <button type="button" class="btn-sec" onclick="resolveConflict('${hashId}', 'rename')">📝 ${esc(t('btn_conflict_rename') || 'Renommer')}</button>
+      <button type="button" class="btn-warn" onclick="resolveConflict('${hashId}', 'skip')">⏭️ ${esc(t('btn_conflict_skip') || 'Ignorer')}</button>
+      <button type="button" class="btn-del" onclick="resolveConflict('${hashId}', 'overwrite')">♻️ ${esc(t('btn_conflict_overwrite') || 'Écraser')}</button>
+    </div>
+  </div>`;
+}
+
+async function resolveConflict(hashId, action) {
+  if (!hashId || !action) return;
+  const fd = new FormData();
+  fd.append('action', action);
+  try {
+    const res = await fetch(`/api/queue/${encodeURIComponent(hashId)}/conflict`, { method: 'POST', body: fd });
+    if (res.ok && typeof refreshQueue === 'function') {
+      refreshQueue();
+    }
+  } catch (e) {}
+}
 
 function openFolderFilesModal(hashId) {
   if (!hashId) return;

@@ -13,6 +13,7 @@ services:
       - TZ=Europe/Paris
       - DEBRID_PROVIDER=alldebrid
       - RCLONE_MOUNT_DIR=/mnt/alldebrid/magnets
+      # - RCLONE_RC_URL=http://127.0.0.1:5573
       - DOWNLOAD_BASE_DIR=/mnt/virtual/Medias/DL
       - POLL_INTERVAL=3.0
     volumes:
@@ -20,6 +21,6 @@ services:
       - ./app:/app/app
       - ./requirements.txt:/app/requirements.txt
       - ./data:/data
-      - /mnt/virtual/Medias:/mnt/virtual/Medias
-      - /mnt/alldebrid:/mnt/alldebrid:rshared
+      - /mnt/virtual/Medias:/mnt/virtual/Medias:rslave
+      - /mnt/alldebrid-dl:/mnt/alldebrid:ro,rslave
     restart: unless-stopped

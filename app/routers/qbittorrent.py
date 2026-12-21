@@ -14,7 +14,7 @@ from app.alldebrid import (
     alldebrid_upload_file,
     alldebrid_upload_magnet,
 )
-from app.bencode import get_subfolder_name, is_hash_name, parse_magnet_uri, parse_torrent_bytes, sanitize_filename
+from app.bencode import get_subfolder_name, is_hash_name, parse_magnet_uri, parse_torrent_bytes, parse_torrent_files, sanitize_filename
 from app.config import logger
 from app.state import (
     categories_db,
@@ -29,6 +29,7 @@ from app.storage import (
     is_already_imported_by_arr,
     refresh_rclone_vfs,
     remove_local_artifacts,
+    resolve_effective_save_dir,
 )
 
 router = APIRouter()
@@ -136,15 +137,6 @@ async def qb_add_torrent(
                 else:
                     ad_name = ad_name_raw or name
 
-                if sub_mode == "manual" and clean_custom:
-                    effective_save_dir = save_dir / clean_custom
-                elif sub_mode == "auto":
-                    sub_name = get_subfolder_name(ad_name)
-                    effective_save_dir = save_dir / sub_name
-                else:
-                    effective_save_dir = save_dir
-                effective_save_dir.mkdir(parents=True, exist_ok=True)
-
                 is_ready = bool(ad_data.get("ready", False))
                 fail_uncached = bool(settings_db.get("fail_uncached", False))
                 initial_state = "error" if (fail_uncached and not is_ready) else "downloading"
@@ -152,6 +144,9 @@ async def qb_add_torrent(
                 now_ts = int(time.time())
 
                 async with state_lock:
+                    effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                        save_dir, ad_name, sub_mode, clean_custom, exclude_hash=info_hash
+                    )
                     torrents_db[info_hash] = {
                         "hash": info_hash,
                         "ad_id": ad_id,
@@ -177,6 +172,7 @@ async def qb_add_torrent(
                         "cloud_status": "Débridé (Cache)" if is_ready else "En attente débridage",
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
+                        "subfolder_resolved": sub_resolved,
                     }
                     save_state()
                 logger.info(f"Magnet ajouté [{cat} | {mode} -> {effective_save_dir}] ID={ad_id} ({info_hash[:8]}) : {ad_name}")
@@ -196,23 +192,18 @@ async def qb_add_torrent(
                 else:
                     ad_name = ad_name_raw or name
 
-                if sub_mode == "manual" and clean_custom:
-                    effective_save_dir = save_dir / clean_custom
-                elif sub_mode == "auto":
-                    sub_name = get_subfolder_name(ad_name)
-                    effective_save_dir = save_dir / sub_name
-                else:
-                    effective_save_dir = save_dir
-                effective_save_dir.mkdir(parents=True, exist_ok=True)
-
                 is_ready = bool(ad_data.get("ready", False))
                 fail_uncached = bool(settings_db.get("fail_uncached", False))
                 initial_state = "error" if (fail_uncached and not is_ready) else "downloading"
                 initial_err_msg = "Torrent non disponible en cache Debrid (fail_uncached activé)" if (fail_uncached and not is_ready) else ""
                 now_ts = int(time.time())
+                parsed_files = parse_torrent_files(raw_bytes)
 
                 async with state_lock:
-                    torrents_db[info_hash] = {
+                    effective_save_dir, sub_resolved = resolve_effective_save_dir(
+                        save_dir, ad_name, sub_mode, clean_custom, exclude_hash=info_hash
+                    )
+                    entry_dict: Dict[str, Any] = {
                         "hash": info_hash,
                         "ad_id": ad_id,
                         "name": ad_name,
@@ -237,7 +228,11 @@ async def qb_add_torrent(
                         "cloud_status": "Débridé (Cache)" if is_ready else "En attente débridage",
                         "subfolder_mode": sub_mode,
                         "custom_subfolder": clean_custom,
+                        "subfolder_resolved": sub_resolved,
                     }
+                    if len(parsed_files) > 1:
+                        entry_dict["folder_files"] = parsed_files
+                    torrents_db[info_hash] = entry_dict
                     save_state()
                 logger.info(f"Fichier .torrent ajouté [{cat} | {mode} -> {effective_save_dir}] ID={ad_id} ({info_hash[:8]}) : {ad_name}")
 
@@ -267,7 +262,7 @@ def _compute_qb_state_info(item: Dict[str, Any], info_hash: str) -> Tuple[str, i
         return "checkingDL", 1, (0 if progress >= 1.0 else 10)
     if raw_state in ("stalledUP", "uploading", "completed", "pausedUP") or progress >= 1.0:
         return "pausedUP", 1, 0
-    if raw_state == "pausedDL":
+    if raw_state in ("pausedDL", "conflict"):
         return "pausedDL", seeders, 86400
 
     # Torrents en attente de débridage cloud (non encore prêts)
