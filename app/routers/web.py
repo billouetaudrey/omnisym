@@ -193,6 +193,7 @@ async def ui_queue_feed():
                 ],
                 "conflict_info": item.get("conflict_info") or None,
                 "conflict_action": item.get("conflict_action") or "",
+                "force_start": bool(item.get("force_start", False)),
             }
             for h, item in items_sorted
         ]
@@ -420,6 +421,42 @@ async def api_queue_resolve_conflict(
     return JSONResponse({"status": "ok", "hash": h, "action": act})
 
 
+@router.post("/api/queue/{item_hash}/force-start")
+async def api_queue_force_start(item_hash: str):
+    """Force le démarrage immédiat d'un téléchargement en file d'attente sans respecter max_concurrent_downloads."""
+    h = item_hash.strip().lower()
+    now_ts = int(time.time())
+    async with state_lock:
+        item = torrents_db.get(h)
+        if not item:
+            return JSONResponse({"ok": False, "detail": "Élément introuvable"}, status_code=404)
+        st = str(item.get("state") or "")
+        if st in ("pausedUP", "stalledUP", "completed", "uploading"):
+            return JSONResponse({"ok": False, "detail": "Téléchargement déjà terminé"}, status_code=400)
+        if st == "copying" or (item.get("is_ddl") and st == "downloading"):
+            return JSONResponse({"ok": False, "detail": "Téléchargement déjà en cours"}, status_code=400)
+        if st in ("error", "conflict"):
+            return JSONResponse(
+                {"ok": False, "detail": f"Impossible de forcer le démarrage dans l'état '{st}'"},
+                status_code=400,
+            )
+        if st == "pausedDL":
+            if item.get("is_ddl"):
+                has_res = bool(item.get("download_url") or item.get("is_mega") or item.get("is_ad_folder"))
+                item["state"] = "queued" if has_res else "resolving"
+            else:
+                item["state"] = "checkingDL" if item.get("is_debrided") else "downloading"
+            item["error_msg"] = ""
+            item["ready_since"] = now_ts
+            item["last_progress_ts"] = float(now_ts)
+            item["metadata_since"] = now_ts
+        item["force_start"] = True
+        save_state()
+    wake_worker()
+    logger.info(f"Démarrage forcé demandé pour [{h[:8]}]")
+    return JSONResponse({"ok": True, "hash": h, "force_start": True})
+
+
 @router.post("/api/queue/speed-limit")
 async def api_queue_speed_limit(limit_mb: float = Form(...)):
     """Met à jour immédiatement la limite globale de vitesse de téléchargement (Mo/s, 0 = illimité)."""
@@ -448,6 +485,7 @@ async def api_queue_global_control(action: str = Form(...)):
                     it["state"] = "pausedDL"
                     it["dlspeed"] = 0
                     it["retry_status"] = ""
+                    it.pop("force_start", None)
                     if act == "stop_all":
                         it["eta"] = 0
                         it["restart_nonce"] = int(it.get("restart_nonce") or 0) + 1

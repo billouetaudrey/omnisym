@@ -880,6 +880,9 @@ function renderQueueRow(item, checkedSet, groupId = '') {
   }
 
   const isChecked = checkedSet.has(item.hash) ? 'checked' : '';
+  const forceStartBtn = state === 'queued'
+    ? `<button type="button" class="btn-sec btn-force-start" onclick="forceStartItem('${fullId}', this)" ${item.force_start ? 'disabled' : ''} title="${esc(t('tip_force_start') || 'Forcer le démarrage immédiat (ignorer la limite de slots)')}">${esc(t('btn_force_start') || '⚡ Forcer')}</button>`
+    : '';
   const pauseBtn = state === 'pausedDL'
     ? `<button class="btn-sec" onclick="batchAction('resume', ['${fullId}'])">${esc(t('btn_resume'))}</button>`
     : `<button class="btn-warn" onclick="batchAction('pause', ['${fullId}'])">${esc(t('btn_pause'))}</button>`;
@@ -958,6 +961,7 @@ function renderQueueRow(item, checkedSet, groupId = '') {
       <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${modeTip}" style="padding:4px 7px;">⇄</button>
       <button type="button" class="btn-warn" onclick="hardResetItems(['${fullId}'])" title="${esc(t('tip_hard_reset') || 'Effacer le sous-dossier et recommencer à 0')}" style="padding:4px 7px;">♻️</button>
       ${retryBtn}
+      ${forceStartBtn}
       ${pauseBtn}
       <button class="btn-del" onclick="openDeleteModal(['${fullId}'])">${esc(t('btn_delete'))}</button>
     </td>
@@ -1396,6 +1400,9 @@ function renderQueue(items) {
         }
 
         const fullId = esc(item.hash);
+        const ddlForceStartBtn = state === 'queued'
+          ? `<button type="button" class="btn-sec btn-force-start" onclick="forceStartItem('${fullId}', this)" ${item.force_start ? 'disabled' : ''} title="${esc(t('tip_force_start') || 'Forcer le démarrage immédiat (ignorer la limite de slots)')}">${esc(t('btn_force_start') || '⚡ Forcer')}</button>`
+          : '';
         const pauseBtn = state === 'pausedDL'
           ? `<button class="btn-sec" onclick="batchAction('resume', ['${fullId}'])">${esc(t('btn_resume'))}</button>`
           : `<button class="btn-warn" onclick="batchAction('pause', ['${fullId}'])">${esc(t('btn_pause'))}</button>`;
@@ -1461,6 +1468,7 @@ function renderQueue(items) {
             <button type="button" class="btn-sec" onclick="openChangeModeModal(['${fullId}'])" title="${esc(t('tip_change_mode') || 'Modifier le type / service et redémarrer')}" style="padding:4px 7px;">⇄</button>
             <button type="button" class="btn-warn" onclick="hardResetItems(['${fullId}'])" title="${esc(t('tip_hard_reset') || 'Effacer le sous-dossier et recommencer à 0')}" style="padding:4px 7px;">♻️</button>
             ${ddlRetryBtn}
+            ${ddlForceStartBtn}
             ${pauseBtn}
             <button class="btn-del" onclick="openDeleteModal(['${fullId}'])">${esc(t('btn_delete'))}</button>
           </td>
@@ -1832,6 +1840,19 @@ async function resolveConflict(hashId, action) {
       refreshQueue();
     }
   } catch (e) {}
+}
+
+async function forceStartItem(hashId, btn) {
+  if (!hashId) return;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(`/api/queue/${encodeURIComponent(hashId)}/force-start`, { method: 'POST' });
+    if (res.ok) {
+      if (typeof refreshQueue === 'function') refreshQueue();
+      return;
+    }
+  } catch (e) {}
+  if (btn) btn.disabled = false;
 }
 
 function openFolderFilesModal(hashId) {

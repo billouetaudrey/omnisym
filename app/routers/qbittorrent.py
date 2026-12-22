@@ -822,6 +822,7 @@ async def qb_torrents_pause(hashes: str = Form(...)):
                 torrents_db[h]["state"] = "pausedDL"
                 torrents_db[h]["dlspeed"] = 0
                 torrents_db[h]["retry_status"] = ""
+                torrents_db[h].pop("force_start", None)
         save_state()
     return PlainTextResponse("Ok.")
 
@@ -838,6 +839,7 @@ async def qb_torrents_stop(hashes: str = Form(...)):
                 it["dlspeed"] = 0
                 it["eta"] = 0
                 it["retry_status"] = ""
+                it.pop("force_start", None)
                 it["restart_nonce"] = int(it.get("restart_nonce") or 0) + 1
         save_state()
     return PlainTextResponse("Ok.")

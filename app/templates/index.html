@@ -252,6 +252,21 @@
   padding: 3px 8px;
   border-radius: 4px;
 }
+.btn-force-start {
+  font-size: 11px;
+  padding: 4px 7px;
+  color: #f0b429;
+  border-color: rgba(240, 180, 41, 0.45);
+  background: rgba(240, 180, 41, 0.1);
+}
+.btn-force-start:hover:not(:disabled) {
+  background: rgba(240, 180, 41, 0.22);
+  border-color: rgba(240, 180, 41, 0.75);
+}
+.btn-force-start:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
 </style>
 <style id="init-tab-guard">
 html[data-init-tab] #tab-queue { display: none !important; }

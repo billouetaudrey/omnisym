@@ -198,6 +198,7 @@ async def background_worker() -> None:
                                 ff_it["progress"] = 1.0
                     cur_item.pop("conflict_action", None)
                     cur_item.pop("conflict_info", None)
+                    cur_item.pop("force_start", None)
                     cur_item.update(
                         {
                             "name": item_snapshot["name"],
@@ -252,6 +253,10 @@ async def background_worker() -> None:
                 logger.warning(f"Worker: erreur notif download complete : {notif_err}")
         except TransferAbortedError:
             logger.info(f"Transfert ({mode}) interrompu pour {item_snapshot.get('name')} ({info_hash[:8]}).")
+            async with state_lock:
+                if info_hash in torrents_db:
+                    torrents_db[info_hash].pop("force_start", None)
+                    save_state()
             remove_local_artifacts({
                 "hash": info_hash,
                 "save_path": str(dest_dir),
@@ -269,6 +274,7 @@ async def background_worker() -> None:
                 if info_hash in torrents_db:
                     torrents_db[info_hash]["state"] = "error"
                     torrents_db[info_hash]["error_msg"] = f"Erreur copie/symlink : {exc}"
+                    torrents_db[info_hash].pop("force_start", None)
                     save_state()
             try:
                 from app.notifications import notifier
@@ -505,7 +511,7 @@ async def background_worker() -> None:
                                 g_max = max(1, int(settings_db.get("max_concurrent_downloads", 3)))
                                 non_folder_slots = len(active_downloads - active_folder_items)
                                 # Respecter la limite globale max_concurrent_downloads (liens + fichiers de dossiers)
-                                if (non_folder_slots + len(active_folder_files)) < g_max:
+                                if bool(cur_c.get("force_start")) or (non_folder_slots + len(active_folder_files)) < g_max:
                                     active_folder_files.add(slot_key)
                                     if cur_c.get("state") == "queued":
                                         cur_c["state"] = "copying"
@@ -759,6 +765,7 @@ async def background_worker() -> None:
                         "timestamp": now_done,
                     }
                     _update_global_download_stat(total_copied, duration)
+                    cur_item.pop("force_start", None)
                     cur_item.update(
                         {
                             "name": clean_name,
@@ -816,11 +823,15 @@ async def background_worker() -> None:
 
         except TransferAbortedError:
             logger.info(f"Téléchargement DDL interrompu/mis en pause pour {item_snapshot.get('name')} ({item_id[:8]}).")
-            cur_it = torrents_db.get(item_id)
-            if cur_it and isinstance(cur_it.get("folder_files"), list):
-                for ff_item in cur_it["folder_files"]:
-                    if ff_item.get("status") == "downloading":
-                        ff_item["status"] = "pending"
+            async with state_lock:
+                cur_it = torrents_db.get(item_id)
+                if cur_it:
+                    cur_it.pop("force_start", None)
+                    if isinstance(cur_it.get("folder_files"), list):
+                        for ff_item in cur_it["folder_files"]:
+                            if ff_item.get("status") == "downloading":
+                                ff_item["status"] = "pending"
+                    save_state()
             if tmp_file and tmp_file.exists():
                 try:
                     tmp_file.unlink(missing_ok=True)
@@ -837,6 +848,7 @@ async def background_worker() -> None:
                 if item_id in torrents_db:
                     torrents_db[item_id]["state"] = "error"
                     torrents_db[item_id]["error_msg"] = f"Erreur DDL : {exc}"
+                    torrents_db[item_id].pop("force_start", None)
                     save_state()
             try:
                 from app.notifications import notifier
@@ -1066,7 +1078,7 @@ async def background_worker() -> None:
                     if ddl_item.get("state") in ("queued", "downloading", "copying") and (
                         ddl_item.get("download_url") or ddl_item.get("is_mega") or ddl_item.get("is_ad_folder")
                     ):
-                        if _total_active_slots() < max_concurrent:
+                        if bool(ddl_item.get("force_start")) or _total_active_slots() < max_concurrent:
                             copying_hashes.add(ddl_h)
                             active_downloads.add(ddl_h)
                             if ddl_item.get("is_ad_folder"):
@@ -1417,7 +1429,7 @@ async def background_worker() -> None:
                                     save_state()
                             continue
 
-                        if _total_active_slots() < max_concurrent:
+                        if bool(item.get("force_start")) or _total_active_slots() < max_concurrent:
                             copying_hashes.add(info_hash)
                             active_downloads.add(info_hash)
                             active_target_paths.add(target_path)
