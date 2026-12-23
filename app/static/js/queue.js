@@ -1512,7 +1512,7 @@ function updateHeaderSpeedLimitBadge(status, fallbackManualMb) {
     effMb = manualMb;
   }
 
-  if (mode === 'none' || effMb <= 0) {
+  if (mode === 'none' || mode === 'adaptive' || effMb <= 0) {
     el.style.display = 'none';
     el.className = 'header-speed-limit-badge';
     el.textContent = '';
@@ -1534,12 +1534,6 @@ function updateHeaderSpeedLimitBadge(status, fallbackManualMb) {
     title = isEn
       ? `Adaptive throttling (${adaptStr}, p=${pressure.toFixed(2)}, ${streams} stream${streams > 1 ? 's' : ''}) below manual limit (${manStr})`
       : `Régulation système (${adaptStr}, p=${pressure.toFixed(2)}, ${streams} flux) sous la limite manuelle (${manStr})`;
-  } else if (mode === 'adaptive') {
-    cls = 'is-adaptive';
-    text = isEn ? `🛡️ Throttled: ${effStr}` : `🛡️ Régulé : ${effStr}`;
-    title = isEn
-      ? `Adaptive system throttling active (p=${pressure.toFixed(2)}, ${streams} stream${streams > 1 ? 's' : ''}) — cap: ${adaptStr}`
-      : `Régulation système active (p=${pressure.toFixed(2)}, ${streams} flux) — plafond : ${adaptStr}`;
   } else {
     cls = 'is-manual';
     text = isEn ? `🐢 Limited: ${effStr}` : `🐢 Limité : ${effStr}`;

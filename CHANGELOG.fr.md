@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.67] - 2026-12-23
+### Amélioré
+- **Suppression du doublon ResourceGuard dans le header (`app/static/js/queue.js`, `app/templates/index.html`)** : masquage du badge bleu redondant `Régulé : X Mo/s` (`adaptive`) sous la pilule `CPU · I/O · RG` afin de n'afficher le plafond ResourceGuard que dans la pilule métriques (gain d'une ligne sur mobile), tout en conservant le badge de limite lorsqu'une limite manuelle est active.
+
 ## [2.19.66] - 2026-12-23
 ### Ajouté
 - **Indicateur CPU, I/O & ResourceGuard dans le header (`app/routers/web.py`, `app/templates/index.html`, `app/static/css/style.css`, `app/static/js/queue.js`, `app/static/js/i18n.js`)** : exposition légère des métriques système via `/api/system/metrics` et `/api/ui/queue` (cache 2,5 s sur `CPULoadMonitor` sans sous-processus) et ajout d'une pill discrète dans l'en-tête (`CPU % · I/O % · RG`) avec coloration uniquement sur seuils élevés et repli propre sur `—` en cas d'indisponibilité.

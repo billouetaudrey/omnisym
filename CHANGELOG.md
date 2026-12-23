@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.67] - 2026-12-23
+### Improved
+- **Deduplicated header ResourceGuard indicator (`app/static/js/queue.js`, `app/templates/index.html`)**: hid the redundant blue `Throttled: X MB/s` (`adaptive`) badge below the `CPU · I/O · RG` pill so ResourceGuard throttling is displayed solely inside the metrics pill (saving a line on mobile), while preserving the speed limit badge when a manual download limit is configured.
+
 ## [2.19.66] - 2026-12-23
 ### Added
 - **Header CPU, I/O & ResourceGuard indicator (`app/routers/web.py`, `app/templates/index.html`, `app/static/css/style.css`, `app/static/js/queue.js`, `app/static/js/i18n.js`)**: added a lightweight 2.5s-cached `/api/system/metrics` feed (also included in `/api/ui/queue`) using `CPULoadMonitor` (`/proc/stat`, `/proc/loadavg`, `/proc/pressure/io`) without subprocesses, and a discrete header pill (`CPU % · I/O % · RG`) with threshold-only color coding and graceful `—` fallback.
