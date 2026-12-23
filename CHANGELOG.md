@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.65] - 2026-12-23
+### Added
+- **Force-start queued downloads (`app/worker.py`, `app/routers/web.py`, `app/static/js/queue.js`, `app/templates/index.html`)**: allows force-starting queued downloads directly from the queue UI, bypassing the concurrent slot limit.
+
+### Fixed
+- **Dead link alert deduplication (`app/notifications.py`, `app/scanner.py`, `app/config.py`)**: added a persistent TTL cache (`data/dead_link_notified.json`, configurable via `DEAD_LINK_NOTIFY_COOLDOWN_HOURS`, default `24` h) indexed by dead link path so incremental scans only notify on newly detected dead links or expired cooldowns, grouped in a single summary, and automatically purge recovered or deleted links from the cache.
+
+## [2.19.64] - 2026-12-21
+### Improved
+- **Startup, scanner & FUSE performance (`app/main.py`, `app/scanner.py`, `app/worker.py`)**: optimized application startup, incremental scanner cache reuse, and FUSE mount checks.
+
+## [2.19.63] - 2026-12-21
+### Added
+- **File conflict resolution & interactive Telegram alerts (`app/worker.py`, `app/notifications.py`, `app/storage.py`, `app/routers/web.py`)**: added conflict handling (rename, skip, overwrite) with interactive Telegram notifications, while skipping manual conflict prompts for automated Radarr/Sonarr/Whisparr additions (`/api/v2/torrents/add`).
+- **Unique folder suffixing & torrent pack file list (`app/bencode.py`, `app/storage.py`, `app/static/js/queue.js`, `app/templates/index.html`)**: added unique folder suffixing on collisions, torrent pack file listing in the UI, and `RCLONE_RC_URL` environment variable priority (`app/state.py`, `docker-compose.yml`).
+
+### Fixed
+- **Localization (`app/static/js/i18n.js`)**: added missing FR/EN translation keys for file conflict actions and torrent pack file list.
+
 ## [2.19.62] - 2026-12-20
 ### Fixed
 - **`ResourceGuard` (`app/storage.py`)**: switched PSI I/O tracking to `avg10` only (removes 0.8 s micro-spike false triggers), raised thresholds (`iowait` 18–50%, `psi_some` 20–55%, `psi_full` 12–40%), and smoothed the adaptive throttle curve (`pressure ** 1.4`).

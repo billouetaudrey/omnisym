@@ -9,6 +9,25 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.65] - 2026-12-23
+### Ajouté
+- **Démarrage forcé en file d'attente (`app/worker.py`, `app/routers/web.py`, `app/static/js/queue.js`, `app/templates/index.html`)** : permet de forcer le démarrage d'un téléchargement en attente depuis l'interface, en contournant la limite de slots simultanés.
+
+### Corrigé
+- **Déduplication des alertes de liens morts (`app/notifications.py`, `app/scanner.py`, `app/config.py`)** : ajout d'un cache persistant avec TTL (`data/dead_link_notified.json`, configurable via `DEAD_LINK_NOTIFY_COOLDOWN_HOURS`, `24` h par défaut) indexé par chemin de lien mort afin de ne notifier lors des scans incrémentaux que les nouveaux liens ou ceux dont le cooldown a expiré (regroupés en un seul résumé), et de retirer automatiquement du cache les liens redevenus valides ou purgés.
+
+## [2.19.64] - 2026-12-21
+### Amélioré
+- **Performances démarrage, scanner et FUSE (`app/main.py`, `app/scanner.py`, `app/worker.py`)** : optimisation du démarrage de l'application, du cache incrémental du scanner et des vérifications FUSE.
+
+## [2.19.63] - 2026-12-21
+### Ajouté
+- **Résolution des conflits de fichiers & alertes Telegram interactives (`app/worker.py`, `app/notifications.py`, `app/storage.py`, `app/routers/web.py`)** : gestion des conflits de fichiers (renommer, ignorer, écraser) avec notification Telegram interactive, tout en ignorant la demande manuelle pour les ajouts automatisés Radarr/Sonarr/Whisparr (`/api/v2/torrents/add`).
+- **Suffixage unique des dossiers & liste des fichiers des packs (`app/bencode.py`, `app/storage.py`, `app/static/js/queue.js`, `app/templates/index.html`)** : suffixage unique des dossiers en cas de collision, affichage de la liste des fichiers d'un pack torrent dans l'interface et priorité de la variable d'environnement `RCLONE_RC_URL` (`app/state.py`, `docker-compose.yml`).
+
+### Corrigé
+- **Traductions (`app/static/js/i18n.js`)** : ajout des clés FR/EN manquantes pour les actions de conflit de fichiers et la liste des fichiers des packs.
+
 ## [2.19.62] - 2026-12-20
 ### Corrigé
 - **`ResourceGuard` (`app/storage.py`)** : utilisation d'`avg10` uniquement pour le PSI I/O (fin des faux déclenchements sur micro-pics de 0,8 s), relèvement des seuils (`iowait` 18–50 %, `psi_some` 20–55 %, `psi_full` 12–40 %) et adoucissement de la courbe de bridage (`pressure ** 1.4`).
