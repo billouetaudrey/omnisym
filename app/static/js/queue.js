@@ -1564,6 +1564,68 @@ function updateHeaderSpeedLimitBadge(status, fallbackManualMb) {
   } catch (e) {}
 }
 
+function updateHeaderSystemMetrics(metrics) {
+  const el = document.getElementById('header-sys-metrics-badge');
+  if (!el) return;
+  const lang = typeof currentLang !== 'undefined' ? currentLang : (document.documentElement.lang || 'fr');
+  const isEn = lang === 'en';
+  const unit = isEn ? 'MB/s' : 'Mo/s';
+
+  if (!metrics || typeof metrics !== 'object') {
+    el.className = 'header-sys-metrics-badge';
+    el.textContent = 'CPU — · I/O —';
+    el.title = (typeof t === 'function' ? t('sys_metrics_unavailable') : '') || (isEn ? 'System metrics unavailable' : 'Métriques système indisponibles');
+    return;
+  }
+
+  const hasCpu = metrics.cpu_percent !== null && metrics.cpu_percent !== undefined && Number.isFinite(Number(metrics.cpu_percent));
+  const hasIo = metrics.io_wait_percent !== null && metrics.io_wait_percent !== undefined && Number.isFinite(Number(metrics.io_wait_percent));
+  const cpuVal = hasCpu ? Math.round(Number(metrics.cpu_percent)) : null;
+  const ioVal = hasIo ? Math.round(Number(metrics.io_wait_percent)) : null;
+
+  const cpuTxt = cpuVal !== null ? `${cpuVal}%` : '—';
+  const ioTxt = ioVal !== null ? `${ioVal}%` : '—';
+
+  const rg = metrics.resource_guard && typeof metrics.resource_guard === 'object' ? metrics.resource_guard : null;
+  const rgActive = Boolean(rg && rg.active);
+  const rgCap = rgActive && rg.cap_mb_s !== null && rg.cap_mb_s !== undefined ? Number(rg.cap_mb_s) : 0;
+  const rgPressure = rgActive && rg.pressure !== undefined ? Number(rg.pressure) : 0;
+
+  let text = `CPU ${cpuTxt} · I/O ${ioTxt}`;
+  if (rgActive && rgCap > 0) {
+    text += ` · RG ${formatSpeedLimitMb(rgCap)} ${unit}`;
+  } else if (rgActive) {
+    text += ' · RG';
+  }
+
+  let levelCls = '';
+  if ((cpuVal !== null && cpuVal >= 90) || (ioVal !== null && ioVal >= 40) || (rgActive && rgPressure >= 0.6)) {
+    levelCls = 'is-crit';
+  } else if ((cpuVal !== null && cpuVal >= 70) || (ioVal !== null && ioVal >= 20) || rgActive) {
+    levelCls = 'is-warn';
+  }
+
+  const titleParts = [
+    `CPU: ${hasCpu ? Number(metrics.cpu_percent).toFixed(1) + '%' : '—'}`,
+    `I/O wait: ${hasIo ? Number(metrics.io_wait_percent).toFixed(1) + '%' : '—'}`,
+  ];
+  if (metrics.load !== null && metrics.load !== undefined) {
+    const coresStr = metrics.cores ? ` / ${metrics.cores}` : '';
+    titleParts.push(`Load: ${Number(metrics.load).toFixed(2)}${coresStr}`);
+  }
+  if (metrics.psi_io_some !== null && metrics.psi_io_some !== undefined && Number(metrics.psi_io_some) > 0) {
+    titleParts.push(`PSI IO: ${Number(metrics.psi_io_some).toFixed(1)}%`);
+  }
+  if (rgActive) {
+    const capStr = rgCap > 0 ? `${formatSpeedLimitMb(rgCap)} ${unit}` : 'actif';
+    titleParts.push(`ResourceGuard: ${capStr}`);
+  }
+
+  el.className = levelCls ? `header-sys-metrics-badge ${levelCls}` : 'header-sys-metrics-badge';
+  el.textContent = text;
+  el.title = titleParts.join(' | ');
+}
+
 async function refreshQueue() {
   if (isFetching || modalOpen) return;
   isFetching = true;
@@ -1603,6 +1665,9 @@ async function refreshQueue() {
       }
       if (typeof updateHeaderSpeedLimitBadge === 'function') {
         updateHeaderSpeedLimitBadge(data.speed_limit_status, data.download_speed_limit);
+      }
+      if (typeof updateHeaderSystemMetrics === 'function') {
+        updateHeaderSystemMetrics(data.system_metrics);
       }
       if (data.disk_status) {
         if (typeof updateDiskAlertBanner === 'function') {
@@ -1676,6 +1741,9 @@ async function refreshQueue() {
     if (abortTimer) clearTimeout(abortTimer);
     try {
       updateHeaderStatus([], { ok: false, label: t('api_test_err'), detail: t('status_unreachable') });
+      if (typeof updateHeaderSystemMetrics === 'function') {
+        updateHeaderSystemMetrics(null);
+      }
     } catch (_) {}
   } finally {
     if (abortTimer) clearTimeout(abortTimer);

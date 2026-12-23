@@ -341,7 +341,10 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
             </button>
           </div>
           <div class="api-sub __ORB_CLS__" id="api-sub" title="__API_DETAIL__">__API_LABEL__</div>
-          <div id="header-speed-limit-badge" class="header-speed-limit-badge" style="display:none;" title=""></div>
+          <div class="header-meta-badges">
+            <div id="header-sys-metrics-badge" class="header-sys-metrics-badge" title="CPU &amp; I/O">CPU — · I/O —</div>
+            <div id="header-speed-limit-badge" class="header-speed-limit-badge" style="display:none;" title=""></div>
+          </div>
           <script>(function(){try{var r=localStorage.getItem('omnisym_speed_limit_badge_cache');if(!r)return;var c=JSON.parse(r);var l=document.documentElement.lang||'fr';if(!c||c.lang!==l||!c.mode||c.mode==='none'||!c.text)return;if(c.mode!=='manual'&&(!c.ts||(Date.now()-c.ts)>15000))return;var el=document.getElementById('header-speed-limit-badge');if(!el)return;el.className='header-speed-limit-badge '+(c.cls||'is-manual');el.textContent=c.text;if(c.title)el.title=c.title;el.style.display='inline-flex';}catch(e){}})();</script>
         </div>
       </div>

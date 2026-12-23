@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.66] - 2026-12-23
+### Added
+- **Header CPU, I/O & ResourceGuard indicator (`app/routers/web.py`, `app/templates/index.html`, `app/static/css/style.css`, `app/static/js/queue.js`, `app/static/js/i18n.js`)**: added a lightweight 2.5s-cached `/api/system/metrics` feed (also included in `/api/ui/queue`) using `CPULoadMonitor` (`/proc/stat`, `/proc/loadavg`, `/proc/pressure/io`) without subprocesses, and a discrete header pill (`CPU % · I/O % · RG`) with threshold-only color coding and graceful `—` fallback.
+
 ## [2.19.65] - 2026-12-23
 ### Added
 - **Force-start queued downloads (`app/worker.py`, `app/routers/web.py`, `app/static/js/queue.js`, `app/templates/index.html`)**: allows force-starting queued downloads directly from the queue UI, bypassing the concurrent slot limit.

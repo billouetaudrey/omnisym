@@ -123,13 +123,65 @@ body {
 .api-sub.err { color: #f85149; }
 .api-sub.dl { color: #d2a8ff; }
 .api-sub.sym { color: #58a6ff; }
+.header-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  max-width: 100%;
+}
+.header-sys-metrics-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(139, 148, 158, 0.10);
+  color: var(--text-muted);
+  border: 1px solid var(--border-muted);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.header-sys-metrics-badge.is-warn {
+  background: rgba(210, 153, 34, 0.16);
+  color: #e3b341;
+  border-color: rgba(210, 153, 34, 0.42);
+}
+.header-sys-metrics-badge.is-crit {
+  background: rgba(248, 81, 73, 0.16);
+  color: #ff7b72;
+  border-color: rgba(248, 81, 73, 0.45);
+}
+[data-theme="light"] .header-sys-metrics-badge {
+  background: rgba(101, 109, 118, 0.08);
+  color: #57606a;
+  border-color: rgba(101, 109, 118, 0.25);
+}
+[data-theme="light"] .header-sys-metrics-badge.is-warn {
+  background: rgba(210, 153, 34, 0.14);
+  color: #9a6700;
+  border-color: rgba(154, 103, 0, 0.35);
+}
+[data-theme="light"] .header-sys-metrics-badge.is-crit {
+  background: rgba(207, 34, 46, 0.10);
+  color: #cf222e;
+  border-color: rgba(207, 34, 46, 0.35);
+}
 .header-speed-limit-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   width: fit-content;
   max-width: 100%;
-  margin-top: 4px;
   padding: 1px 7px;
   border-radius: 999px;
   font-size: 11px;
@@ -990,10 +1042,14 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   .brand-text {
     min-width: 0;
   }
+  .header-meta-badges {
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .header-sys-metrics-badge,
   .header-speed-limit-badge {
     font-size: 10px;
     padding: 1px 6px;
-    margin-top: 3px;
   }
   .status-orb {
     width: 22px;

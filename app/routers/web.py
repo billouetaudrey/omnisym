@@ -129,6 +129,70 @@ async def api_system_disk():
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
+_SYS_METRICS_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _read_system_metrics_base() -> Dict[str, Any]:
+    """Lit les métriques CPU / I/O wait / load sans sous-processus via CPULoadMonitor."""
+    from app.storage import cpu_monitor
+    try:
+        m = cpu_monitor.get_metrics()
+        has_stat = cpu_monitor._last_total > 0.0
+        cpu_pct = round(float(m.get("cpu_pct", 0.0)), 1) if has_stat else None
+        iow_pct = round(float(m.get("iowait_pct", 0.0)), 1) if has_stat else None
+        load1 = round(float(m.get("load1", 0.0)), 2) if os.path.exists("/proc/loadavg") else None
+        cores = int(m.get("cores", 1) or 1)
+        psi_some = round(float(m.get("psi_some", 0.0)), 1)
+    except Exception:
+        cpu_pct = None
+        iow_pct = None
+        load1 = None
+        cores = os.cpu_count() or 1
+        psi_some = 0.0
+    return {
+        "cpu_percent": cpu_pct,
+        "io_wait_percent": iow_pct,
+        "psi_io_some": psi_some,
+        "load": load1,
+        "cores": cores,
+    }
+
+
+async def _get_cached_system_metrics(speed_limit_status: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Retourne les métriques CPU/I/O (cache 2.5s) et l'état ResourceGuard en mémoire."""
+    now = time.time()
+    if _SYS_METRICS_CACHE["data"] is None or (now - _SYS_METRICS_CACHE["ts"]) >= 2.5:
+        base = await asyncio.to_thread(_read_system_metrics_base)
+        _SYS_METRICS_CACHE["ts"] = now
+        _SYS_METRICS_CACHE["data"] = base
+    else:
+        base = _SYS_METRICS_CACHE["data"]
+
+    if not isinstance(speed_limit_status, dict):
+        from app.storage import get_speed_limit_status
+        speed_limit_status = get_speed_limit_status()
+
+    rg_active = bool(speed_limit_status.get("adaptive_active", False))
+    rg_cap = float(speed_limit_status.get("adaptive_mb", 0.0) or 0.0) if rg_active else None
+    rg_pressure = float(speed_limit_status.get("pressure", 0.0) or 0.0) if rg_active else 0.0
+    return {
+        **base,
+        "resource_guard": {
+            "active": rg_active,
+            "cap_mb_s": rg_cap,
+            "load": base.get("load"),
+            "pressure": rg_pressure,
+        },
+    }
+
+
+@router.get("/api/system/metrics")
+async def api_system_metrics():
+    """Retourne les métriques légères CPU, I/O wait et état ResourceGuard (cache 2.5s)."""
+    data = await _get_cached_system_metrics()
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/ui/queue")
 async def ui_queue_feed():
     async with state_lock:
@@ -217,6 +281,7 @@ async def ui_queue_feed():
     from app.storage import get_speed_limit_status
     speed_limit_status = get_speed_limit_status()
     disk_status = await _get_cached_disk_status()
+    system_metrics = await _get_cached_system_metrics(speed_limit_status)
     return JSONResponse(
         {
             "items": payload,
@@ -225,6 +290,7 @@ async def ui_queue_feed():
             "global_download_stat": global_stat,
             "download_speed_limit": float(settings_db.get("download_speed_limit", 0)),
             "speed_limit_status": speed_limit_status,
+            "system_metrics": system_metrics,
             "max_concurrent_downloads": max_concurrent,
             "active_downloads_count": active_dl_count,
             "total_cloud_speed": total_cloud_spd,
