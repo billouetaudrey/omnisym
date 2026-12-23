@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import html
+import json
 import logging
 import os
 import re
@@ -15,6 +16,7 @@ import httpx
 
 from app.alldebrid import alldebrid_upload_file, alldebrid_upload_magnet
 from app.bencode import parse_magnet_uri, parse_torrent_bytes, sanitize_filename
+from app.config import STATE_FILE
 from app.state import resolve_service, save_state, settings_db, state_lock, torrents_db
 
 logger = logging.getLogger("OmniSym.Notifications")
@@ -70,6 +72,10 @@ class TelegramNotifier:
         self._client: Optional[httpx.AsyncClient] = None
         self._detected_base_url: str = ""
         self._dead_alert_batches: Dict[str, Dict[str, Any]] = {}
+        self._dead_cache_file: Path = Path(
+            os.getenv("DEAD_LINK_NOTIFY_CACHE_FILE") or (STATE_FILE.parent / "dead_link_notified.json")
+        )
+        self._dead_notified_at: Optional[Dict[str, float]] = None
 
     def set_detected_web_base_url(self, base_url: str) -> None:
         clean = str(base_url or "").strip().rstrip("/")
@@ -384,19 +390,127 @@ class TelegramNotifier:
             rows.append([{"text": "📁 Médiathèque OmniSym", "url": scanner_url}])
         return {"inline_keyboard": rows} if rows else None
 
+    @staticmethod
+    def _dead_link_key(item: Any) -> str:
+        if isinstance(item, dict):
+            raw = item.get("path") or item.get("id") or item.get("target") or item.get("filename") or ""
+            s = str(raw).strip()
+            if not s:
+                return ""
+            return os.path.normpath(s) if item.get("path") else s
+        s = str(item or "").strip()
+        return os.path.normpath(s) if s else ""
+
+    @staticmethod
+    def _get_dead_link_cooldown_seconds() -> float:
+        try:
+            hours = float(settings_db.get("dead_link_notify_cooldown_hours", 24))
+        except (TypeError, ValueError):
+            hours = 24.0
+        return max(0.0, hours) * 3600.0
+
+    def _load_dead_link_cache(self) -> Dict[str, float]:
+        if self._dead_notified_at is not None:
+            return self._dead_notified_at
+        cache: Dict[str, float] = {}
+        if self._dead_cache_file.exists():
+            try:
+                raw = json.loads(self._dead_cache_file.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    for k, v in raw.items():
+                        if k and isinstance(v, (int, float)):
+                            cache[str(k)] = float(v)
+            except Exception as exc:
+                logger.warning(f"[TG] Impossible de lire {self._dead_cache_file} : {exc}")
+        self._dead_notified_at = cache
+        return self._dead_notified_at
+
+    def _save_dead_link_cache(self) -> None:
+        if self._dead_notified_at is None:
+            return
+        try:
+            self._dead_cache_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp_file = self._dead_cache_file.with_suffix(".tmp")
+            tmp_file.write_text(
+                json.dumps(self._dead_notified_at, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            os.replace(tmp_file, self._dead_cache_file)
+        except Exception as exc:
+            logger.warning(f"[TG] Impossible d'écrire {self._dead_cache_file} : {exc}")
+
+    def reconcile_dead_links_cache(self, current_dead: Optional[List[Dict[str, Any]]]) -> int:
+        """Supprime du cache les liens qui ne sont plus morts (redevenus valides ou purgés)."""
+        cache = self._load_dead_link_cache()
+        if not cache:
+            return 0
+        active_keys = {
+            k for k in (self._dead_link_key(it) for it in (current_dead or [])) if k
+        }
+        stale_keys = [k for k in cache if k not in active_keys]
+        if not stale_keys:
+            return 0
+        for k in stale_keys:
+            cache.pop(k, None)
+        self._save_dead_link_cache()
+        return len(stale_keys)
+
+    def forget_dead_links(self, paths_or_items: Optional[List[Any]]) -> int:
+        """Retire explicitement du cache des liens morts purgés."""
+        if not paths_or_items:
+            return 0
+        cache = self._load_dead_link_cache()
+        if not cache:
+            return 0
+        removed = 0
+        for entry in paths_or_items:
+            k = self._dead_link_key(entry)
+            if k and k in cache:
+                cache.pop(k, None)
+                removed += 1
+        if removed:
+            self._save_dead_link_cache()
+        return removed
+
     async def notify_dead_links_detected(self, dead_count: int, dead_samples: Optional[List[Dict[str, Any]]] = None):
         if not settings_db.get("telegram_notify_dead_link", True):
             return
         if dead_count <= 0:
             return
 
+        now = time.time()
+        notified_keys: List[str] = []
+        notify_items: Optional[List[Dict[str, Any]]] = dead_samples
+        notify_count = dead_count
+
+        if dead_samples:
+            cache = self._load_dead_link_cache()
+            cooldown_sec = self._get_dead_link_cooldown_seconds()
+            to_notify: List[Dict[str, Any]] = []
+            for item in dead_samples:
+                key = self._dead_link_key(item)
+                if not key:
+                    to_notify.append(item)
+                    continue
+                last_ts = cache.get(key)
+                if last_ts is None or cooldown_sec <= 0 or (now - last_ts) >= cooldown_sec:
+                    to_notify.append(item)
+                    notified_keys.append(key)
+            if not to_notify:
+                logger.debug(
+                    f"[TG] Notification liens morts ignorée : {len(dead_samples)} lien(s) déjà notifié(s) dans le cooldown."
+                )
+                return
+            notify_items = to_notify
+            notify_count = len(to_notify)
+
         alert_id = uuid.uuid4().hex[:8]
-        snapshot = [dict(it) for it in (dead_samples or [])]
+        snapshot = [dict(it) for it in (notify_items or [])]
         self._dead_alert_batches[alert_id] = {
-            "count": dead_count,
+            "count": notify_count,
             "items": snapshot,
             "paths": [str(it.get("path")) for it in snapshot if it.get("path")],
-            "created_at": time.time(),
+            "created_at": now,
             "busy": False,
         }
         if len(self._dead_alert_batches) > 40:
@@ -405,10 +519,15 @@ class TelegramNotifier:
                 self._dead_alert_batches.pop(k, None)
 
         scanner_url = self.get_scanner_url()
-        text = self._format_dead_links_body(dead_count, dead_samples, scanner_url)
+        text = self._format_dead_links_body(notify_count, notify_items, scanner_url)
         text += "\n💡 <i>Choisissez une action directe ci-dessous :</i>"
         reply_markup = self._build_dead_links_keyboard(alert_id, scanner_url, include_actions=True)
-        await self.send_message(text, reply_markup=reply_markup)
+        sent = await self.send_message(text, reply_markup=reply_markup)
+        if sent and notified_keys:
+            cache = self._load_dead_link_cache()
+            for key in notified_keys:
+                cache[key] = now
+            self._save_dead_link_cache()
 
     async def send_to_chat(self, target_chat_id: str, text: str, reply_markup: Optional[Dict[str, Any]] = None) -> bool:
         bot_token = str(settings_db.get("telegram_bot_token", "")).strip()

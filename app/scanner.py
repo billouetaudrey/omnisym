@@ -719,13 +719,15 @@ class ScannerService:
                 arr_by_path, arr_by_simp = await self._fetch_arr_media_index()
                 await self._match_arr_media(dead, arr_by_path, arr_by_simp)
 
-                if dead:
-                    try:
-                        from app.notifications import notifier
+                try:
+                    from app.notifications import notifier
+                    notifier.reconcile_dead_links_cache(dead)
+                    if dead:
                         await notifier.notify_dead_links_detected(len(dead), dead)
-                    except Exception as notif_err:
-                        logger.warning(f"Scanner: erreur notif dead links : {notif_err}")
+                except Exception as notif_err:
+                    logger.warning(f"Scanner: erreur notif dead links : {notif_err}")
 
+                if dead:
                     if settings_db.get("auto_research_dead_links", False):
                         cleaned_paths = set()
                         for item in dead:
@@ -746,6 +748,11 @@ class ScannerService:
                                     logger.warning(f"Scanner: erreur auto_research pour {item.get('filename')}: {res_err}")
                         if cleaned_paths:
                             dead = [d for d in dead if d.get("path") not in cleaned_paths]
+                            try:
+                                from app.notifications import notifier
+                                notifier.forget_dead_links(list(cleaned_paths))
+                            except Exception:
+                                pass
                             logger.info(f"Scanner: {len(cleaned_paths)} recherche(s) relancée(s) automatiquement dans *arr.")
 
                 if self._stop_requested:
@@ -1089,6 +1096,11 @@ class ScannerService:
         self.dead_symlinks = [d for d in self.dead_symlinks if d["path"] not in cleaned_set]
         self.stats["dead_symlinks"] = len(self.dead_symlinks)
         self._save_cache()
+        try:
+            from app.notifications import notifier
+            notifier.forget_dead_links(paths_to_clean)
+        except Exception:
+            pass
         if deleted_local > 0:
             try:
                 from app.notifications import notifier
@@ -1274,6 +1286,11 @@ class ScannerService:
                 if p.is_symlink() or not p.exists():
                     p.unlink(missing_ok=True)
             except OSError:
+                pass
+            try:
+                from app.notifications import notifier
+                notifier.forget_dead_links([dead_path])
+            except Exception:
                 pass
 
         arr_instances = get_arr_instances()

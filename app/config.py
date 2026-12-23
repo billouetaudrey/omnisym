@@ -102,6 +102,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "telegram_notify_scan_start": os.getenv("TELEGRAM_NOTIFY_SCAN_START", "true").lower() == "true",
     "telegram_notify_scan_complete": os.getenv("TELEGRAM_NOTIFY_SCAN_COMPLETE", "true").lower() == "true",
     "telegram_notify_dead_link": os.getenv("TELEGRAM_NOTIFY_DEAD_LINK", "true").lower() == "true",
+    "dead_link_notify_cooldown_hours": float(os.getenv("DEAD_LINK_NOTIFY_COOLDOWN_HOURS", "24")),
     "telegram_notify_download_complete": os.getenv("TELEGRAM_NOTIFY_DOWNLOAD_COMPLETE", "true").lower() == "true",
     "telegram_notify_progress": os.getenv("TELEGRAM_NOTIFY_PROGRESS", "true").lower() == "true",
     "telegram_notify_clean_dead": os.getenv("TELEGRAM_NOTIFY_CLEAN_DEAD", "true").lower() == "true",
