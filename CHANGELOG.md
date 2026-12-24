@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.69] - 2026-12-24
+### Improved
+- **Fast Docker restarts (`Dockerfile`, `.dockerignore`, `docker-compose.yml`)**: moved `pip install --no-cache-dir --root-user-action=ignore -r requirements.txt` into a dedicated `Dockerfile` layer (based on `python:3.12-slim`) and switched `docker-compose.yml` to `build: .` with a direct `uvicorn app.main:app --host 0.0.0.0 --port 6505` command, eliminating dependency reinstallation on every container restart.
+- **Explicit `SCAN_ON_STARTUP` override (`docker-compose.yml`, `app/state.py`)**: added `SCAN_ON_STARTUP=false` to `docker-compose.yml` and ensured `load_state()` honors explicit `SCAN_ON_STARTUP` environment values over persisted settings while keeping manual and periodic (`auto_scan_interval`) scans functional.
+
 ## [2.19.68] - 2026-12-24
 ### Improved
 - **Always-visible ResourceGuard status in header metrics pill (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/templates/index.html`)**: permanently display ResourceGuard state inside the `CPU · I/O · RG` pill (`RG X MB/s` with existing warning/critical colors when throttling, or `RG free` in discrete gray when idle/uncapped, with safe `RG —` fallback when metrics are unavailable).

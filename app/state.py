@@ -233,6 +233,9 @@ def load_state() -> None:
     env_rclone_rc = os.getenv("RCLONE_RC_URL", "").strip()
     if env_rclone_rc:
         settings_db["rclone_rc_url"] = env_rclone_rc
+    env_scan_startup = os.getenv("SCAN_ON_STARTUP", "").strip().lower()
+    if env_scan_startup in ("true", "false"):
+        settings_db["scan_on_startup"] = env_scan_startup == "true"
     rebuild_categories()
 
 

@@ -9,6 +9,11 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.69] - 2026-12-24
+### Amélioré
+- **Redémarrage Docker quasi instantané (`Dockerfile`, `.dockerignore`, `docker-compose.yml`)** : déplacement de `pip install --no-cache-dir --root-user-action=ignore -r requirements.txt` dans une couche dédiée du `Dockerfile` (basé sur `python:3.12-slim`) et passage de `docker-compose.yml` sur `build: .` avec lancement direct de `uvicorn app.main:app --host 0.0.0.0 --port 6505`, évitant la réinstallation des dépendances à chaque démarrage.
+- **Priorité explicite de `SCAN_ON_STARTUP` (`docker-compose.yml`, `app/state.py`)** : ajout de `SCAN_ON_STARTUP=false` dans `docker-compose.yml` et prise en compte prioritaire de la variable d'environnement `SCAN_ON_STARTUP` dans `load_state()` tout en conservant le scan manuel et le scan périodique (`auto_scan_interval`).
+
 ## [2.19.68] - 2026-12-24
 ### Amélioré
 - **État ResourceGuard permanent dans la pilule métriques du header (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/templates/index.html`)** : affichage permanent de l'état ResourceGuard dans la pilule `CPU · I/O · RG` (`RG X Mo/s` avec le code couleur existant lors d'un bridage, ou `RG libre` en gris discret lorsqu'il est inactif/sans plafond, avec repli sûr sur `RG —` en l'absence de métriques).
