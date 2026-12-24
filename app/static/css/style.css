@@ -176,6 +176,15 @@ body {
   color: #cf222e;
   border-color: rgba(207, 34, 46, 0.35);
 }
+.header-sys-metrics-badge .rg-state.rg-idle {
+  color: var(--text-muted);
+  opacity: 0.85;
+  font-weight: 500;
+}
+[data-theme="light"] .header-sys-metrics-badge .rg-state.rg-idle {
+  color: #656d76;
+  opacity: 0.9;
+}
 .header-speed-limit-badge {
   display: inline-flex;
   align-items: center;

@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.68] - 2026-12-24
+### Amélioré
+- **État ResourceGuard permanent dans la pilule métriques du header (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/templates/index.html`)** : affichage permanent de l'état ResourceGuard dans la pilule `CPU · I/O · RG` (`RG X Mo/s` avec le code couleur existant lors d'un bridage, ou `RG libre` en gris discret lorsqu'il est inactif/sans plafond, avec repli sûr sur `RG —` en l'absence de métriques).
+
 ## [2.19.67] - 2026-12-23
 ### Amélioré
 - **Suppression du doublon ResourceGuard dans le header (`app/static/js/queue.js`, `app/templates/index.html`)** : masquage du badge bleu redondant `Régulé : X Mo/s` (`adaptive`) sous la pilule `CPU · I/O · RG` afin de n'afficher le plafond ResourceGuard que dans la pilule métriques (gain d'une ligne sur mobile), tout en conservant le badge de limite lorsqu'une limite manuelle est active.

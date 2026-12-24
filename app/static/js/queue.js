@@ -1567,7 +1567,10 @@ function updateHeaderSystemMetrics(metrics) {
 
   if (!metrics || typeof metrics !== 'object') {
     el.className = 'header-sys-metrics-badge';
-    el.textContent = 'CPU — · I/O —';
+    const rgFallback = document.createElement('span');
+    rgFallback.className = 'rg-state rg-idle';
+    rgFallback.textContent = 'RG —';
+    el.replaceChildren(document.createTextNode('CPU — · I/O — · '), rgFallback);
     el.title = (typeof t === 'function' ? t('sys_metrics_unavailable') : '') || (isEn ? 'System metrics unavailable' : 'Métriques système indisponibles');
     return;
   }
@@ -1582,20 +1585,24 @@ function updateHeaderSystemMetrics(metrics) {
 
   const rg = metrics.resource_guard && typeof metrics.resource_guard === 'object' ? metrics.resource_guard : null;
   const rgActive = Boolean(rg && rg.active);
-  const rgCap = rgActive && rg.cap_mb_s !== null && rg.cap_mb_s !== undefined ? Number(rg.cap_mb_s) : 0;
-  const rgPressure = rgActive && rg.pressure !== undefined ? Number(rg.pressure) : 0;
+  const rgCapRaw = rg && rg.cap_mb_s !== null && rg.cap_mb_s !== undefined ? Number(rg.cap_mb_s) : 0;
+  const rgCap = Number.isFinite(rgCapRaw) && rgCapRaw > 0 ? rgCapRaw : 0;
+  const rgThrottling = rgActive || rgCap > 0;
+  const rgPressureRaw = rgThrottling && rg && rg.pressure !== undefined && rg.pressure !== null ? Number(rg.pressure) : 0;
+  const rgPressure = Number.isFinite(rgPressureRaw) ? rgPressureRaw : 0;
 
-  let text = `CPU ${cpuTxt} · I/O ${ioTxt}`;
-  if (rgActive && rgCap > 0) {
-    text += ` · RG ${formatSpeedLimitMb(rgCap)} ${unit}`;
+  const rgIdleLabel = (typeof t === 'function' ? t('sys_metrics_rg_idle') : '') || (isEn ? 'RG free' : 'RG libre');
+  let rgText = rgIdleLabel;
+  if (rgThrottling && rgCap > 0) {
+    rgText = `RG ${formatSpeedLimitMb(rgCap)} ${unit}`;
   } else if (rgActive) {
-    text += ' · RG';
+    rgText = 'RG';
   }
 
   let levelCls = '';
-  if ((cpuVal !== null && cpuVal >= 90) || (ioVal !== null && ioVal >= 40) || (rgActive && rgPressure >= 0.6)) {
+  if ((cpuVal !== null && cpuVal >= 90) || (ioVal !== null && ioVal >= 40) || (rgThrottling && rgPressure >= 0.6)) {
     levelCls = 'is-crit';
-  } else if ((cpuVal !== null && cpuVal >= 70) || (ioVal !== null && ioVal >= 20) || rgActive) {
+  } else if ((cpuVal !== null && cpuVal >= 70) || (ioVal !== null && ioVal >= 20) || rgThrottling) {
     levelCls = 'is-warn';
   }
 
@@ -1603,20 +1610,28 @@ function updateHeaderSystemMetrics(metrics) {
     `CPU: ${hasCpu ? Number(metrics.cpu_percent).toFixed(1) + '%' : '—'}`,
     `I/O wait: ${hasIo ? Number(metrics.io_wait_percent).toFixed(1) + '%' : '—'}`,
   ];
-  if (metrics.load !== null && metrics.load !== undefined) {
+  if (metrics.load !== null && metrics.load !== undefined && Number.isFinite(Number(metrics.load))) {
     const coresStr = metrics.cores ? ` / ${metrics.cores}` : '';
     titleParts.push(`Load: ${Number(metrics.load).toFixed(2)}${coresStr}`);
   }
-  if (metrics.psi_io_some !== null && metrics.psi_io_some !== undefined && Number(metrics.psi_io_some) > 0) {
+  if (metrics.psi_io_some !== null && metrics.psi_io_some !== undefined && Number.isFinite(Number(metrics.psi_io_some)) && Number(metrics.psi_io_some) > 0) {
     titleParts.push(`PSI IO: ${Number(metrics.psi_io_some).toFixed(1)}%`);
   }
-  if (rgActive) {
-    const capStr = rgCap > 0 ? `${formatSpeedLimitMb(rgCap)} ${unit}` : 'actif';
-    titleParts.push(`ResourceGuard: ${capStr}`);
+  if (rgThrottling) {
+    const capStr = rgCap > 0 ? `${formatSpeedLimitMb(rgCap)} ${unit}` : (isEn ? 'active' : 'actif');
+    const rgTitleTpl = typeof t === 'function' ? t('sys_metrics_rg_title_active') : '';
+    titleParts.push(rgTitleTpl ? rgTitleTpl.replace('{cap}', capStr) : `ResourceGuard: ${capStr}`);
+  } else {
+    const rgIdleTitle = typeof t === 'function' ? t('sys_metrics_rg_title_idle') : '';
+    titleParts.push(rgIdleTitle || (isEn ? 'ResourceGuard: free (no throttling)' : 'ResourceGuard : libre (aucun bridage)'));
   }
 
+  const rgSpan = document.createElement('span');
+  rgSpan.className = rgThrottling ? 'rg-state rg-active' : 'rg-state rg-idle';
+  rgSpan.textContent = rgText;
+
   el.className = levelCls ? `header-sys-metrics-badge ${levelCls}` : 'header-sys-metrics-badge';
-  el.textContent = text;
+  el.replaceChildren(document.createTextNode(`CPU ${cpuTxt} · I/O ${ioTxt} · `), rgSpan);
   el.title = titleParts.join(' | ');
 }
 

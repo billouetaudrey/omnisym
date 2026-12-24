@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.68] - 2026-12-24
+### Improved
+- **Always-visible ResourceGuard status in header metrics pill (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/templates/index.html`)**: permanently display ResourceGuard state inside the `CPU · I/O · RG` pill (`RG X MB/s` with existing warning/critical colors when throttling, or `RG free` in discrete gray when idle/uncapped, with safe `RG —` fallback when metrics are unavailable).
+
 ## [2.19.67] - 2026-12-23
 ### Improved
 - **Deduplicated header ResourceGuard indicator (`app/static/js/queue.js`, `app/templates/index.html`)**: hid the redundant blue `Throttled: X MB/s` (`adaptive`) badge below the `CPU · I/O · RG` pill so ResourceGuard throttling is displayed solely inside the metrics pill (saving a line on mobile), while preserving the speed limit badge when a manual download limit is configured.
