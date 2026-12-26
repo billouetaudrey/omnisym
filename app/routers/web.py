@@ -208,7 +208,11 @@ async def ui_queue_feed():
                 "save_path": item.get("save_path") or "",
                 "state": item.get("state") or "downloading",
                 "progress": float(item.get("progress") or 0.0),
-                "dlspeed": int(item.get("dlspeed") or 0),
+                "dlspeed": (
+                    int(item.get("dlspeed") or 0)
+                    if (item.get("state") == "copying" or (item.get("is_ddl") and item.get("state") == "downloading"))
+                    else 0
+                ),
                 "avg_speed": int(item.get("avg_speed") or 0),
                 "error_msg": item.get("error_msg") or "",
                 "is_ddl": bool(item.get("is_ddl", False)),
@@ -276,7 +280,7 @@ async def ui_queue_feed():
         total_local_spd = sum(
             int(it.get("dlspeed") or 0)
             for it in torrents_db.values()
-            if it.get("state") in ("copying", "downloading")
+            if it.get("state") == "copying" or (it.get("is_ddl") and it.get("state") == "downloading")
         )
     from app.storage import get_speed_limit_status
     speed_limit_status = get_speed_limit_status()
@@ -480,6 +484,7 @@ async def api_queue_resolve_conflict(
         item.pop("conflict_info", None)
         item["error_msg"] = ""
         item["state"] = "queued" if item.get("is_ddl") else "checkingDL"
+        item["dlspeed"] = 0
         item["restart_nonce"] = int(item.get("restart_nonce") or 0) + 1
         save_state()
     wake_worker()
@@ -513,6 +518,7 @@ async def api_queue_force_start(item_hash: str):
             else:
                 item["state"] = "checkingDL" if item.get("is_debrided") else "downloading"
             item["error_msg"] = ""
+            item["dlspeed"] = 0
             item["ready_since"] = now_ts
             item["last_progress_ts"] = float(now_ts)
             item["metadata_since"] = now_ts
@@ -563,6 +569,7 @@ async def api_queue_global_control(action: str = Form(...)):
                 else:
                     it["state"] = "downloading"
                 it["error_msg"] = ""
+                it["dlspeed"] = 0
                 it["ready_since"] = now_ts
                 it["last_progress_ts"] = float(now_ts)
                 it["metadata_since"] = now_ts

@@ -111,6 +111,19 @@ async def background_worker() -> None:
         # Compte les téléchargements unitaires + chaque fichier actif dans les dossiers
         return len(active_downloads - active_folder_items) + max(len(active_folder_items), len(active_folder_files))
 
+    def _mark_queued_locked(h: str) -> bool:
+        it = torrents_db.get(h)
+        if not it:
+            return False
+        changed = False
+        if it.get("state") != "queued":
+            it["state"] = "queued"
+            changed = True
+        if int(it.get("dlspeed") or 0) != 0:
+            it["dlspeed"] = 0
+            changed = True
+        return changed
+
     async def _run_transfer(
         http_client: httpx.AsyncClient,
         info_hash: str,
@@ -255,6 +268,7 @@ async def background_worker() -> None:
             logger.info(f"Transfert ({mode}) interrompu pour {item_snapshot.get('name')} ({info_hash[:8]}).")
             async with state_lock:
                 if info_hash in torrents_db:
+                    torrents_db[info_hash]["dlspeed"] = 0
                     torrents_db[info_hash].pop("force_start", None)
                     save_state()
             remove_local_artifacts({
@@ -273,6 +287,7 @@ async def background_worker() -> None:
             async with state_lock:
                 if info_hash in torrents_db:
                     torrents_db[info_hash]["state"] = "error"
+                    torrents_db[info_hash]["dlspeed"] = 0
                     torrents_db[info_hash]["error_msg"] = f"Erreur copie/symlink : {exc}"
                     torrents_db[info_hash].pop("force_start", None)
                     save_state()
@@ -826,6 +841,7 @@ async def background_worker() -> None:
             async with state_lock:
                 cur_it = torrents_db.get(item_id)
                 if cur_it:
+                    cur_it["dlspeed"] = 0
                     cur_it.pop("force_start", None)
                     if isinstance(cur_it.get("folder_files"), list):
                         for ff_item in cur_it["folder_files"]:
@@ -847,6 +863,7 @@ async def background_worker() -> None:
             async with state_lock:
                 if item_id in torrents_db:
                     torrents_db[item_id]["state"] = "error"
+                    torrents_db[item_id]["dlspeed"] = 0
                     torrents_db[item_id]["error_msg"] = f"Erreur DDL : {exc}"
                     torrents_db[item_id].pop("force_start", None)
                     save_state()
@@ -873,6 +890,15 @@ async def background_worker() -> None:
                 logger.warning(f"Erreur vérification santé API initiale : {health_err}")
 
         asyncio.create_task(_safe_health_check(), name="OmniSym-InitialHealthCheck")
+
+        async with state_lock:
+            reset_cnt = 0
+            for it in torrents_db.values():
+                if it.get("state") in ("queued", "copying", "checkingDL", "resolving", "conflict") and int(it.get("dlspeed") or 0) != 0:
+                    it["dlspeed"] = 0
+                    reset_cnt += 1
+            if reset_cnt:
+                save_state()
 
         while True:
             poll_interval = max(1.5, float(settings_db.get("poll_interval", 3.0)))
@@ -1013,6 +1039,7 @@ async def background_worker() -> None:
                                     "ad_redirect_links": redirect_links,
                                     "folder_files": folder_files,
                                     "state": "queued",
+                                    "dlspeed": 0,
                                     "is_debrided": True,
                                     "cloud_status": f"AllDebrid ({len(redirect_links)} fichiers)",
                                     "error_msg": "",
@@ -1038,6 +1065,7 @@ async def background_worker() -> None:
                                     "mega_info": mega_info,
                                     "folder_files": folder_files_m,
                                     "state": "queued",
+                                    "dlspeed": 0,
                                     "is_debrided": True,
                                     "cloud_status": "Mega.nz (Natif)",
                                     "error_msg": "",
@@ -1054,6 +1082,7 @@ async def background_worker() -> None:
                                     "is_mega": False,
                                     "is_ad_folder": False,
                                     "state": "queued",
+                                    "dlspeed": 0,
                                     "is_debrided": True,
                                     "cloud_status": "Débridé",
                                     "error_msg": "",
@@ -1090,8 +1119,7 @@ async def background_worker() -> None:
                             asyncio.create_task(_run_ddl_download(client, ddl_h, entry_copy, ddl_dest))
                         else:
                             async with state_lock:
-                                if ddl_h in torrents_db and torrents_db[ddl_h]["state"] != "queued":
-                                    torrents_db[ddl_h]["state"] = "queued"
+                                if _mark_queued_locked(ddl_h):
                                     save_state()
 
                 # 2. Traitement des torrents
@@ -1245,6 +1273,7 @@ async def background_worker() -> None:
                                 torrents_db[info_hash]["size"] = ad_size
                                 torrents_db[info_hash]["progress"] = min(0.99, round(progress, 4))
                                 torrents_db[info_hash]["state"] = "downloading"
+                                torrents_db[info_hash]["dlspeed"] = 0
                                 torrents_db[info_hash]["is_debrided"] = False
                                 torrents_db[info_hash]["debrid_cached"] = False
                                 torrents_db[info_hash]["seeders"] = seeders
@@ -1268,6 +1297,7 @@ async def background_worker() -> None:
                             torrents_db[info_hash]["transfer_mode"] = mode
                             torrents_db[info_hash]["save_path"] = str(dest_dir)
                             torrents_db[info_hash]["state"] = "checkingDL"
+                            torrents_db[info_hash]["dlspeed"] = 0
                             torrents_db[info_hash]["is_debrided"] = True
                             torrents_db[info_hash]["cloud_status"] = "Débridé"
                             save_state()
@@ -1424,8 +1454,7 @@ async def background_worker() -> None:
                         # Si un autre transfert écrit déjà vers exactement le même dossier cible, on attend qu'il termine
                         if target_path in active_target_paths:
                             async with state_lock:
-                                if info_hash in torrents_db and torrents_db[info_hash]["state"] != "queued":
-                                    torrents_db[info_hash]["state"] = "queued"
+                                if _mark_queued_locked(info_hash):
                                     save_state()
                             continue
 
@@ -1441,8 +1470,7 @@ async def background_worker() -> None:
                             asyncio.create_task(_run_transfer(client, info_hash, entry_copy, mounted_files, mode, dest_dir, target_path))
                         else:
                             async with state_lock:
-                                if info_hash in torrents_db and torrents_db[info_hash]["state"] != "queued":
-                                    torrents_db[info_hash]["state"] = "queued"
+                                if _mark_queued_locked(info_hash):
                                     save_state()
 
             except Exception as exc:

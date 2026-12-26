@@ -9,6 +9,11 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.71] - 2026-12-27
+### Corrigé
+- **Réinitialisation des débits résiduels `dlspeed` (`app/worker.py`, `app/routers/web.py`)** : remise à `0` explicite de `dlspeed` dès qu'un élément passe ou repasse en `queued` (ainsi qu'en `checkingDL`/`downloading`/`error`/interruption et au démarrage du worker), et forçage à `0` dans `/api/ui/queue` et `total_local_spd` hors copie locale active.
+- **Alignement des compteurs et débits côté interface (`app/static/js/queue.js`)** : alignement de `updateHeaderStatus`, `matchesQueueFilter`, `renderGroupHeaderRow` (`activeTransfers`), `getActiveItemSpeed` (`INACTIVE_SPEED_STATES`) et de la barre de vitesse globale sur `getItemTypeGroup(it) === 'copying'`, en excluant strictement les éléments `queued` et `waiting_rclone`.
+
 ## [2.19.70] - 2026-12-27
 - Ajout de la catégorie `waiting_rclone` dans le regroupement de la file (`queue.js`), `VALID_FILTERS`, `grpOrder` et traductions FR/EN (`i18n.js`).
 

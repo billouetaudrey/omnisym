@@ -237,14 +237,13 @@ function updateHeaderStatus(items, apiHealth) {
   const sub = document.getElementById('api-sub');
   if (!orb || !sub) return;
 
-  const activeStates = new Set(['downloading', 'checkingDL', 'copying']);
-  const activeItems = (items || []).filter(t => activeStates.has(t.state));
-  const activeDl = activeItems.filter(t => t.transfer_mode === 'download' && isItemDebrided(t));
-  const activeCloud = activeItems.filter(t => !isItemDebrided(t));
-  const activeSym = activeItems.filter(t => t.transfer_mode !== 'download' && isItemDebrided(t));
+  const copyingItems = (items || []).filter(t => getItemTypeGroup(t) === 'copying');
+  const activeDl = copyingItems.filter(t => t.transfer_mode === 'download');
+  const activeCloud = (items || []).filter(t => getItemTypeGroup(t) === 'debriding');
+  const activeSym = copyingItems.filter(t => t.transfer_mode !== 'download');
 
-  const totalCloudSpeed = (items || []).reduce((acc, it) => acc + (!isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.cloud_speed) || 0) : 0), 0);
-  const totalLocalSpeed = (items || []).reduce((acc, it) => acc + (isItemDebrided(it) && !INACTIVE_SPEED_STATES.has(it.state) ? (Number(it.dlspeed) || 0) : 0), 0);
+  const totalCloudSpeed = activeCloud.reduce((acc, it) => acc + (Number(it.cloud_speed) || 0), 0);
+  const totalLocalSpeed = copyingItems.reduce((acc, it) => acc + getActiveItemSpeed(it), 0);
 
   const apiOk = Boolean(apiHealth && apiHealth.ok);
   const apiBaseLabel = (apiHealth && apiHealth.label) || (apiOk ? t('api_test_ok') : t('api_test_err'));
@@ -534,19 +533,22 @@ function matchesQueueFilter(item, filter) {
   if (filter === 'completed') {
     return isCompleted;
   }
+  if (filter === 'waiting_rclone') {
+    return getItemTypeGroup(item) === 'waiting_rclone';
+  }
   if (filter === 'queued') {
-    return !isCompleted && !isError && !isPaused && state === 'queued';
+    return getItemTypeGroup(item) === 'queued';
   }
 
   const isDebrided = isItemDebrided(item);
 
   if (filter === 'debriding') {
-    // Débridage en cours : pas terminé, pas erreur, pas pause, et PAS ENCORE DÉBRIDÉ
-    return !isCompleted && !isError && !isPaused && !isDebrided;
+    // Débridage en cours : aligné sur getItemTypeGroup
+    return getItemTypeGroup(item) === 'debriding';
   }
   if (filter === 'copying') {
-    // Copie locale active : débridé, pas en attente, pas terminé, pas erreur, pas pause
-    return !isCompleted && !isError && !isPaused && isDebrided && state !== 'queued';
+    // Copie locale active : aligné sur getItemTypeGroup (exclut queued et waiting_rclone)
+    return getItemTypeGroup(item) === 'copying';
   }
   if (filter === 'downloading') {
     // Tous transferts débridés (copie ou queued)
@@ -739,7 +741,12 @@ function renderGroupHeaderRow(groupId, groupIcon, groupTitle, count, badgeClass 
   let timeBadges = '';
   if (itemsList && itemsList.length > 0) {
     const isTransferGroup = groupId === 'downloading' || groupId === 'debriding' || (groupId.startsWith('mode_') && (groupId.includes('download') || groupId.includes('ddl'))) || (groupId.startsWith('cat_'));
-    const activeTransfers = groupId === 'queued' ? [] : itemsList.filter(it => it.state !== 'queued' && (getActiveItemSpeed(it) > 0 || it.state === 'copying' || (!isItemDebrided(it) && it.state === 'downloading')));
+    const activeTransfers = (groupId === 'queued' || groupId === 'waiting_rclone')
+      ? []
+      : itemsList.filter(it => {
+          const grp = getItemTypeGroup(it);
+          return grp === 'copying' || grp === 'debriding';
+        });
 
     if (activeTransfers.length > 0) {
       const nowSec = Math.floor(Date.now() / 1000);
@@ -1149,9 +1156,11 @@ function copySelectedLinks(btnEl) {
   });
 }
 
-const INACTIVE_SPEED_STATES = new Set(['queued', 'pausedDL', 'error', 'pausedUP', 'stalledUP', 'checkingDL', 'resolving']);
+const INACTIVE_SPEED_STATES = new Set(['queued', 'waiting_rclone', 'rclone_wait', 'pausedDL', 'conflict', 'error', 'pausedUP', 'stalledUP', 'checkingDL', 'resolving']);
 function getActiveItemSpeed(it) {
   if (!it || INACTIVE_SPEED_STATES.has(it.state)) return 0;
+  const grp = getItemTypeGroup(it);
+  if (grp !== 'copying' && grp !== 'debriding') return 0;
   return isItemDebrided(it) ? (Number(it.dlspeed) || 0) : (Number(it.cloud_speed) || 0);
 }
 
@@ -1237,8 +1246,8 @@ function renderQueue(items) {
   };
 
   // Calcul et mise à jour des débits globaux en temps réel
-  const totalCloudSpeed = allItems.reduce((acc, it) => acc + (!isItemDebrided(it) && it.state !== 'error' && it.state !== 'pausedDL' ? (Number(it.cloud_speed) || 0) : 0), 0);
-  const totalLocalSpeed = allItems.reduce((acc, it) => acc + (isItemDebrided(it) && !INACTIVE_SPEED_STATES.has(it.state) ? (Number(it.dlspeed) || 0) : 0), 0);
+  const totalCloudSpeed = allItems.reduce((acc, it) => acc + (getItemTypeGroup(it) === 'debriding' ? (Number(it.cloud_speed) || 0) : 0), 0);
+  const totalLocalSpeed = allItems.reduce((acc, it) => acc + (getItemTypeGroup(it) === 'copying' ? getActiveItemSpeed(it) : 0), 0);
   window._omnisymHasActiveSpeed = (totalLocalSpeed > 0 || totalCloudSpeed > 0);
 
   const elCloud = document.getElementById('global-cloud-speed-val');
@@ -1402,7 +1411,7 @@ function renderQueue(items) {
         } else if (state === 'queued') {
           badgeCls = 'pause';
           stateTxt = `${esc(t('st_queued') || 'En attente (slot DL)')}`;
-        } else if (state === 'copying' || item.dlspeed > 0) {
+        } else if (state === 'copying' || (state === 'downloading' && item.dlspeed > 0)) {
           badgeCls = 'run';
           stateTxt = `${esc(t('st_downloading'))} (${pct}%)`;
           if (item.dlspeed > 0) stateTxt += ` • ${formatSpeed(item.dlspeed)}`;
