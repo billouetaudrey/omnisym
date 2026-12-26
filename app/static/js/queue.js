@@ -582,6 +582,9 @@ function getItemTypeGroup(item) {
   if (state === 'queued') {
     return 'queued';
   }
+  if (state === 'checkingDL' || state === 'resolving') {
+    return 'waiting_rclone';
+  }
 
   const isDebrided = isItemDebrided(item);
 

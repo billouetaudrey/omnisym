@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.72] - 2026-12-27
+- Exclude `checkingDL` and `resolving` transient states from `copying` in `getItemTypeGroup` (`queue.js`) to prevent `3/4` badge flashes.
+
 ## [2.19.71] - 2026-12-27
 ### Fixed
 - **Residual `dlspeed` reset on queued/inactive items (`app/worker.py`, `app/routers/web.py`)**: explicitly reset `dlspeed = 0` whenever an item enters or returns to `queued` (or `checkingDL`/`downloading`/`error`/aborted states, as well as on worker startup), and force `dlspeed` to `0` in `/api/ui/queue` and `total_local_spd` when an item is not actively copying.

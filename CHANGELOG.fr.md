@@ -9,6 +9,9 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.72] - 2026-12-27
+- Exclusion des états transitoires `checkingDL` et `resolving` du groupe `copying` dans `getItemTypeGroup` (`queue.js`) pour éviter les flashs `3/4`.
+
 ## [2.19.71] - 2026-12-27
 ### Corrigé
 - **Réinitialisation des débits résiduels `dlspeed` (`app/worker.py`, `app/routers/web.py`)** : remise à `0` explicite de `dlspeed` dès qu'un élément passe ou repasse en `queued` (ainsi qu'en `checkingDL`/`downloading`/`error`/interruption et au démarrage du worker), et forçage à `0` dans `/api/ui/queue` et `total_local_spd` hors copie locale active.
