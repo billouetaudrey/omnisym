@@ -739,7 +739,7 @@ function renderGroupHeaderRow(groupId, groupIcon, groupTitle, count, badgeClass 
   let timeBadges = '';
   if (itemsList && itemsList.length > 0) {
     const isTransferGroup = groupId === 'downloading' || groupId === 'debriding' || (groupId.startsWith('mode_') && (groupId.includes('download') || groupId.includes('ddl'))) || (groupId.startsWith('cat_'));
-    const activeTransfers = groupId === 'queued' ? [] : itemsList.filter(it => getActiveItemSpeed(it) > 0 || it.state === 'copying' || (!isItemDebrided(it) && it.state === 'downloading'));
+    const activeTransfers = groupId === 'queued' ? [] : itemsList.filter(it => it.state !== 'queued' && (getActiveItemSpeed(it) > 0 || it.state === 'copying' || (!isItemDebrided(it) && it.state === 'downloading')));
 
     if (activeTransfers.length > 0) {
       const nowSec = Math.floor(Date.now() / 1000);
