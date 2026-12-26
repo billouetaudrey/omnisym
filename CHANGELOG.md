@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.70] - 2026-12-27
+- Add `waiting_rclone` group in queue grouping (`queue.js`), `VALID_FILTERS`, `grpOrder`, and FR/EN labels (`i18n.js`).
+
 ## [2.19.69] - 2026-12-24
 ### Improved
 - **Fast Docker restarts (`Dockerfile`, `.dockerignore`, `docker-compose.yml`)**: moved `pip install --no-cache-dir --root-user-action=ignore -r requirements.txt` into a dedicated `Dockerfile` layer (based on `python:3.12-slim`) and switched `docker-compose.yml` to `build: .` with a direct `uvicorn app.main:app --host 0.0.0.0 --port 6505` command, eliminating dependency reinstallation on every container restart.

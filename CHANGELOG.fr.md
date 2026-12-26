@@ -9,6 +9,9 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.70] - 2026-12-27
+- Ajout de la catégorie `waiting_rclone` dans le regroupement de la file (`queue.js`), `VALID_FILTERS`, `grpOrder` et traductions FR/EN (`i18n.js`).
+
 ## [2.19.69] - 2026-12-24
 ### Amélioré
 - **Redémarrage Docker quasi instantané (`Dockerfile`, `.dockerignore`, `docker-compose.yml`)** : déplacement de `pip install --no-cache-dir --root-user-action=ignore -r requirements.txt` dans une couche dédiée du `Dockerfile` (basé sur `python:3.12-slim`) et passage de `docker-compose.yml` sur `build: .` avec lancement direct de `uvicorn app.main:app --host 0.0.0.0 --port 6505`, évitant la réinstallation des dépendances à chaque démarrage.

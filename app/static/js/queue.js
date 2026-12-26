@@ -303,7 +303,7 @@ let currentQueueSortField = 'added';
 let currentQueueSortOrder = 'desc';
 let currentQueueSearchQuery = '';
 
-const VALID_FILTERS = new Set(['all', 'copying', 'queued', 'downloading', 'debriding', 'failed', 'completed', 'paused']);
+const VALID_FILTERS = new Set(['all', 'copying', 'queued', 'waiting_rclone', 'downloading', 'debriding', 'failed', 'completed', 'paused']);
 const VALID_GROUPINGS = new Set(['status', 'category', 'mode', 'none']);
 const VALID_SORT_FIELDS = new Set(['id', 'name', 'category', 'speed', 'status', 'added']);
 
@@ -477,7 +477,7 @@ function sortQueueItemList(itemsList) {
       return (Number(a.progress || 0) - Number(b.progress || 0)) * mult;
     }
     if (currentQueueSortField === 'status') {
-      const grpOrder = { 'copying': 1, 'queued': 2, 'debriding': 3, 'failed': 4, 'paused': 5, 'completed': 6, 'other': 7 };
+      const grpOrder = { 'copying': 1, 'queued': 2, 'waiting_rclone': 3, 'debriding': 4, 'failed': 5, 'paused': 6, 'completed': 7, 'other': 8 };
       const ga = grpOrder[getItemTypeGroup(a)] || 9;
       const gb = grpOrder[getItemTypeGroup(b)] || 9;
       if (ga !== gb) return (ga - gb) * mult;
@@ -568,6 +568,14 @@ function getItemTypeGroup(item) {
   const isPaused = state === 'pausedDL' || state === 'conflict';
   if (isPaused) {
     return 'paused';
+  }
+  if (
+    state === 'waiting_rclone' ||
+    state === 'rclone_wait' ||
+    Boolean(item.rclone_waiting) ||
+    (Number(item.retry_attempt) > 0 && !isCompleted)
+  ) {
+    return 'waiting_rclone';
   }
   if (state === 'queued') {
     return 'queued';
@@ -1333,6 +1341,7 @@ function renderQueue(items) {
     const statusGroupsDef = [
       { id: 'copying', icon: '📥', labelKey: 'q_grp_copying', badgeCls: 'run', defaultLabel: t('q_grp_copying') || 'Copie locale en cours' },
       { id: 'queued', icon: '⏳', labelKey: 'q_grp_queued', badgeCls: 'pause', defaultLabel: t('q_grp_queued') || 'En attente de slot' },
+      { id: 'waiting_rclone', icon: '☁️', labelKey: 'q_grp_waiting_rclone', badgeCls: 'pause', defaultLabel: t('q_grp_waiting_rclone') || 'Attente rclone' },
       { id: 'debriding', icon: '☁️', labelKey: 'q_grp_debriding', badgeCls: 'run', defaultLabel: t('q_grp_debriding') || 'Débridage cloud en cours' },
       { id: 'failed', icon: '❌', labelKey: 'q_grp_failed', badgeCls: 'err', defaultLabel: t('q_grp_failed') || 'En échec / Erreurs' },
       { id: 'paused', icon: '⏸️', labelKey: 'q_grp_paused', badgeCls: 'pause', defaultLabel: 'En pause' },
