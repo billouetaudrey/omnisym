@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.74] - 2026-12-28
+- **Custom destination folder for manual Magnet & `.torrent` uploads (`app/templates/index.html`, `app/static/js/queue.js`, `app/routers/web.py`)**: added a destination folder input (`#upload-torrent-dest-path`, with automatic folder browser button via `explorer.js`) pre-filled from the selected service/category and updated live in the preview, sent as `save_path` on `/api/torrents/upload`, validated against path traversal and restricted to allowed roots (`_validate_custom_dest_path`), and preserved across `force-sync` renames (`_update_auto_subfolder_on_rename`).
+
 ## [2.19.73] - 2026-12-28
 - **Pack modal keyword search & exclusion (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/web.py`)**: added a case-insensitive keyword input (comma, space, or newline separated) with live block-paginated preview/filtering across `name`/`path`/`rel_path` (respecting the active status filter), `localStorage` persistence with quick reset, matching row selection, and one-click keyword exclusion with protection for `done`/`downloading` files unless confirmed.
 

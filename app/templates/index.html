@@ -2033,12 +2033,18 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
           </div>
           <div class="field" style="margin-bottom:0;">
             <label style="font-size:12px; font-weight:600;" data-i18n="lbl_transfer_mode">Mode de transfert :</label>
-            <select id="upload-transfer-mode" style="width:100%; padding:8px; font-size:13px; border-radius:6px;">
+            <select id="upload-transfer-mode" onchange="updateUploadTorrentPreview()" style="width:100%; padding:8px; font-size:13px; border-radius:6px;">
               <option value="auto" data-i18n="opt_mode_auto">Auto (selon le service)</option>
               <option value="download" data-i18n="opt_mode_download">Téléchargement réel (copie locale)</option>
               <option value="symlink" data-i18n="opt_mode_symlink">Symlink (instantané)</option>
             </select>
           </div>
+        </div>
+        <div style="margin-top:10px;">
+          <label style="font-size:12px; font-weight:600; color:var(--text-bright); display:block; margin-bottom:4px;" data-i18n="lbl_ddl_dest_path">
+            📁 Dossier de destination complet :
+          </label>
+          <input type="text" id="upload-torrent-dest-path" oninput="updateUploadTorrentPreview()" onchange="updateUploadTorrentPreview()" placeholder="/mnt/virtual/Medias/DL" style="width:100%; box-sizing:border-box; font-family:monospace; font-size:12px; padding:8px 10px; border-radius:6px; border:1px solid var(--border-muted); background:var(--bg-card); color:var(--text-bright);">
         </div>
         <div class="grid" style="grid-template-columns: 1fr 1fr; gap:12px; margin-top:10px;">
           <div class="field" style="margin-bottom:0;">
@@ -2051,7 +2057,7 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
           </div>
           <div class="field" id="upload-subfolder-custom-field" style="margin-bottom:0; display:none;">
             <label style="font-size:12px; font-weight:600;" data-i18n="lbl_subfolder_custom">Nom du sous-dossier :</label>
-            <input type="text" id="upload-subfolder-custom" oninput="onUploadCategoryChange()" placeholder="ex: MonDossier" data-i18n-placeholder="ph_subfolder_custom" style="width:100%; box-sizing:border-box; padding:8px 10px; font-size:13px; border-radius:6px; border:1px solid var(--border-muted); background:var(--bg-card); color:var(--text-bright);">
+            <input type="text" id="upload-subfolder-custom" oninput="updateUploadTorrentPreview()" placeholder="ex: MonDossier" data-i18n-placeholder="ph_subfolder_custom" style="width:100%; box-sizing:border-box; padding:8px 10px; font-size:13px; border-radius:6px; border:1px solid var(--border-muted); background:var(--bg-card); color:var(--text-bright);">
           </div>
         </div>
         <div id="upload-dest-preview" style="margin-top:8px; font-size:11px; color:var(--text-muted); word-break:break-all;"></div>

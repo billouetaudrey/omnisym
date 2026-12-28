@@ -2923,7 +2923,7 @@ function onUploadSubfolderChange() {
   if (sel && customField) {
     customField.style.display = sel.value === 'manual' ? 'block' : 'none';
   }
-  onUploadCategoryChange();
+  updateUploadTorrentPreview();
 }
 
 function onUploadDdlSubfolderChange() {
@@ -2942,7 +2942,26 @@ function onDdlPageSubfolderChange() {
   }
 }
 
+function getCategoryDefaultDestPath() {
+  const catSel = document.getElementById('upload-category');
+  if (!catSel || catSel.selectedIndex < 0) return '/mnt/virtual/Medias/DL';
+  const opt = catSel.options[catSel.selectedIndex];
+  if (!opt) return '/mnt/virtual/Medias/DL';
+  const sub = opt.getAttribute('data-subpath') || opt.value;
+  const baseInput = document.getElementById('download_base_dir');
+  const baseDir = (baseInput ? baseInput.value.trim() : '') || '/mnt/virtual/Medias/DL';
+  return sub.startsWith('/') ? sub : `${baseDir.replace(/\/+$/, '')}/${sub}`;
+}
+
 function onUploadCategoryChange() {
+  const destInput = document.getElementById('upload-torrent-dest-path');
+  if (destInput) {
+    destInput.value = getCategoryDefaultDestPath();
+  }
+  updateUploadTorrentPreview();
+}
+
+function updateUploadTorrentPreview() {
   const catSel = document.getElementById('upload-category');
   const preview = document.getElementById('upload-dest-preview');
   if (!catSel || !preview) return;
@@ -2950,11 +2969,14 @@ function onUploadCategoryChange() {
   const opt = catSel.options[catSel.selectedIndex];
   if (!opt) return;
 
-  const sub = opt.getAttribute('data-subpath') || opt.value;
-  const mode = opt.getAttribute('data-mode') || 'download';
-  const baseInput = document.getElementById('download_base_dir');
-  const baseDir = (baseInput ? baseInput.value.trim() : '') || '/mnt/virtual/Medias/DL';
-  let target = sub.startsWith('/') ? sub : `${baseDir.replace(/\/+$/, '')}/${sub}`;
+  const modeSel = document.getElementById('upload-transfer-mode');
+  const selectedMode = modeSel ? modeSel.value : 'auto';
+  const mode = (selectedMode === 'download' || selectedMode === 'symlink')
+    ? selectedMode
+    : (opt.getAttribute('data-mode') || 'download');
+
+  const destInput = document.getElementById('upload-torrent-dest-path');
+  let target = (destInput && destInput.value.trim()) ? destInput.value.trim() : getCategoryDefaultDestPath();
 
   const subModeEl = document.getElementById('upload-subfolder-mode');
   const subMode = subModeEl ? subModeEl.value : 'none';
@@ -3044,6 +3066,10 @@ async function submitTorrentUpload() {
 
   if (currentUploadTab === 'magnet') {
     fd.append('magnet', magnetVal);
+    const torrentDestInput = document.getElementById('upload-torrent-dest-path');
+    if (torrentDestInput && torrentDestInput.value.trim()) {
+      fd.append('save_path', torrentDestInput.value.trim());
+    }
     const subModeEl = document.getElementById('upload-subfolder-mode');
     const customEl = document.getElementById('upload-subfolder-custom');
     if (subModeEl) fd.append('subfolder_mode', subModeEl.value);
@@ -3051,6 +3077,10 @@ async function submitTorrentUpload() {
   } else if (currentUploadTab === 'file') {
     for (const file of selectedTorrentFiles) {
       fd.append('torrent_files', file, file.name);
+    }
+    const torrentDestInput = document.getElementById('upload-torrent-dest-path');
+    if (torrentDestInput && torrentDestInput.value.trim()) {
+      fd.append('save_path', torrentDestInput.value.trim());
     }
     const subModeEl = document.getElementById('upload-subfolder-mode');
     const customEl = document.getElementById('upload-subfolder-custom');

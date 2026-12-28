@@ -47,6 +47,60 @@ STATIC_DIR = BASE_DIR / "static"
 TEMPLATES_DIR = BASE_DIR / "templates"
 
 
+def _validate_custom_dest_path(raw_path: str, base_fallback: Optional[Path] = None) -> Path:
+    """Valide un dossier de destination personnalisé (anti-path traversal et racines autorisées)."""
+    cleaned = (raw_path or "").strip()
+    if not cleaned or "\x00" in cleaned:
+        raise ValueError("Chemin de destination invalide.")
+    candidate = Path(cleaned)
+    if ".." in candidate.parts:
+        raise ValueError("Chemin de destination invalide (traversal interdit).")
+    if not candidate.is_absolute():
+        base = base_fallback or Path(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL")
+        candidate = base / candidate
+    resolved = candidate.resolve(strict=False)
+
+    rclone_raw = str(settings_db.get("rclone_mount_dir") or "").strip()
+    if rclone_raw:
+        rclone_resolved = Path(rclone_raw).resolve(strict=False)
+        if resolved == rclone_resolved or resolved.is_relative_to(rclone_resolved):
+            raise ValueError("Le dossier de destination ne peut pas être dans le montage rclone.")
+
+    allowed_roots: List[Path] = []
+    for raw_root in (
+        settings_db.get("download_base_dir"),
+        settings_db.get("symlinks_base_dir"),
+        str(get_ddl_download_dir()),
+    ):
+        if raw_root and str(raw_root).strip():
+            allowed_roots.append(Path(str(raw_root).strip()).resolve(strict=False))
+    for svc_key in get_services_config():
+        _, svc_dir = resolve_service(svc_key)
+        allowed_roots.append(svc_dir.resolve(strict=False))
+
+    if not any(resolved == root or resolved.is_relative_to(root) for root in allowed_roots):
+        raise ValueError("Chemin de destination en dehors des dossiers autorisés.")
+    return resolved
+
+
+def _update_auto_subfolder_on_rename(entry: Dict[str, Any], new_name: str) -> None:
+    """Met à jour save_path/content_path lors d'un renommage cloud si subfolder_mode == 'auto'."""
+    if (
+        entry.get("subfolder_mode") == "auto"
+        and entry.get("state") not in ("copying", "pausedUP", "stalledUP")
+    ):
+        cur_sp = entry.get("save_path")
+        if cur_sp and entry.get("subfolder_resolved"):
+            base_svc_dir = Path(cur_sp).parent
+        else:
+            _, base_svc_dir = resolve_service(entry.get("category", ""))
+        sub_n = get_subfolder_name(new_name)
+        new_sdir = base_svc_dir / sub_n
+        new_sdir.mkdir(parents=True, exist_ok=True)
+        entry["save_path"] = str(new_sdir)
+        entry["content_path"] = str(new_sdir / sanitize_filename(new_name))
+
+
 @router.get("/api/version/check")
 async def api_version_check(force: bool = False, lang: Optional[str] = None):
     ui_lang = (lang or settings_db.get("ui_language") or "fr").strip().lower()
@@ -696,17 +750,7 @@ async def api_force_sync():
                                 if status_code == 4:
                                     if ad_filename and torrents_db[info_hash].get("name") != ad_filename:
                                         torrents_db[info_hash]["name"] = ad_filename
-                                        if (
-                                            torrents_db[info_hash].get("subfolder_mode") == "auto"
-                                            and torrents_db[info_hash].get("state") not in ("copying", "pausedUP", "stalledUP")
-                                        ):
-                                            cat = torrents_db[info_hash].get("category", "")
-                                            _, base_svc_dir = resolve_service(cat)
-                                            sub_n = get_subfolder_name(ad_filename)
-                                            new_sdir = base_svc_dir / sub_n
-                                            new_sdir.mkdir(parents=True, exist_ok=True)
-                                            torrents_db[info_hash]["save_path"] = str(new_sdir)
-                                            torrents_db[info_hash]["content_path"] = str(new_sdir / sanitize_filename(ad_filename))
+                                        _update_auto_subfolder_on_rename(torrents_db[info_hash], ad_filename)
                                     else:
                                         torrents_db[info_hash]["name"] = ad_filename
                                     torrents_db[info_hash]["size"] = ad_size
@@ -722,17 +766,7 @@ async def api_force_sync():
                                     cloud_speed = int(ad_info.get("downloadSpeed") or 0)
                                     if ad_filename and torrents_db[info_hash].get("name") != ad_filename:
                                         torrents_db[info_hash]["name"] = ad_filename
-                                        if (
-                                            torrents_db[info_hash].get("subfolder_mode") == "auto"
-                                            and torrents_db[info_hash].get("state") not in ("copying", "pausedUP", "stalledUP")
-                                        ):
-                                            cat = torrents_db[info_hash].get("category", "")
-                                            _, base_svc_dir = resolve_service(cat)
-                                            sub_n = get_subfolder_name(ad_filename)
-                                            new_sdir = base_svc_dir / sub_n
-                                            new_sdir.mkdir(parents=True, exist_ok=True)
-                                            torrents_db[info_hash]["save_path"] = str(new_sdir)
-                                            torrents_db[info_hash]["content_path"] = str(new_sdir / sanitize_filename(ad_filename))
+                                        _update_auto_subfolder_on_rename(torrents_db[info_hash], ad_filename)
                                     else:
                                         torrents_db[info_hash]["name"] = ad_filename
                                     torrents_db[info_hash]["size"] = ad_size
@@ -787,6 +821,8 @@ async def api_upload_torrent(
     magnet: Optional[str] = Form(None),
     category: Optional[str] = Form("torrent-direct"),
     transfer_mode: Optional[str] = Form("auto"),
+    save_path: Optional[str] = Form(None),
+    dest_dir: Optional[str] = Form(None),
     torrent_files: Optional[List[UploadFile]] = File(None),
     torrent_file: Optional[UploadFile] = File(None),
     ddl_links: Optional[str] = Form(None),
@@ -808,7 +844,14 @@ async def api_upload_torrent(
     mode = cfg_mode
     if transfer_mode in ("download", "symlink"):
         mode = transfer_mode
-    save_dir = configured_dir
+    raw_custom_dest = (save_path or dest_dir or "").strip()
+    if raw_custom_dest:
+        try:
+            save_dir = _validate_custom_dest_path(raw_custom_dest, configured_dir)
+        except ValueError as exc:
+            return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+    else:
+        save_dir = configured_dir
     save_dir.mkdir(parents=True, exist_ok=True)
 
     sub_mode = (subfolder_mode or settings_db.get("default_subfolder_mode", "none")).strip().lower()
@@ -850,7 +893,10 @@ async def api_upload_torrent(
 
     if ddl_list:
         if ddl_destination and ddl_destination.strip():
-            ddl_save_dir = Path(ddl_destination.strip())
+            try:
+                ddl_save_dir = _validate_custom_dest_path(ddl_destination.strip())
+            except ValueError as exc:
+                return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
         else:
             ddl_save_dir = get_ddl_download_dir()
         ddl_save_dir.mkdir(parents=True, exist_ok=True)
