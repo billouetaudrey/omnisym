@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.73] - 2026-12-28
+- **Pack modal keyword search & exclusion (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/web.py`)**: added a case-insensitive keyword input (comma, space, or newline separated) with live block-paginated preview/filtering across `name`/`path`/`rel_path` (respecting the active status filter), `localStorage` persistence with quick reset, matching row selection, and one-click keyword exclusion with protection for `done`/`downloading` files unless confirmed.
+
 ## [2.19.72] - 2026-12-27
 - Exclude `checkingDL` and `resolving` transient states from `copying` in `getItemTypeGroup` (`queue.js`) to prevent `3/4` badge flashes.
 

@@ -306,13 +306,55 @@ async def ui_queue_feed():
     )
 
 
+def _parse_exclude_keywords(raw: str) -> List[str]:
+    """Découpe une liste de mots-clés (virgules, espaces, retours ligne) en jetons normalisés uniques."""
+    seen = set()
+    result: List[str] = []
+    for part in re.split(r"[\s,;]+", (raw or "").strip()):
+        kw = part.strip().lower()
+        if kw and kw not in seen:
+            seen.add(kw)
+            result.append(kw)
+    return result
+
+
+def _file_matches_keywords(file_obj: Dict[str, Any], kw_list: List[str]) -> bool:
+    """Vérifie si un fichier correspond à au moins un mot-clé sur name, path ou rel_path."""
+    if not kw_list:
+        return True
+    candidates = [
+        str(file_obj.get(field) or "").lower()
+        for field in ("name", "path", "rel_path")
+        if file_obj.get(field)
+    ]
+    if not candidates:
+        return False
+    return any(kw in text for kw in kw_list for text in candidates)
+
+
+def _matches_status_filter(status_val: str, flt: str) -> bool:
+    """Applique le filtre de statut de la modale pack de façon uniforme."""
+    if flt == "all":
+        return True
+    if flt in ("skipped", "failed", "error"):
+        return status_val in ("skipped", "error")
+    return status_val == flt
+
+
 @router.get("/api/queue/{item_hash}/files")
-async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50, status_filter: str = "all"):
-    """Retourne la liste des fichiers d'un téléchargement dossier paginée par bloc et filtrable par statut."""
+async def api_queue_item_files(
+    item_hash: str,
+    offset: int = 0,
+    limit: int = 50,
+    status_filter: str = "all",
+    keywords: str = "",
+):
+    """Retourne la liste des fichiers d'un téléchargement dossier paginée par bloc et filtrable par statut et mots-clés."""
     h = item_hash.strip().lower()
     safe_limit = max(1, min(200, int(limit or 50)))
     safe_offset = max(0, int(offset or 0))
     flt = (status_filter or "all").strip().lower()
+    kw_list = _parse_exclude_keywords(keywords)
     async with state_lock:
         item = torrents_db.get(h)
         if not item:
@@ -346,20 +388,24 @@ async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50,
         indexed_files = []
         for pos, f in enumerate(files):
             st_val = str(f.get("status") or "pending")
-            if flt == "all":
-                pass
-            elif flt in ("skipped", "failed", "error"):
-                if st_val not in ("skipped", "error"):
-                    continue
-            elif st_val != flt:
+            if not _matches_status_filter(st_val, flt):
+                continue
+            if kw_list and not _file_matches_keywords(f, kw_list):
                 continue
             indexed_files.append((pos + 1, f))
 
         total_filtered = len(indexed_files)
+        protected_matches = (
+            sum(1 for _, f in indexed_files if str(f.get("status") or "pending") in ("done", "downloading"))
+            if kw_list
+            else 0
+        )
         slice_items = [
             {
                 "index": orig_idx,
                 "name": str(f.get("name") or f"Fichier #{orig_idx}"),
+                "path": str(f.get("path") or ""),
+                "rel_path": str(f.get("rel_path") or ""),
                 "size": int(f.get("size") or 0),
                 "status": str(f.get("status") or "pending"),
                 "error": str(f.get("error") or ""),
@@ -374,6 +420,8 @@ async def api_queue_item_files(item_hash: str, offset: int = 0, limit: int = 50,
                 "total": total_filtered,
                 "total_all": total_all,
                 "status_filter": flt,
+                "keywords": keywords,
+                "protected_matches": protected_matches,
                 "offset": safe_offset,
                 "limit": safe_limit,
                 "summary": summary,
@@ -388,11 +436,15 @@ async def api_queue_exclude_files(
     item_hash: str,
     indices: str = Form(""),
     extensions: str = Form(""),
+    keywords: str = Form(""),
+    status_filter: str = Form("all"),
+    include_active: bool = Form(False),
     action: str = Form("exclude"),
 ):
-    """Exclut (ou restaure) des fichiers d'un dossier DDL par index ou par extension (ex: txt, nfo)."""
+    """Exclut (ou restaure) des fichiers d'un dossier DDL par index, extension ou mots-clés."""
     h = item_hash.strip().lower()
     target_status = "pending" if action.strip().lower() == "restore" else "excluded"
+    flt = (status_filter or "all").strip().lower()
 
     idx_set = set()
     for part in (indices or "").split(","):
@@ -406,10 +458,13 @@ async def api_queue_exclude_files(
         if e:
             ext_set.add(f".{e}")
 
-    if not idx_set and not ext_set:
-        return JSONResponse({"status": "error", "detail": "Aucun fichier ou extension spécifié"}, status_code=400)
+    kw_list = _parse_exclude_keywords(keywords)
+
+    if not idx_set and not ext_set and not kw_list:
+        return JSONResponse({"status": "error", "detail": "Aucun fichier, extension ou mot-clé spécifié"}, status_code=400)
 
     changed = 0
+    skipped_active = 0
     async with state_lock:
         item = torrents_db.get(h)
         if not item:
@@ -438,12 +493,18 @@ async def api_queue_exclude_files(
         for pos, f in enumerate(files):
             one_based = pos + 1
             fname = str(f.get("name") or "").lower()
+            st_val = str(f.get("status") or "pending")
             match_idx = one_based in idx_set
             match_ext = any(fname.endswith(ext) for ext in ext_set) if ext_set else False
-            if match_idx or match_ext:
-                if target_status == "excluded" and f.get("status") != "excluded":
-                    f["status"] = "excluded"
-                    changed += 1
+            match_kw = bool(kw_list and _matches_status_filter(st_val, flt) and _file_matches_keywords(f, kw_list))
+            if match_idx or match_ext or match_kw:
+                if target_status == "excluded":
+                    if not (match_idx or match_ext) and not include_active and st_val in ("done", "downloading"):
+                        skipped_active += 1
+                        continue
+                    if f.get("status") != "excluded":
+                        f["status"] = "excluded"
+                        changed += 1
                 elif target_status == "pending" and f.get("status") == "excluded":
                     f["status"] = "pending"
                     changed += 1
@@ -451,7 +512,7 @@ async def api_queue_exclude_files(
         if changed:
             save_state()
 
-    return JSONResponse({"status": "ok", "changed": changed, "action": target_status})
+    return JSONResponse({"status": "ok", "changed": changed, "skipped_active": skipped_active, "action": target_status})
 
 
 @router.post("/api/queue/{item_hash}/conflict")

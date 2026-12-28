@@ -2184,6 +2184,16 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
       </div>
       <button type="button" id="ff-exclude-sel-btn" class="btn-del" disabled onclick="excludeSelectedFolderFiles()" data-i18n="ff_exclude_selected" style="padding:4px 9px;font-size:12px;">🗑️ Exclure sélectionnés</button>
     </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:8px;background:var(--bg-subpanel);border:1px solid var(--border-muted);border-radius:6px;">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1;min-width:220px;">
+        <input type="text" id="ff-kw-input" oninput="onFolderKeywordsInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();applyFolderKeywordsNow();}" data-i18n-placeholder="ff_kw_placeholder" placeholder="Exclure mots-clés : bbc, blacked..." style="padding:4px 8px;font-size:12px;border-radius:6px;border:1px solid var(--border-muted);background:var(--bg-card);color:var(--text-bright);flex:1;min-width:170px;">
+        <button type="button" id="ff-kw-clear-btn" class="btn-sec" onclick="clearFolderKeywords()" data-i18n-title="ff_kw_clear_tip" title="Effacer les mots-clés" style="padding:4px 8px;font-size:12px;display:none;">✕</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button type="button" id="ff-kw-select-btn" class="btn-sec" disabled onclick="selectKeywordFolderFiles()" data-i18n="ff_kw_select" style="padding:4px 9px;font-size:12px;">☑️ Sélectionner mots-clés</button>
+        <button type="button" id="ff-kw-exclude-btn" class="btn-warn" disabled onclick="excludeKeywordFolderFiles()" data-i18n="ff_kw_exclude" style="padding:4px 9px;font-size:12px;">🚫 Exclure mots-clés</button>
+      </div>
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:var(--bg-subpanel);border:1px solid var(--border-muted);border-radius:6px;">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <button type="button" id="ff-prev-btn" class="btn-sec" onclick="stepFolderFilesBlock(-1)" data-i18n="ff_prev_block" style="padding:4px 9px;font-size:12px;">◀ Bloc préc.</button>

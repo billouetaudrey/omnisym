@@ -9,6 +9,9 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.73] - 2026-12-28
+- **Recherche et exclusion par mots-clés dans la modale pack (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/web.py`)** : ajout d'un champ de mots-clés insensible à la casse (séparés par virgules, espaces ou retours à la ligne) avec prévisualisation/filtrage paginé par blocs sur `name`/`path`/`rel_path` (respectant le filtre de statut actif), mémorisation `localStorage` avec bouton de réinitialisation rapide, sélection des lignes correspondantes et exclusion en un clic protégeant les fichiers déjà terminés ou en cours sauf confirmation.
+
 ## [2.19.72] - 2026-12-27
 - Exclusion des états transitoires `checkingDL` et `resolving` du groupe `copying` dans `getItemTypeGroup` (`queue.js`) pour éviter les flashs `3/4`.
 

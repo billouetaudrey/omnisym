@@ -1880,6 +1880,11 @@ let ffCurrentOffset = 0;
 let ffCurrentLimit = 50;
 let ffCurrentTotal = 0;
 let ffCurrentFilter = 'all';
+let ffCurrentKeywords = '';
+let ffProtectedMatches = 0;
+let ffLastLoadedFiles = [];
+let ffKeywordsDebounceTimer = null;
+const FF_KW_STORAGE_KEY = 'omnisym_ff_keywords';
 
 const expandedPackHashes = new Set();
 
@@ -1953,13 +1958,63 @@ async function forceStartItem(hashId, btn) {
   if (btn) btn.disabled = false;
 }
 
+function parseFolderKeywords(raw) {
+  const seen = new Set();
+  const out = [];
+  String(raw || '').split(/[\s,;]+/).forEach(part => {
+    const kw = part.trim().toLowerCase();
+    if (kw && !seen.has(kw)) {
+      seen.add(kw);
+      out.push(kw);
+    }
+  });
+  return out;
+}
+
+function _syncFolderKeywordInputUI() {
+  const inp = document.getElementById('ff-kw-input');
+  const clearBtn = document.getElementById('ff-kw-clear-btn');
+  if (inp && inp.value !== ffCurrentKeywords) {
+    inp.value = ffCurrentKeywords;
+  }
+  if (clearBtn) {
+    clearBtn.style.display = parseFolderKeywords(ffCurrentKeywords).length ? '' : 'none';
+  }
+}
+
+function updateFolderKeywordButtons() {
+  const kws = parseFolderKeywords(ffCurrentKeywords);
+  const hasKw = kws.length > 0;
+  const selBtn = document.getElementById('ff-kw-select-btn');
+  const excBtn = document.getElementById('ff-kw-exclude-btn');
+  if (selBtn) {
+    selBtn.disabled = !hasKw || ffLastLoadedFiles.length === 0;
+    selBtn.textContent = `☑️ ${t('ff_kw_select') || 'Sélectionner mots-clés'}`;
+  }
+  if (excBtn) {
+    excBtn.disabled = !hasKw || ffCurrentTotal === 0;
+    excBtn.textContent = hasKw
+      ? `🚫 ${(t('ff_kw_exclude_count') || 'Exclure mots-clés ({n})').replace('{n}', String(ffCurrentTotal))}`
+      : `🚫 ${t('ff_kw_exclude') || 'Exclure mots-clés'}`;
+  }
+}
+
 function openFolderFilesModal(hashId) {
   if (!hashId) return;
   ffCurrentHash = hashId;
   ffCurrentOffset = 0;
   ffCurrentFilter = 'all';
+  ffProtectedMatches = 0;
+  ffLastLoadedFiles = [];
+  try {
+    ffCurrentKeywords = localStorage.getItem(FF_KW_STORAGE_KEY) || '';
+  } catch (e) {
+    ffCurrentKeywords = '';
+  }
   const fltSel = document.getElementById('ff-status-filter');
   if (fltSel) fltSel.value = 'all';
+  _syncFolderKeywordInputUI();
+  updateFolderKeywordButtons();
   modalOpen = true;
   const modal = document.getElementById('folder-files-modal');
   if (modal) modal.style.display = 'flex';
@@ -2004,10 +2059,12 @@ async function loadFolderFilesBlock() {
   const tbody = document.getElementById('ff-tbody');
   if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">⏳ Chargement...</td></tr>';
   try {
-    const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files?offset=${ffCurrentOffset}&limit=${ffCurrentLimit}&status_filter=${encodeURIComponent(ffCurrentFilter)}`, { cache: 'no-store' });
+    const kwParam = ffCurrentKeywords ? `&keywords=${encodeURIComponent(ffCurrentKeywords)}` : '';
+    const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files?offset=${ffCurrentOffset}&limit=${ffCurrentLimit}&status_filter=${encodeURIComponent(ffCurrentFilter)}${kwParam}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     ffCurrentTotal = Number(data.total) || 0;
+    ffProtectedMatches = Number(data.protected_matches) || 0;
 
     const titleEl = document.getElementById('ff-modal-title');
     if (titleEl) titleEl.textContent = `📁 ${data.name || ''} (${ffCurrentTotal})`;
@@ -2053,6 +2110,7 @@ async function loadFolderFilesBlock() {
     if (chkAll) chkAll.checked = false;
 
     const files = data.files || [];
+    ffLastLoadedFiles = files;
     if (tbody) {
       if (!files.length) {
         tbody.innerHTML = `<tr><td colspan="6" style="padding:12px;text-align:center;color:#8b949e;">${esc(t('ff_no_files') || 'Aucun fichier')}</td></tr>`;
@@ -2069,13 +2127,14 @@ async function loadFolderFilesBlock() {
             stBadge = `<span class="badge err" title="${esc(f.error || '')}">⚠️ Ignoré</span>`;
           }
           const sz = Number(f.size) > 0 ? formatSize(Number(f.size)) : '--';
+          const fullTitle = f.rel_path || f.path || f.name || '';
           const actBtn = f.status === 'excluded'
             ? `<button type="button" class="btn-sec" onclick="toggleExcludeFolderFile(${f.index}, false)" title="Restaurer" style="padding:2px 6px;font-size:11px;">↩️</button>`
             : `<button type="button" class="btn-del" onclick="toggleExcludeFolderFile(${f.index}, true)" title="${esc(t('ff_tip_exclude_file') || 'Exclure ce fichier')}" style="padding:2px 6px;font-size:11px;">🗑️</button>`;
           return `<tr style="${rowStyle}">
             <td style="padding:6px 8px;"><input type="checkbox" class="ff-row-chk" value="${f.index}" onchange="updateFolderFilesSel()"></td>
             <td class="mono" style="padding:6px 8px;color:#8b949e;">${f.index}</td>
-            <td style="padding:6px 8px;word-break:break-word;">${esc(f.name)}</td>
+            <td style="padding:6px 8px;word-break:break-word;" title="${esc(fullTitle)}">${esc(f.name)}</td>
             <td class="mono" style="padding:6px 8px;">${sz}</td>
             <td style="padding:6px 8px;">${stBadge}</td>
             <td style="padding:6px 8px;text-align:right;">${actBtn}</td>
@@ -2084,7 +2143,10 @@ async function loadFolderFilesBlock() {
       }
     }
     updateFolderFilesSel();
+    updateFolderKeywordButtons();
   } catch (e) {
+    ffLastLoadedFiles = [];
+    updateFolderKeywordButtons();
     if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="padding:12px;text-align:center;color:#f85149;">${esc(t('ff_load_error') || 'Erreur de chargement')}</td></tr>`;
   }
 }
@@ -2218,6 +2280,97 @@ async function excludeFolderExtensions() {
   fd.append('action', 'exclude');
   await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files/exclude`, { method: 'POST', body: fd });
   await loadFolderFilesBlock();
+}
+
+function onFolderKeywordsInput() {
+  const inp = document.getElementById('ff-kw-input');
+  ffCurrentKeywords = inp ? inp.value : '';
+  try {
+    if (ffCurrentKeywords.trim()) localStorage.setItem(FF_KW_STORAGE_KEY, ffCurrentKeywords);
+    else localStorage.removeItem(FF_KW_STORAGE_KEY);
+  } catch (e) {}
+  _syncFolderKeywordInputUI();
+  updateFolderKeywordButtons();
+  if (ffKeywordsDebounceTimer) clearTimeout(ffKeywordsDebounceTimer);
+  ffKeywordsDebounceTimer = setTimeout(() => {
+    ffCurrentOffset = 0;
+    loadFolderFilesBlock();
+  }, 220);
+}
+
+function applyFolderKeywordsNow() {
+  if (ffKeywordsDebounceTimer) clearTimeout(ffKeywordsDebounceTimer);
+  const inp = document.getElementById('ff-kw-input');
+  ffCurrentKeywords = inp ? inp.value : '';
+  ffCurrentOffset = 0;
+  _syncFolderKeywordInputUI();
+  loadFolderFilesBlock();
+}
+
+function clearFolderKeywords() {
+  if (ffKeywordsDebounceTimer) clearTimeout(ffKeywordsDebounceTimer);
+  ffCurrentKeywords = '';
+  ffCurrentOffset = 0;
+  try { localStorage.removeItem(FF_KW_STORAGE_KEY); } catch (e) {}
+  _syncFolderKeywordInputUI();
+  loadFolderFilesBlock();
+}
+
+function selectKeywordFolderFiles() {
+  const kws = parseFolderKeywords(ffCurrentKeywords);
+  if (!kws.length) return;
+  const matchIdxSet = new Set();
+  ffLastLoadedFiles.forEach(f => {
+    const candidates = [f.name, f.path, f.rel_path]
+      .filter(Boolean)
+      .map(s => String(s).toLowerCase());
+    if (kws.some(kw => candidates.some(txt => txt.includes(kw)))) {
+      matchIdxSet.add(String(f.index));
+    }
+  });
+  document.querySelectorAll('.ff-row-chk').forEach(chk => {
+    chk.checked = matchIdxSet.has(String(chk.value));
+  });
+  updateFolderFilesSel();
+  updateFolderExcludeBtnLabel();
+}
+
+async function excludeKeywordFolderFiles() {
+  if (!ffCurrentHash) return;
+  const kws = parseFolderKeywords(ffCurrentKeywords);
+  if (!kws.length) return;
+  let includeActive = false;
+  if (ffProtectedMatches > 0 && ffProtectedMatches >= ffCurrentTotal) {
+    const msg = (t('ff_kw_confirm_active') || 'Les {n} fichier(s) correspondant(s) sont déjà terminés ou en cours. Voulez-vous quand même les exclure ?')
+      .replace('{n}', String(ffProtectedMatches));
+    if (!window.confirm(msg)) return;
+    includeActive = true;
+  }
+  const fd = new FormData();
+  fd.append('keywords', ffCurrentKeywords);
+  fd.append('status_filter', ffCurrentFilter || 'all');
+  fd.append('include_active', includeActive ? 'true' : 'false');
+  fd.append('action', 'exclude');
+  const res = await fetch(`/api/queue/${encodeURIComponent(ffCurrentHash)}/files/exclude`, { method: 'POST', body: fd });
+  if (res.ok && typeof showToast === 'function') {
+    const payload = await res.json().catch(() => ({}));
+    const changed = Number(payload.changed) || 0;
+    const skippedActive = Number(payload.skipped_active) || 0;
+    if (changed > 0 && skippedActive > 0) {
+      showToast(
+        (t('ff_kw_toast_excluded_protected') || '{n} fichier(s) exclu(s) ({p} terminé(s)/en cours préservé(s))')
+          .replace('{n}', String(changed))
+          .replace('{p}', String(skippedActive)),
+        'info'
+      );
+    } else if (changed > 0) {
+      showToast((t('ff_kw_toast_excluded') || '{n} fichier(s) exclu(s) par mots-clés').replace('{n}', String(changed)), 'ok');
+    } else {
+      showToast(t('ff_kw_toast_none') || 'Aucun fichier à exclure pour ces mots-clés', 'info');
+    }
+  }
+  await loadFolderFilesBlock();
+  if (typeof refreshQueue === 'function') refreshQueue();
 }
 
 function getDeleteOptions(group) {
