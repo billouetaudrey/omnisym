@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.75] - 2026-12-28
+### Corrigé
+- **Validation des dossiers de destination personnalisés (`app/routers/web.py`)** : résolution des chemins via `Path.resolve()` par rapport à l'ensemble des racines configurées (`download_base_dir`, `symlinks_base_dir`, `ddl_download_dir`, `media_scan_paths`, `MEDIA_ROOT`, `/mnt/virtual`, `/mnt/virtual/Medias`, services et catégories) avec vérification `resolved == root or root in resolved.parents`, évitant le rejet de chemins valides (comme `/mnt/virtual/Medias/.-18/...`) tout en conservant la protection contre l'échappement hors racine.
+
 ## [2.19.74] - 2026-12-28
 - **Dossier de destination personnalisé pour l'ajout manuel de Magnets et `.torrent` (`app/templates/index.html`, `app/static/js/queue.js`, `app/routers/web.py`)** : ajout d'un champ de dossier de destination (`#upload-torrent-dest-path`, avec bouton d'exploration via `explorer.js`) pré-rempli selon la catégorie sélectionnée et mis à jour en direct dans l'aperçu, transmis via `save_path` à `/api/torrents/upload`, validé contre le path traversal et restreint aux racines autorisées (`_validate_custom_dest_path`), et préservé lors des renommages `force-sync` (`_update_auto_subfolder_on_rename`).
 

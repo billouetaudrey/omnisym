@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.75] - 2026-12-28
+### Fixed
+- **Custom destination path validation (`app/routers/web.py`)**: resolved paths via `Path.resolve()` against an expanded set of configured roots (`download_base_dir`, `symlinks_base_dir`, `ddl_download_dir`, `media_scan_paths`, `MEDIA_ROOT`, `/mnt/virtual`, `/mnt/virtual/Medias`, services, and categories) using `resolved == root or root in resolved.parents`, preventing false rejections on valid paths (such as `/mnt/virtual/Medias/.-18/...`) while preserving traversal protection outside allowed roots.
+
 ## [2.19.74] - 2026-12-28
 - **Custom destination folder for manual Magnet & `.torrent` uploads (`app/templates/index.html`, `app/static/js/queue.js`, `app/routers/web.py`)**: added a destination folder input (`#upload-torrent-dest-path`, with automatic folder browser button via `explorer.js`) pre-filled from the selected service/category and updated live in the preview, sent as `save_path` on `/api/torrents/upload`, validated against path traversal and restricted to allowed roots (`_validate_custom_dest_path`), and preserved across `force-sync` renames (`_update_auto_subfolder_on_rename`).
 

@@ -26,6 +26,7 @@ from app.storage import get_auto_cpu_threshold, get_disk_usage_info, resolve_eff
 from app.updater import check_for_updates, perform_update
 from app.state import (
     api_health,
+    categories_db,
     get_arr_instances,
     get_services_config,
     rebuild_categories,
@@ -47,14 +48,51 @@ STATIC_DIR = BASE_DIR / "static"
 TEMPLATES_DIR = BASE_DIR / "templates"
 
 
+def _get_allowed_dest_roots(base_fallback: Optional[Path] = None) -> List[Path]:
+    """Retourne les racines de destination autorisées (résolues via Path.resolve)."""
+    raw_candidates: List[str] = [
+        str(settings_db.get("download_base_dir") or "").strip(),
+        str(settings_db.get("symlinks_base_dir") or "").strip(),
+        str(settings_db.get("ddl_download_dir") or "").strip(),
+        str(get_ddl_download_dir()),
+        str(settings_db.get("media_root") or "").strip(),
+        str(os.getenv("MEDIA_ROOT") or "").strip(),
+        "/mnt/virtual",
+        "/mnt/virtual/Medias",
+    ]
+    if base_fallback is not None:
+        raw_candidates.append(str(base_fallback))
+    scan_paths = str(settings_db.get("media_scan_paths") or "").strip()
+    if scan_paths:
+        raw_candidates.extend(p.strip() for p in scan_paths.split(",") if p.strip())
+    for svc_key in get_services_config():
+        _, svc_dir = resolve_service(svc_key)
+        raw_candidates.append(str(svc_dir))
+    for cat_data in categories_db.values():
+        if isinstance(cat_data, dict) and cat_data.get("savePath"):
+            raw_candidates.append(str(cat_data["savePath"]).strip())
+
+    roots: List[Path] = []
+    seen = set()
+    for raw in raw_candidates:
+        if not raw:
+            continue
+        resolved_root = Path(raw).resolve(strict=False)
+        if resolved_root == Path("/"):
+            continue
+        key = str(resolved_root)
+        if key not in seen:
+            seen.add(key)
+            roots.append(resolved_root)
+    return roots
+
+
 def _validate_custom_dest_path(raw_path: str, base_fallback: Optional[Path] = None) -> Path:
-    """Valide un dossier de destination personnalisé (anti-path traversal et racines autorisées)."""
+    """Valide un dossier de destination personnalisé via résolution réelle et racines autorisées."""
     cleaned = (raw_path or "").strip()
     if not cleaned or "\x00" in cleaned:
         raise ValueError("Chemin de destination invalide.")
     candidate = Path(cleaned)
-    if ".." in candidate.parts:
-        raise ValueError("Chemin de destination invalide (traversal interdit).")
     if not candidate.is_absolute():
         base = base_fallback or Path(settings_db.get("download_base_dir") or "/mnt/virtual/Medias/DL")
         candidate = base / candidate
@@ -63,22 +101,11 @@ def _validate_custom_dest_path(raw_path: str, base_fallback: Optional[Path] = No
     rclone_raw = str(settings_db.get("rclone_mount_dir") or "").strip()
     if rclone_raw:
         rclone_resolved = Path(rclone_raw).resolve(strict=False)
-        if resolved == rclone_resolved or resolved.is_relative_to(rclone_resolved):
+        if resolved == rclone_resolved or rclone_resolved in resolved.parents:
             raise ValueError("Le dossier de destination ne peut pas être dans le montage rclone.")
 
-    allowed_roots: List[Path] = []
-    for raw_root in (
-        settings_db.get("download_base_dir"),
-        settings_db.get("symlinks_base_dir"),
-        str(get_ddl_download_dir()),
-    ):
-        if raw_root and str(raw_root).strip():
-            allowed_roots.append(Path(str(raw_root).strip()).resolve(strict=False))
-    for svc_key in get_services_config():
-        _, svc_dir = resolve_service(svc_key)
-        allowed_roots.append(svc_dir.resolve(strict=False))
-
-    if not any(resolved == root or resolved.is_relative_to(root) for root in allowed_roots):
+    allowed_roots = _get_allowed_dest_roots(base_fallback=base_fallback)
+    if not any(resolved == root or root in resolved.parents for root in allowed_roots):
         raise ValueError("Chemin de destination en dehors des dossiers autorisés.")
     return resolved
 
