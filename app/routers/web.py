@@ -1121,7 +1121,10 @@ async def api_upload_ddl(
     cat = (category or "torrent-direct").strip()
     _, configured_dir = resolve_service(cat)
     if destination and destination.strip():
-        save_dir = Path(destination.strip())
+        try:
+            save_dir = _validate_custom_dest_path(destination.strip(), configured_dir)
+        except ValueError as exc:
+            return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
     else:
         save_dir = get_ddl_download_dir()
     save_dir.mkdir(parents=True, exist_ok=True)

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.76] - 2026-12-31
+### Fixed
+- **DDL destination path validation (`app/routers/web.py`)**: applied `_validate_custom_dest_path` to `/api/ddl/upload` (matching `/api/torrents/upload`) so custom destination paths are consistently validated against allowed roots and path traversal while preserving special folder names such as `.-18` and leading `_` prefixes (e.g., `_Real Girls Fuck`).
+
 ## [2.19.75] - 2026-12-28
 ### Fixed
 - **Custom destination path validation (`app/routers/web.py`)**: resolved paths via `Path.resolve()` against an expanded set of configured roots (`download_base_dir`, `symlinks_base_dir`, `ddl_download_dir`, `media_scan_paths`, `MEDIA_ROOT`, `/mnt/virtual`, `/mnt/virtual/Medias`, services, and categories) using `resolved == root or root in resolved.parents`, preventing false rejections on valid paths (such as `/mnt/virtual/Medias/.-18/...`) while preserving traversal protection outside allowed roots.

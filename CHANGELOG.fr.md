@@ -9,6 +9,10 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.76] - 2026-12-31
+### Corrigé
+- **Validation du dossier de destination DDL (`app/routers/web.py`)** : application de `_validate_custom_dest_path` sur `/api/ddl/upload` (à l'instar de `/api/torrents/upload`) afin de valider uniformément les chemins personnalisés contre le path traversal et les racines autorisées tout en préservant les segments légitimes contenant `.-18` ou un préfixe `_` (ex. `_Real Girls Fuck`).
+
 ## [2.19.75] - 2026-12-28
 ### Corrigé
 - **Validation des dossiers de destination personnalisés (`app/routers/web.py`)** : résolution des chemins via `Path.resolve()` par rapport à l'ensemble des racines configurées (`download_base_dir`, `symlinks_base_dir`, `ddl_download_dir`, `media_scan_paths`, `MEDIA_ROOT`, `/mnt/virtual`, `/mnt/virtual/Medias`, services et catégories) avec vérification `resolved == root or root in resolved.parents`, évitant le rejet de chemins valides (comme `/mnt/virtual/Medias/.-18/...`) tout en conservant la protection contre l'échappement hors racine.
