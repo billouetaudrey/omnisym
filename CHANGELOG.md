@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.88] - 2027-01-01
+### Changed
+- **Speed limit `Max` placeholder when `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/config.py`)**:
+  - When `download_speed_limit === 0` (and the input is not focused), the speed limit input now displays `placeholder="Max"` with an empty visible value instead of `0` next to `Unlimited` (`Illimité`), while still sending and persisting `0` in `state.json`.
+  - Kept the `Unlimited` (`Illimité`) badge hidden whenever a numeric limit `> 0` is active, and preserved `-`, `+`, and `∞` (which persists `0`).
+
 ## [2.19.87] - 2027-01-01
 ### Changed
 - **Explicit `Unlimited` / `Illimité` badge when speed limit is `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)**:

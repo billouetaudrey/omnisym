@@ -1827,6 +1827,9 @@ function updateQueueSpeedLimitIndicator(limitMb) {
   const val = Math.max(0, Number(limitMb !== undefined ? limitMb : (inp ? inp.value : 0)) || 0);
   const isEditing = Boolean(inp && document.activeElement === inp);
   const showUnlimited = (val === 0 && !isEditing);
+  if (inp) {
+    inp.placeholder = (typeof t === 'function' ? t('ph_speed_max') : '') || 'Max';
+  }
   if (unitEl) unitEl.style.display = showUnlimited ? 'none' : '';
   if (unlimEl) {
     unlimEl.style.display = showUnlimited ? 'inline-flex' : 'none';
@@ -1841,6 +1844,10 @@ function onQueueSpeedLimitFocus() {
 }
 
 function onQueueSpeedLimitBlur() {
+  const inp = document.getElementById('queue-speed-limit-input');
+  if (inp && (inp.value === '' || Number(inp.value) <= 0)) {
+    inp.value = '';
+  }
   updateQueueSpeedLimitIndicator();
 }
 
@@ -1848,7 +1855,7 @@ function syncQueueSpeedLimitUi(limitMb) {
   const val = Math.max(0, Number(limitMb) || 0);
   const inp = document.getElementById('queue-speed-limit-input');
   if (inp && document.activeElement !== inp) {
-    inp.value = String(val);
+    inp.value = val > 0 ? String(val) : '';
   }
   updateQueueSpeedLimitIndicator(val);
 }

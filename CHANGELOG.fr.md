@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.88] - 2027-01-01
+### Modifié
+- **Placeholder `Max` sur la limite de vitesse à `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/config.py`)** :
+  - Lorsque `download_speed_limit === 0` (hors focus), le champ affiche désormais `placeholder="Max"` avec une valeur visuelle vide afin d'éviter la redondance `0` + `Illimité`, tout en continuant d'envoyer et persister `0` dans `state.json`.
+  - Le badge `Illimité` (`Unlimited` en EN) reste masqué dès qu'une limite numérique `> 0` est active, et les boutons `-`, `+` et `∞` (qui enregistre `0`) restent inchangés.
+
 ## [2.19.87] - 2027-01-01
 ### Modifié
 - **Badge explicite `Illimité` / `Unlimited` lorsque la limite de vitesse vaut `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)** :

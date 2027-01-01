@@ -460,7 +460,7 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
         <span class="queue-speed-limit-label">⚡ <span data-i18n="q_speed_limit_label">Limite de vitesse :</span></span>
         <span class="queue-speed-limit-controls">
           <button type="button" class="btn-sec queue-speed-btn" onclick="stepQueueSpeedLimit(-5)" aria-label="-">-</button>
-          <input type="number" id="queue-speed-limit-input" list="queue-speed-presets" min="0" step="1" value="__DOWNLOAD_SPEED_LIMIT__" onfocus="onQueueSpeedLimitFocus()" onblur="onQueueSpeedLimitBlur()" onchange="applyQueueSpeedLimit(this.value)">
+          <input type="number" id="queue-speed-limit-input" list="queue-speed-presets" min="0" step="1" value="__DOWNLOAD_SPEED_LIMIT__" placeholder="Max" data-i18n-placeholder="ph_speed_max" onfocus="onQueueSpeedLimitFocus()" onblur="onQueueSpeedLimitBlur()" onchange="applyQueueSpeedLimit(this.value)">
           <datalist id="queue-speed-presets">
             <option value="0"></option>
             <option value="5"></option>
@@ -476,7 +476,7 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
           <button type="button" class="btn-sec queue-speed-btn" onclick="applyQueueSpeedLimit(0)" title="Illimité (0 Mo/s)" data-i18n-title="tip_speed_unlimited">∞</button>
         </span>
       </div>
-      <script>(function(){try{var inp=document.getElementById('queue-speed-limit-input');var u=document.getElementById('queue-speed-unit');var b=document.getElementById('queue-speed-unlimited-badge');if(inp&&Number(inp.value)===0){if(u)u.style.display='none';if(b)b.style.display='inline-flex';}}catch(e){}})();</script>
+      <script>(function(){try{var inp=document.getElementById('queue-speed-limit-input');var u=document.getElementById('queue-speed-unit');var b=document.getElementById('queue-speed-unlimited-badge');if(inp&&Number(inp.value)===0){inp.value='';if(u)u.style.display='none';if(b)b.style.display='inline-flex';}}catch(e){}})();</script>
     </div>
     <script>(function(){try{var r=localStorage.getItem('omnisym_last_dl_bar_cache');if(!r)return;var c=JSON.parse(r);var l=document.documentElement.lang||'fr';if(!c||!c.visible||c.lang!==l)return;var gg=document.getElementById('global-dl-stat-group');if(gg)gg.style.display=c.gShow?'inline-flex':'none';var lg=document.getElementById('last-dl-stat-group');if(lg)lg.style.display='inline-flex';var gl=document.getElementById('global-dl-avg-label');var gs=document.getElementById('global-dl-avg-speed');if(c.gShow&&gl&&c.gLabel){gl.removeAttribute('data-i18n');gl.textContent=c.gLabel;}if(c.gShow&&gs&&c.gSpeed)gs.textContent=c.gSpeed;var ll=document.getElementById('last-dl-avg-label');if(ll&&c.lLabel)ll.textContent=c.lLabel;var ls=document.getElementById('last-dl-speed');if(ls&&c.lSpeed)ls.textContent=c.lSpeed;}catch(e){}})();</script>
 
