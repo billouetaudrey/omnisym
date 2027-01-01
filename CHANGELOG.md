@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.77] - 2027-01-01
+### Added
+- **Folder Explorer favorite directories (`app/static/explorer.js`, `app/static/js/i18n.js`, `app/routers/web.py`, `app/config.py`)**:
+  - Added clickable favorite folder chips in the top shortcut bar alongside `DL`, `Symlinks`, `Medias`, and `/mnt` (displaying a readable short label with full-path tooltip, active highlight, one-click `×` removal, and right-click removal).
+  - Added a `☆ / ★ Favorite` toggle button next to `+ Folder` to pin or unpin the current folder in one click.
+  - Added instant `localStorage` persistence (`omnisym_favorite_dirs`) synchronized with backend `data/state.json` via `/api/fs/favorites` (`GET`/`POST`), safely normalizing absolute paths without rejecting special folder names such as `.-18` or leading `_` prefixes.
+
 ## [2.19.76] - 2026-12-31
 ### Fixed
 - **DDL destination path validation (`app/routers/web.py`)**: applied `_validate_custom_dest_path` to `/api/ddl/upload` (matching `/api/torrents/upload`) so custom destination paths are consistently validated against allowed roots and path traversal while preserving special folder names such as `.-18` and leading `_` prefixes (e.g., `_Real Girls Fuck`).

@@ -15,7 +15,7 @@ def _get_default_state_file() -> Path:
 
 STATE_FILE = _get_default_state_file()
 
-APP_VERSION = "2.19.76"
+APP_VERSION = "2.19.77"
 GITHUB_URL = "https://github.com/billouetaudrey/omnisym"
 
 # Services par défaut associés aux applications *arr et usages directs
@@ -116,6 +116,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "default_subfolder_custom": os.getenv("DEFAULT_SUBFOLDER_CUSTOM", "").strip(),
     "check_updates_enabled": os.getenv("CHECK_UPDATES_ENABLED", "true").lower() == "true",
     "folder_concurrent_files": max(1, min(10, int(os.getenv("FOLDER_CONCURRENT_FILES", "3")))),
+    "explorer_favorites": [],
 }
 
 logging.basicConfig(

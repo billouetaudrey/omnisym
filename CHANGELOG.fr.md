@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.77] - 2027-01-01
+### Ajouté
+- **Dossiers favoris dans l'Explorateur de dossiers (`app/static/explorer.js`, `app/static/js/i18n.js`, `app/routers/web.py`, `app/config.py`)** :
+  - Affichage des dossiers favoris sous forme de puces cliquables dans la barre du haut aux côtés de `DL`, `Symlinks`, `Medias` et `/mnt` (libellé court lisible avec infobulle du chemin complet, mise en évidence du dossier actif, suppression rapide via `×` ou clic droit).
+  - Ajout d'un bouton `☆ / ★ Favori` à côté de `+ Dossier` pour épingler ou retirer le dossier courant en un clic.
+  - Persistance instantanée dans `localStorage` (`omnisym_favorite_dirs`) avec synchronisation serveur dans `data/state.json` via `/api/fs/favorites` (`GET`/`POST`), en validant les chemins absolus sans rejeter les noms spéciaux comme `.-18` ou les préfixes `_`.
+
 ## [2.19.76] - 2026-12-31
 ### Corrigé
 - **Validation du dossier de destination DDL (`app/routers/web.py`)** : application de `_validate_custom_dest_path` sur `/api/ddl/upload` (à l'instar de `/api/torrents/upload`) afin de valider uniformément les chemins personnalisés contre le path traversal et les racines autorisées tout en préservant les segments légitimes contenant `.-18` ou un préfixe `_` (ex. `_Real Girls Fuck`).

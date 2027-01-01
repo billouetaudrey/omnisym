@@ -806,6 +806,19 @@ const TRANSLATIONS = {
     del_hint_multi_omnisym_only: "Retire les éléments d'OmniSym (conserve les fichiers locaux)",
     del_hint_multi_local_only: "Supprime les fichiers sur le disque (conserve dans OmniSym)",
     wanted_confirm_batch: "Voulez-vous déclencher la recherche pour les {n} médias sélectionnés ?",
+    explorer_title: "📁 Explorateur de dossiers",
+    explorer_parent: "⬆️ Parent",
+    explorer_new_folder: "+ Dossier",
+    explorer_new_folder_title: "Nouveau dossier",
+    explorer_new_folder_prompt: "Nom du nouveau sous-dossier :",
+    explorer_fav_label: "Favori",
+    explorer_fav_add_title: "Ajouter ce dossier aux favoris",
+    explorer_fav_remove_title: "Retirer ce dossier des favoris",
+    explorer_fav_delete_title: "Supprimer ce favori (ou clic droit)",
+    explorer_no_subdirs: "Aucun sous-dossier",
+    explorer_cancel: "Annuler",
+    explorer_select: "✅ Sélectionner ce dossier",
+    explorer_browse_title: "Parcourir les dossiers",
 
 
 
@@ -1616,6 +1629,19 @@ const TRANSLATIONS = {
     del_hint_multi_omnisym_only: "Remove items from OmniSym (keeps local files)",
     del_hint_multi_local_only: "Delete files on disk (keeps in OmniSym)",
     wanted_confirm_batch: "Trigger search for the {n} selected media items?",
+    explorer_title: "📁 Folder Explorer",
+    explorer_parent: "⬆️ Up",
+    explorer_new_folder: "+ Folder",
+    explorer_new_folder_title: "New folder",
+    explorer_new_folder_prompt: "New subfolder name:",
+    explorer_fav_label: "Favorite",
+    explorer_fav_add_title: "Add this folder to favorites",
+    explorer_fav_remove_title: "Remove this folder from favorites",
+    explorer_fav_delete_title: "Remove favorite (or right-click)",
+    explorer_no_subdirs: "No subfolders",
+    explorer_cancel: "Cancel",
+    explorer_select: "✅ Select this folder",
+    explorer_browse_title: "Browse folders",
 
 
 

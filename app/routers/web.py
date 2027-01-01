@@ -1844,6 +1844,8 @@ async def reset_settings():
                 settings_db["services"] = {k2: dict(v2) for k2, v2 in DEFAULT_SERVICES.items()}
             elif isinstance(v, dict):
                 settings_db[k] = dict(v)
+            elif isinstance(v, list):
+                settings_db[k] = list(v)
             else:
                 settings_db[k] = v
         settings_db["onboarding_completed"] = False
@@ -2353,3 +2355,53 @@ async def api_fs_mkdir(payload: dict = _Body(...)):
     new_dir = parent / name
     new_dir.mkdir(parents=True, exist_ok=True)
     return {"ok": True, "path": str(new_dir)}
+
+
+def _normalize_favorite_paths(raw_paths: Any) -> List[str]:
+    """Normalise et déduplique la liste des dossiers favoris sans rejeter les noms spéciaux (ex: .-18, _*)."""
+    if not isinstance(raw_paths, list):
+        return []
+    cleaned_list: List[str] = []
+    seen = set()
+    for item in raw_paths:
+        if not isinstance(item, str):
+            continue
+        raw = item.strip()
+        if not raw or "\x00" in raw or len(raw) > 1024 or not raw.startswith("/"):
+            continue
+        norm = str(_Path(raw).resolve(strict=False))
+        if norm not in seen:
+            seen.add(norm)
+            cleaned_list.append(norm)
+        if len(cleaned_list) >= 50:
+            break
+    return cleaned_list
+
+
+@router.get("/api/fs/favorites")
+async def api_fs_favorites_get():
+    favs = _normalize_favorite_paths(settings_db.get("explorer_favorites", []))
+    return {"ok": True, "favorites": favs}
+
+
+@router.post("/api/fs/favorites")
+async def api_fs_favorites_save(payload: dict = _Body(...)):
+    async with state_lock:
+        current = _normalize_favorite_paths(settings_db.get("explorer_favorites", []))
+        if "favorites" in payload:
+            updated = _normalize_favorite_paths(payload.get("favorites"))
+        else:
+            action = str(payload.get("action") or "toggle").strip().lower()
+            single = _normalize_favorite_paths([payload.get("path")])
+            if not single:
+                return _JSONResponse({"ok": False, "error": "Chemin favori invalide"}, status_code=400)
+            target_path = single[0]
+            if action == "add":
+                updated = current if target_path in current else (current + [target_path])[:50]
+            elif action == "remove":
+                updated = [p for p in current if p != target_path]
+            else:
+                updated = [p for p in current if p != target_path] if target_path in current else (current + [target_path])[:50]
+        settings_db["explorer_favorites"] = updated
+        save_state()
+    return {"ok": True, "favorites": updated}
