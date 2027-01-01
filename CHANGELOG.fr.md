@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.79] - 2027-01-01
+### Corrigé
+- **Forçage du mode DDL depuis *Wanted* (`app/static/js/wanted.js`, `app/static/js/queue.js`, `app/static/js/finder.js`, `app/config.py`)** :
+  - Ajout de la prise en charge d'un mode forcé lors de la navigation vers `#finder` (`showTab('finder', { forcedMode })`, `searchAlternative(hashOrName, forcedMode)`, `window._forcedFinderMode` et `loadFinderSettings(skipModeOverride)`), empêchant l'appel asynchrone `loadFinderSettings()` d'écraser `#finder_search_mode` avec la préférence `localStorage` ou serveur après un clic sur **Chercher DDL**.
+  - Mise à jour de `onFinderSearchModeChange()` pour appeler `updateFinderModeUI()` même lors d'un changement temporaire `oneTime`, afin d'afficher immédiatement les champs *Sources / Domaines* et *Flux RSS* sans écraser la préférence enregistrée.
+
 ## [2.19.78] - 2027-01-01
 ### Ajouté
 - **Option `OmniSym + magnets` dans la modale de suppression (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/qbittorrent.py`, `app/config.py`)** :

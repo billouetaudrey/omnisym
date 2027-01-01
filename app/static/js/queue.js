@@ -8,7 +8,7 @@ function esc(str) {
     .replace(/'/g, '&#39;');
 }
 
-function showTab(tab) {
+function showTab(tab, options = {}) {
   if (typeof closeMobileMenu === 'function') {
     closeMobileMenu();
   }
@@ -68,7 +68,24 @@ function showTab(tab) {
   }
 
   if (tab === 'queue' || tab === 'ddl') refreshQueue();
-  if (tab === 'finder') loadFinderSettings();
+  if (tab === 'finder') {
+    const forcedMode = (options && ['torrent', 'hoster', 'both'].includes(options.forcedMode))
+      ? options.forcedMode
+      : (['torrent', 'hoster', 'both'].includes(window._forcedFinderMode) ? window._forcedFinderMode : null);
+    if (forcedMode) {
+      const modeSel = document.getElementById('finder_search_mode');
+      if (modeSel) {
+        modeSel.value = forcedMode;
+      }
+      if (typeof updateFinderModeUI === 'function') {
+        updateFinderModeUI();
+      }
+      window._forcedFinderMode = null;
+      loadFinderSettings(true);
+    } else {
+      loadFinderSettings(false);
+    }
+  }
   if (tab === 'wanted') {
     if (typeof initWantedTab === 'function') initWantedTab();
   }
@@ -392,7 +409,7 @@ function clearQueueSearch() {
   onQueueSearchInput('');
 }
 
-function searchAlternative(hashOrName) {
+function searchAlternative(hashOrName, forcedMode = null) {
   let name = '';
   const item = (window.currentQueueItems || []).find(it => it.hash === hashOrName);
   if (item) {
@@ -410,7 +427,11 @@ function searchAlternative(hashOrName) {
   }
   q = q.replace(/[._\-]/g, ' ').replace(/\s+/g, ' ').trim();
 
-  showTab('finder');
+  if (forcedMode && ['torrent', 'hoster', 'both'].includes(forcedMode)) {
+    showTab('finder', { forcedMode });
+  } else {
+    showTab('finder');
+  }
   const input = document.getElementById('finder_query');
   if (input) {
     input.value = q;

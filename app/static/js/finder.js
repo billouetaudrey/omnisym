@@ -67,8 +67,21 @@ function clearFinderSourceChips(inputId, containerId) {
 }
 window.clearFinderSourceChips = clearFinderSourceChips;
 
-async function loadFinderSettings() {
+async function loadFinderSettings(skipModeOverride = false) {
   try {
+    const forcedMode = ['torrent', 'hoster', 'both'].includes(window._forcedFinderMode)
+      ? window._forcedFinderMode
+      : null;
+    if (forcedMode) {
+      window._forcedFinderMode = null;
+      skipModeOverride = true;
+      const modeSel = document.getElementById('finder_search_mode');
+      if (modeSel) {
+        modeSel.value = forcedMode;
+      }
+      updateFinderModeUI();
+    }
+
     const res = await fetch('/api/finder/config');
     if (!res.ok) return;
     const data = await res.json();
@@ -81,7 +94,7 @@ async function loadFinderSettings() {
 
     const modeSel = document.getElementById('finder_search_mode');
     const localPref = localStorage.getItem('omnisym_finder_search_mode');
-    if (modeSel) {
+    if (modeSel && !skipModeOverride) {
       if (localPref && ['torrent', 'hoster', 'both'].includes(localPref)) {
         modeSel.value = localPref;
       } else if (cfg.search_mode && ['torrent', 'hoster', 'both'].includes(cfg.search_mode)) {
@@ -761,6 +774,7 @@ function onFinderSearchModeChange(val) {
   const modeSel = document.getElementById('finder_search_mode');
   if (modeSel && modeSel.dataset.oneTime === 'true') {
     delete modeSel.dataset.oneTime;
+    updateFinderModeUI();
     return;
   }
   if (!val || !['torrent', 'hoster', 'both'].includes(val)) return;

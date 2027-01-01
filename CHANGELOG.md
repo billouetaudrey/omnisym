@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.79] - 2027-01-01
+### Fixed
+- **Wanted `Search DDL` mode override (`app/static/js/wanted.js`, `app/static/js/queue.js`, `app/static/js/finder.js`, `app/config.py`)**:
+  - Added forced-mode navigation support (`showTab('finder', { forcedMode })`, `searchAlternative(hashOrName, forcedMode)`, `window._forcedFinderMode`, and `loadFinderSettings(skipModeOverride)`), preventing the async `loadFinderSettings()` call from overwriting `#finder_search_mode` with `localStorage` or saved config when navigating from Wanted **Search DDL**.
+  - Updated `onFinderSearchModeChange()` to call `updateFinderModeUI()` even for `oneTime` switches so the DDL *Sources / Domains* and *RSS Feeds* fields are displayed immediately without persisting the temporary override.
+
 ## [2.19.78] - 2027-01-01
 ### Added
 - **Delete modal `OmniSym + magnets` option (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/qbittorrent.py`, `app/config.py`)**:

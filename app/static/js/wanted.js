@@ -418,12 +418,13 @@ async function triggerWantedBatchSearch() {
  * Bascule instantanément sur l'onglet Recherche / Finder avec la requête DDL préremplie
  */
 function searchWantedInDDL(title, ddlQuery) {
-  // 1. Basculer sur l'onglet Recherche / Finder
+  // 1. Forcer le mode DDL ("hoster") lors de la navigation vers #finder sans écraser la préférence par défaut permanente
+  window._forcedFinderMode = 'hoster';
   if (typeof showTab === 'function') {
-    showTab('finder');
+    showTab('finder', { forcedMode: 'hoster' });
   }
 
-  // 2. Définir le mode de recherche sur Liens DDL ("hoster") sans écraser la préférence par défaut permanente
+  // 2. Définir le mode de recherche sur Liens DDL ("hoster") et mettre à jour l'UI (Sources / Domaines & Flux RSS)
   const modeSelect = document.getElementById('finder_search_mode');
   if (modeSelect) {
     modeSelect.dataset.oneTime = 'true';
