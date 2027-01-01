@@ -7,6 +7,7 @@ let finderCurrentPage = 1;
 let finderPageSize = 10;
 let finderTorrentSources = [];
 let finderTorrentSourcesLoaded = false;
+window._lastFinderSiteFilter = window._lastFinderSiteFilter || '';
 const PRESET_FINDER_SOURCES = ['rapidgator.net', '1fichier.com', 'turbobit.net', 'nitroflare.com', 'katfile.com'];
 
 function hasTorrentQueryPlaceholder(url) {
@@ -73,10 +74,76 @@ window.toggleFinderSourceChip = toggleFinderSourceChip;
 function clearFinderSourceChips(inputId, containerId) {
   const input = document.getElementById(inputId);
   if (!input) return;
+  if ((inputId === 'finder_site_filter' || inputId === 'finder_site_filter_setting') && input.value.trim()) {
+    window._lastFinderSiteFilter = input.value.trim();
+  }
   input.value = '';
   renderSourceChipsFor(inputId, containerId);
 }
 window.clearFinderSourceChips = clearFinderSourceChips;
+
+async function restoreFinderSiteFilter(targetInputId = 'finder_site_filter') {
+  const input = document.getElementById(targetInputId);
+  const chipsContainerId = targetInputId === 'finder_site_filter_setting'
+    ? 'finder-setting-source-chips'
+    : 'finder-source-chips';
+  const currentVal = (input?.value || '').trim();
+
+  // 1. Annuler instantané depuis le cache en mémoire si différent
+  if (window._lastFinderSiteFilter && currentVal !== window._lastFinderSiteFilter) {
+    if (input) input.value = window._lastFinderSiteFilter;
+    renderSourceChipsFor(targetInputId, chipsContainerId);
+    return;
+  }
+
+  // 2. Recharger la dernière valeur sauvegardée côté serveur (GET /api/finder/config)
+  try {
+    const res = await fetch('/api/finder/config');
+    if (res.ok) {
+      const data = await res.json();
+      const serverVal = String(data?.config?.site_filter || '').trim();
+      if (serverVal && serverVal !== currentVal) {
+        window._lastFinderSiteFilter = serverVal;
+        if (input) input.value = serverVal;
+        renderSourceChipsFor(targetInputId, chipsContainerId);
+        return;
+      }
+    }
+  } catch (err) {
+    console.debug('[Finder] Erreur lecture config lors de la restauration:', err);
+  }
+
+  // 3. Proposer la restauration depuis finder_config.json.bak
+  const confirmMsg = currentLang === 'en'
+    ? 'Restore Finder configuration (sources & domains) from finder_config.json.bak? Recent saved changes will be reverted.'
+    : 'Restaurer la configuration Finder (sources & domaines) depuis finder_config.json.bak ? Vos modifications récentes seront annulées.';
+  if (!confirm(confirmMsg)) return;
+
+  try {
+    const res = await fetch('/api/finder/restore', { method: 'POST' });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      alert(errData.detail || (currentLang === 'en' ? 'No valid backup found.' : 'Aucune sauvegarde valide trouvée.'));
+      return;
+    }
+    const data = await res.json();
+    const cfg = data.config || {};
+    const restoredSite = String(cfg.site_filter || '').trim();
+    if (restoredSite) window._lastFinderSiteFilter = restoredSite;
+    const mainInput = document.getElementById('finder_site_filter');
+    const settingInput = document.getElementById('finder_site_filter_setting');
+    if (mainInput) mainInput.value = restoredSite;
+    if (settingInput) settingInput.value = restoredSite;
+    renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
+    renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
+    if (cfg.torrent_sources !== undefined) {
+      setTorrentSourcesList(parseTorrentSourcesList(cfg.torrent_sources), false);
+    }
+  } catch (err) {
+    alert((currentLang === 'en' ? 'Restore error: ' : 'Erreur de restauration : ') + err);
+  }
+}
+window.restoreFinderSiteFilter = restoreFinderSiteFilter;
 
 async function loadFinderSettings(skipModeOverride = false) {
   try {
@@ -114,7 +181,12 @@ async function loadFinderSettings(skipModeOverride = false) {
     }
 
     const siteInput = document.getElementById('finder_site_filter');
-    if (siteInput && cfg.site_filter !== undefined) siteInput.value = cfg.site_filter;
+    if (siteInput && cfg.site_filter !== undefined) {
+      siteInput.value = cfg.site_filter;
+      if (String(cfg.site_filter || '').trim()) {
+        window._lastFinderSiteFilter = String(cfg.site_filter).trim();
+      }
+    }
     const rssInput = document.getElementById('finder_rss_feeds');
     if (rssInput && cfg.rss_feeds !== undefined) rssInput.value = cfg.rss_feeds;
     renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
@@ -860,6 +932,14 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch (e) {}
   renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
   renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
+  const initialSiteVal = (
+    document.getElementById('finder_site_filter_setting')?.value ||
+    document.getElementById('finder_site_filter')?.value ||
+    ''
+  ).trim();
+  if (initialSiteVal && initialSiteVal !== '__FINDER_CFG_SITE_FILTER__' && !window._lastFinderSiteFilter) {
+    window._lastFinderSiteFilter = initialSiteVal;
+  }
   initTorrentSourcesFromSettingInput();
   updateFinderModeUI();
 });

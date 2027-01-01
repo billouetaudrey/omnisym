@@ -31,6 +31,7 @@ def _get_finder_config_file() -> Path:
 
 
 CONFIG_FILE = _get_finder_config_file()
+CONFIG_BACKUP_FILE = CONFIG_FILE.with_name(f"{CONFIG_FILE.name}.bak")
 _TRAWL_SEMAPHORE = threading.Semaphore(2)
 
 AVAILABLE_ENGINES: List[Tuple[str, str]] = [
@@ -197,8 +198,35 @@ def load_finder_config() -> Dict[str, Any]:
 
 def save_finder_config(cfg: Dict[str, Any]) -> None:
     CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if CONFIG_FILE.exists() and CONFIG_FILE.stat().st_size > 0:
+        try:
+            raw_existing = CONFIG_FILE.read_text(encoding="utf-8")
+            parsed_existing = json.loads(raw_existing)
+            if isinstance(parsed_existing, dict) and parsed_existing:
+                CONFIG_BACKUP_FILE.write_text(raw_existing, encoding="utf-8")
+        except Exception as exc:
+            logger.warning(f"Impossible de sauvegarder finder_config.json.bak: {exc}")
     with open(CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2, ensure_ascii=False)
+
+
+def restore_finder_config_backup() -> Optional[Dict[str, Any]]:
+    if not CONFIG_BACKUP_FILE.exists() or CONFIG_BACKUP_FILE.stat().st_size == 0:
+        return None
+    try:
+        raw_backup = CONFIG_BACKUP_FILE.read_text(encoding="utf-8")
+        parsed_backup = json.loads(raw_backup)
+        if not isinstance(parsed_backup, dict) or not parsed_backup:
+            return None
+        merged = dict(DEFAULT_FINDER_CONFIG)
+        merged.update(parsed_backup)
+        CONFIG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump(merged, f, indent=2, ensure_ascii=False)
+        return merged
+    except Exception as exc:
+        logger.warning(f"Impossible de restaurer finder_config.json.bak: {exc}")
+        return None
 
 
 def normalize_btih(raw_hash: str) -> str:

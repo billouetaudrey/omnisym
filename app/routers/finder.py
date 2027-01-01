@@ -15,6 +15,7 @@ from app.finder import (
     AVAILABLE_ENGINES,
     load_finder_config,
     parse_torrent_sources,
+    restore_finder_config_backup,
     run_finder_search_async,
     save_finder_config,
 )
@@ -42,11 +43,25 @@ async def get_finder_config():
 async def set_finder_config(payload: Dict[str, Any] = Body(...)):
     cfg = load_finder_config()
     for k, v in payload.items():
-        if k in cfg:
-            cfg[k] = v
+        if k not in cfg:
+            continue
+        if k in ("site_filter", "torrent_sources") and v is None:
+            continue
+        cfg[k] = v
     save_finder_config(cfg)
     logger.info("Configuration du Finder enregistrée.")
     return JSONResponse({"status": "ok", "config": cfg})
+
+
+@router.post("/restore")
+async def restore_finder_config():
+    restored = restore_finder_config_backup()
+    if restored is None:
+        raise HTTPException(status_code=404, detail="Aucune sauvegarde finder_config.json.bak valide trouvée.")
+    out_cfg = dict(restored)
+    out_cfg["has_torrent_sources"] = bool(parse_torrent_sources(str(restored.get("torrent_sources") or "")))
+    logger.info("Configuration du Finder restaurée depuis finder_config.json.bak.")
+    return JSONResponse({"status": "ok", "config": out_cfg})
 
 
 @router.post("/search")

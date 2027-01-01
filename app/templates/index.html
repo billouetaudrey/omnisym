@@ -696,6 +696,7 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <label for="finder_site_filter" style="font-size:12px; font-weight:600; color:var(--text-bright); white-space:nowrap;" data-i18n="finder_site_filter">Sources / Domaines (mode site:) :</label>
           <input type="text" id="finder_site_filter" value="rapidgator.net" placeholder="Ex: rapidgator.net, 1fichier.com, turbobit.net, nitroflare.com" oninput="renderSourceChipsFor('finder_site_filter', 'finder-source-chips')" style="flex:1; min-width:220px; padding:6px 10px; font-size:12px;">
+          <button type="button" class="btn-sec" onclick="restoreFinderSiteFilter('finder_site_filter')" title="Restaurer les sources" data-i18n-title="tip_restore_finder_sources" data-i18n="btn_restore_finder_sources" style="padding:6px 10px; font-size:12px;">↩️ Restaurer</button>
           <button type="button" class="btn-sec" onclick="saveFinderDefaultSettings()" title="Enregistrer comme défaut" data-i18n-title="btn_save_finder_default" style="padding:6px 10px; font-size:12px;">💾</button>
         </div>
         <div id="finder-source-chips" class="source-chips-row"></div>
@@ -1271,7 +1272,10 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
               <div class="grid" style="margin-top:12px;">
                 <div class="field">
                   <label for="finder_site_filter_setting" data-i18n="finder_site_filter">Sources / Domaines (mode site:)</label>
-                  <input type="text" id="finder_site_filter_setting" name="finder_site_filter" value="__FINDER_CFG_SITE_FILTER__" placeholder="Ex: rapidgator.net, 1fichier.com, turbobit.net, nitroflare.com" oninput="renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips')">
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <input type="text" id="finder_site_filter_setting" name="finder_site_filter" value="__FINDER_CFG_SITE_FILTER__" placeholder="Ex: rapidgator.net, 1fichier.com, turbobit.net, nitroflare.com" oninput="renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips')" style="flex:1;">
+                    <button type="button" class="btn-sec" onclick="restoreFinderSiteFilter('finder_site_filter_setting')" title="Restaurer les sources" data-i18n-title="tip_restore_finder_sources" data-i18n="btn_restore_finder_sources" style="padding:7px 10px; font-size:12px; white-space:nowrap;">↩️ Restaurer</button>
+                  </div>
                   <div id="finder-setting-source-chips" class="source-chips-row"></div>
                   <small class="hint" data-i18n="hint_finder_site_filter">Domaines cibles (séparés par des virgules) utilisés par défaut pour les recherches DDL &amp; sites sources.</small>
                 </div>

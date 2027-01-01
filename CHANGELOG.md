@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.81] - 2027-01-01
+### Added & Fixed
+- **Finder `site_filter` & config backup/restore (`app/finder.py`, `app/routers/finder.py`, `app/static/js/finder.js`, `app/templates/index.html`, `app/static/js/i18n.js`, `app/config.py`)**:
+  - Updated `save_finder_config()` to automatically back up the previous valid `data/finder_config.json` to `data/finder_config.json.bak` before overwriting, and prevented `POST /api/finder/config` from overwriting `site_filter` or `torrent_sources` when omitted or `None`.
+  - Added `POST /api/finder/restore` (`restore_finder_config_backup()`) to restore `data/finder_config.json.bak`.
+  - Added a **Restore** (`↩️ Restaurer` / `↩️ Restore`) button next to **Target Sources / Domains (`site:`)** in `#finder` and `#settings`, backed by `window._lastFinderSiteFilter` for instant session undo, server reload (`GET /api/finder/config`), and confirmed backup restore (`POST /api/finder/restore`).
+
 ## [2.19.80] - 2027-01-01
 ### Added & Fixed
 - **Personal torrent sources safeguard & placeholder warning (`app/static/js/finder.js`, `app/config.py`)**:

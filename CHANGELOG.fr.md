@@ -9,6 +9,13 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.81] - 2027-01-01
+### Ajouté & Corrigé
+- **Sauvegarde et restauration des sources Finder (`app/finder.py`, `app/routers/finder.py`, `app/static/js/finder.js`, `app/templates/index.html`, `app/static/js/i18n.js`, `app/config.py`)** :
+  - Mise à jour de `save_finder_config()` pour copier automatiquement `data/finder_config.json` vers `data/finder_config.json.bak` avant chaque écriture (si non vide et JSON valide), et protection dans `POST /api/finder/config` pour ne pas écraser `site_filter` ni `torrent_sources` s'ils ne sont pas fournis.
+  - Ajout de l'endpoint `POST /api/finder/restore` (`restore_finder_config_backup()`) pour restaurer `data/finder_config.json.bak`.
+  - Ajout d'un bouton **Restaurer** (`↩️ Restaurer` / `↩️ Restore`) à côté de **Sources / Domaines (mode site:)** dans `#finder` et `#settings`, avec cache de session `window._lastFinderSiteFilter` pour annuler instantanément, rechargement serveur (`GET /api/finder/config`) ou restauration confirmée depuis le `.bak`.
+
 ## [2.19.80] - 2027-01-01
 ### Ajouté & Corrigé
 - **Sécurisation des `torrent_sources` et avertissement `{query}` (`app/static/js/finder.js`, `app/config.py`)** :
