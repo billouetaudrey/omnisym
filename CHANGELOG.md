@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.82] - 2027-01-01
+### Added
+- **Restore button for Personal Torrent Sources (`app/templates/index.html`, `app/static/js/finder.js`, `app/config.py`)**:
+  - Added a **Restore** (`↩️ Restaurer` / `↩️ Restore`) button next to **+ Add source** in both `#finder` and **Settings > Finder**.
+  - Added `restoreTorrentSources()` using session memory cache (`window._lastFinderTorrentSources`), server config reload (`GET /api/finder/config`), and confirmed backup restore (`POST /api/finder/restore` from `data/finder_config.json.bak`), updating Finder source pills, `#finder_torrent_sources_setting`, and Settings rows without overwriting `data/finder_config.json` with an empty list.
+
 ## [2.19.81] - 2027-01-01
 ### Added & Fixed
 - **Finder `site_filter` & config backup/restore (`app/finder.py`, `app/routers/finder.py`, `app/static/js/finder.js`, `app/templates/index.html`, `app/static/js/i18n.js`, `app/config.py`)**:

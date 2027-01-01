@@ -8,6 +8,7 @@ let finderPageSize = 10;
 let finderTorrentSources = [];
 let finderTorrentSourcesLoaded = false;
 window._lastFinderSiteFilter = window._lastFinderSiteFilter || '';
+window._lastFinderTorrentSources = Array.isArray(window._lastFinderTorrentSources) ? window._lastFinderTorrentSources : [];
 const PRESET_FINDER_SOURCES = ['rapidgator.net', '1fichier.com', 'turbobit.net', 'nitroflare.com', 'katfile.com'];
 
 function hasTorrentQueryPlaceholder(url) {
@@ -214,7 +215,11 @@ async function loadFinderSettings(skipModeOverride = false) {
     if (verifyCb && cfg.verify_links !== undefined) verifyCb.checked = !!cfg.verify_links;
 
     if (cfg.torrent_sources !== undefined) {
-      setTorrentSourcesList(parseTorrentSourcesList(cfg.torrent_sources), false);
+      const parsedSources = parseTorrentSourcesList(cfg.torrent_sources);
+      if (parsedSources.length > 0) {
+        window._lastFinderTorrentSources = [...parsedSources];
+      }
+      setTorrentSourcesList(parsedSources, false);
     } else {
       initTorrentSourcesFromSettingInput();
     }
@@ -260,6 +265,9 @@ function initTorrentSourcesFromSettingInput() {
   if (hidden && hidden.value !== '__FINDER_CFG_TORRENT_SOURCES__') {
     finderTorrentSources = parseTorrentSourcesList(hidden.value);
     finderTorrentSourcesLoaded = true;
+    if (finderTorrentSources.length > 0) {
+      window._lastFinderTorrentSources = [...finderTorrentSources];
+    }
   }
   renderTorrentSourcesUI();
 }
@@ -377,6 +385,9 @@ function addTorrentSourceSettingRow(val = '') {
 window.addTorrentSourceSettingRow = addTorrentSourceSettingRow;
 
 function removeTorrentSourceSettingRow(btn) {
+  if (finderTorrentSources.length > 0) {
+    window._lastFinderTorrentSources = [...finderTorrentSources];
+  }
   const row = btn ? btn.closest('.torrent-src-row') : null;
   if (row) row.remove();
   syncTorrentSourcesFromSettingsRows();
@@ -436,10 +447,75 @@ function editTorrentSourceAt(idx) {
 window.editTorrentSourceAt = editTorrentSourceAt;
 
 function removeTorrentSourceAt(idx) {
+  if (finderTorrentSources.length > 0) {
+    window._lastFinderTorrentSources = [...finderTorrentSources];
+  }
   const next = finderTorrentSources.filter((_, i) => i !== idx);
   setTorrentSourcesList(next, true);
 }
 window.removeTorrentSourceAt = removeTorrentSourceAt;
+
+async function restoreTorrentSources() {
+  const currentStr = finderTorrentSources.join(', ');
+  const cached = Array.isArray(window._lastFinderTorrentSources) ? window._lastFinderTorrentSources : [];
+  const cachedStr = cached.join(', ');
+
+  // 1. Annuler instantané depuis le cache en mémoire si différent
+  if (cached.length > 0 && currentStr !== cachedStr) {
+    setTorrentSourcesList(cached, true);
+    return;
+  }
+
+  // 2. Recharger la dernière valeur sauvegardée côté serveur (GET /api/finder/config)
+  try {
+    const res = await fetch('/api/finder/config');
+    if (res.ok) {
+      const data = await res.json();
+      const serverList = parseTorrentSourcesList(data?.config?.torrent_sources || '');
+      if (serverList.length > 0 && serverList.join(', ') !== currentStr) {
+        window._lastFinderTorrentSources = [...serverList];
+        setTorrentSourcesList(serverList, false);
+        return;
+      }
+    }
+  } catch (err) {
+    console.debug('[Finder] Erreur lecture config lors de la restauration des sources torrent:', err);
+  }
+
+  // 3. Proposer la restauration depuis finder_config.json.bak
+  const confirmMsg = currentLang === 'en'
+    ? 'Restore Finder configuration (personal torrent sources & domains) from finder_config.json.bak? Recent saved changes will be reverted.'
+    : 'Restaurer la configuration Finder (sources torrent personnelles & domaines) depuis finder_config.json.bak ? Vos modifications récentes seront annulées.';
+  if (!confirm(confirmMsg)) return;
+
+  try {
+    const res = await fetch('/api/finder/restore', { method: 'POST' });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      alert(errData.detail || (currentLang === 'en' ? 'No valid backup found.' : 'Aucune sauvegarde valide trouvée.'));
+      return;
+    }
+    const data = await res.json();
+    const cfg = data.config || {};
+    const restoredSite = String(cfg.site_filter || '').trim();
+    if (restoredSite) window._lastFinderSiteFilter = restoredSite;
+    const mainInput = document.getElementById('finder_site_filter');
+    const settingInput = document.getElementById('finder_site_filter_setting');
+    if (mainInput) mainInput.value = restoredSite;
+    if (settingInput) settingInput.value = restoredSite;
+    renderSourceChipsFor('finder_site_filter', 'finder-source-chips');
+    renderSourceChipsFor('finder_site_filter_setting', 'finder-setting-source-chips');
+
+    const restoredSources = parseTorrentSourcesList(cfg.torrent_sources || '');
+    if (restoredSources.length > 0) {
+      window._lastFinderTorrentSources = [...restoredSources];
+    }
+    setTorrentSourcesList(restoredSources, false);
+  } catch (err) {
+    alert((currentLang === 'en' ? 'Restore error: ' : 'Erreur de restauration : ') + err);
+  }
+}
+window.restoreTorrentSources = restoreTorrentSources;
 
 function updateFinderModeUI() {
   const mode = document.getElementById('finder_search_mode')?.value || 'torrent';
