@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.85] - 2027-01-01
+### Modifié
+- **Déplacement du réglage de limite de vitesse dans le bloc des moyennes (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)** :
+  - Retrait du contrôle de limite de vitesse de `.paths-bar` sous le chemin rclone dans `#tab-queue` et intégration dans `#last-download-stat-bar` aux côtés de **Moyenne globale** et **Moyenne dernier fichier**, sur une ligne compacte et alignée (en gardant `#last-download-stat-bar` toujours visible même sans statistiques de téléchargement).
+  - Ajout d'un label explicite localisé (`Limite de vitesse :` / `Speed limit:`, clé `q_speed_limit_label`) devant le contrôle `- [valeur] Mo/s + ∞` tout en conservant strictement `download_speed_limit`, la persistance dans `data/state.json` et la mise à jour à chaud.
+
 ## [2.19.84] - 2027-01-01
 ### Modifié
 - **Badge/pill compact `CPU/I/O` dans l'en-tête (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/settings.js`, `app/config.py`)** :

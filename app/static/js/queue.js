@@ -1742,11 +1742,13 @@ async function refreshQueue() {
       if (statBar) {
         const hasGlobal = Boolean(globalStat && Number(globalStat.count) > 1 && Number(globalStat.avg_speed) > 0);
         const hasLast = Boolean(lastStat && lastStat.name && Number(lastStat.avg_speed) > 0);
-        if (hasGlobal || hasLast) {
-          statBar.style.display = 'flex';
-          statBar.style.justifyContent = hasGlobal ? 'space-between' : 'flex-end';
-          const gGroupEl = document.getElementById('global-dl-stat-group');
-          if (gGroupEl) gGroupEl.style.display = hasGlobal ? 'inline-flex' : 'none';
+        const hasAnyStat = hasGlobal || hasLast;
+        statBar.style.display = 'flex';
+        const gGroupEl = document.getElementById('global-dl-stat-group');
+        if (gGroupEl) gGroupEl.style.display = hasGlobal ? 'inline-flex' : 'none';
+        const lGroupEl = document.getElementById('last-dl-stat-group');
+        if (lGroupEl) lGroupEl.style.display = hasAnyStat ? 'inline-flex' : 'none';
+        if (hasAnyStat) {
           const gLblEl = document.getElementById('global-dl-avg-label');
           const gSpdEl = document.getElementById('global-dl-avg-speed');
           if (hasGlobal && gLblEl && gSpdEl) {
@@ -1780,7 +1782,6 @@ async function refreshQueue() {
             localStorage.setItem('omnisym_last_dl_bar_cache', JSON.stringify({
               lang: typeof currentLang !== 'undefined' ? currentLang : 'fr',
               visible: true,
-              justify: hasGlobal ? 'space-between' : 'flex-end',
               gShow: hasGlobal,
               gLabel: (hasGlobal && gLblEl) ? gLblEl.textContent : '',
               gSpeed: (hasGlobal && gSpdEl) ? gSpdEl.textContent : '',
@@ -1789,7 +1790,6 @@ async function refreshQueue() {
             }));
           } catch (e) {}
         } else {
-          statBar.style.display = 'none';
           try {
             localStorage.setItem('omnisym_last_dl_bar_cache', JSON.stringify({ visible: false }));
           } catch (e) {}

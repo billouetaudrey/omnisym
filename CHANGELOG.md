@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.85] - 2027-01-01
+### Changed
+- **Global speed limit control moved into the average speeds bar (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)**:
+  - Removed the speed limit control from `.paths-bar` under the rclone mount path in `#tab-queue` and placed it inside `#last-download-stat-bar` alongside **Global average** and **Last file average** on a compact, aligned line (keeping `#last-download-stat-bar` always visible so the speed limit remains accessible even before download stats exist).
+  - Added an explicit localized label (`Speed limit:` / `Limite de vitesse :`, key `q_speed_limit_label`) in front of the `- [value] MB/s + ∞` control while preserving `download_speed_limit`, `state.json` persistence, and live updates.
+
 ## [2.19.84] - 2027-01-01
 ### Changed
 - **Compact `CPU/I/O` toggle pill in header (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/settings.js`, `app/config.py`)**:
