@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.80] - 2027-01-01
+### Ajouté & Corrigé
+- **Sécurisation des `torrent_sources` et avertissement `{query}` (`app/static/js/finder.js`, `app/config.py`)** :
+  - Ajout du suivi `finderTorrentSourcesLoaded` afin que `saveFinderDefaultSettings()` n'écrase jamais `torrent_sources` dans `data/finder_config.json` par une chaîne vide si les sources n'ont pas encore été chargées.
+  - Affichage d'un avertissement clair (`⚠️`) dans l'interface (puces Finder et lignes des Paramètres) lorsqu'une source torrent personnelle ne contient pas `{query}` ou `{raw_query}` (indiquant l'utilisation du fallback `?s=`).
+
 ## [2.19.79] - 2027-01-01
 ### Corrigé
 - **Forçage du mode DDL depuis *Wanted* (`app/static/js/wanted.js`, `app/static/js/queue.js`, `app/static/js/finder.js`, `app/config.py`)** :

@@ -6,7 +6,18 @@ let finderLastRejected = [];
 let finderCurrentPage = 1;
 let finderPageSize = 10;
 let finderTorrentSources = [];
+let finderTorrentSourcesLoaded = false;
 const PRESET_FINDER_SOURCES = ['rapidgator.net', '1fichier.com', 'turbobit.net', 'nitroflare.com', 'katfile.com'];
+
+function hasTorrentQueryPlaceholder(url) {
+  return /\{(raw_)?query\}/i.test(String(url || ''));
+}
+
+function getTorrentQueryMissingWarning() {
+  return currentLang === 'en'
+    ? 'Missing {query} or {raw_query} placeholder (fallback ?s= will be used).'
+    : 'Placeholder {query} ou {raw_query} absent (le fallback ?s= sera utilisé).';
+}
 
 function parseFinderDomains(raw) {
   return String(raw || '')
@@ -174,8 +185,9 @@ function parseTorrentSourcesList(raw) {
 
 function initTorrentSourcesFromSettingInput() {
   const hidden = document.getElementById('finder_torrent_sources_setting');
-  if (hidden) {
+  if (hidden && hidden.value !== '__FINDER_CFG_TORRENT_SOURCES__') {
     finderTorrentSources = parseTorrentSourcesList(hidden.value);
+    finderTorrentSourcesLoaded = true;
   }
   renderTorrentSourcesUI();
 }
@@ -184,6 +196,7 @@ function setTorrentSourcesList(list, persist = false) {
   finderTorrentSources = (list || [])
     .map(s => String(s || '').trim())
     .filter((v, i, arr) => v && /^https?:\/\//i.test(v) && arr.indexOf(v) === i);
+  finderTorrentSourcesLoaded = true;
   const hidden = document.getElementById('finder_torrent_sources_setting');
   if (hidden) hidden.value = finderTorrentSources.join(', ');
   renderTorrentSourcesUI();
@@ -204,20 +217,53 @@ function renderFinderTorrentSourcePills() {
     pillsEl.innerHTML = `<span style="font-size:11.5px; color:var(--text-muted);">${esc(emptyTxt)}</span>`;
     return;
   }
-  pillsEl.innerHTML = finderTorrentSources.map((srcUrl, idx) => {
+  const missingWarn = getTorrentQueryMissingWarning();
+  let hasMissingPlaceholder = false;
+  const pillsHtml = finderTorrentSources.map((srcUrl, idx) => {
     let shortLbl = srcUrl;
     try {
-      const u = new URL(srcUrl.replace('{query}', 'test'));
+      const u = new URL(srcUrl.replace(/\{(raw_)?query\}/gi, 'test'));
       shortLbl = u.hostname + (u.pathname && u.pathname !== '/' ? u.pathname.replace('test', '{query}') : '');
     } catch (e) {}
+    const hasPlaceholder = hasTorrentQueryPlaceholder(srcUrl);
+    if (!hasPlaceholder) hasMissingPlaceholder = true;
+    const warnBadge = hasPlaceholder
+      ? ''
+      : `<span title="${esc(missingWarn)}" style="color:#f59e0b; font-size:11px; margin-left:2px;">⚠️</span>`;
     return `
-      <span class="finder-priv-chip" title="${esc(srcUrl)}">
-        <span>🧲 ${esc(shortLbl)}</span>
+      <span class="finder-priv-chip" title="${esc(srcUrl)}${hasPlaceholder ? '' : ' — ' + esc(missingWarn)}">
+        <span>🧲 ${esc(shortLbl)}</span>${warnBadge}
         <button type="button" class="finder-priv-chip-btn" onclick="editTorrentSourceAt(${idx})" title="${esc(currentLang === 'en' ? 'Edit' : 'Modifier')}">✏️</button>
         <button type="button" class="finder-priv-chip-btn del" onclick="removeTorrentSourceAt(${idx})" title="${esc(currentLang === 'en' ? 'Delete' : 'Supprimer')}">✕</button>
       </span>
     `;
   }).join('');
+  const warnHtml = hasMissingPlaceholder
+    ? `<div style="width:100%; margin-top:4px; font-size:11px; color:#f59e0b;">⚠️ ${esc(missingWarn)}</div>`
+    : '';
+  pillsEl.innerHTML = pillsHtml + warnHtml;
+}
+
+function updateTorrentSourcesSettingsWarning() {
+  const rowsEl = document.getElementById('torrent-sources-rows');
+  if (!rowsEl) return;
+  let warnEl = document.getElementById('torrent-sources-rows-warning');
+  const inputs = rowsEl.querySelectorAll('.torrent-src-input');
+  const hasMissing = Array.from(inputs).some(i => {
+    const v = i.value.trim();
+    return v && /^https?:\/\//i.test(v) && !hasTorrentQueryPlaceholder(v);
+  });
+  if (hasMissing) {
+    if (!warnEl) {
+      warnEl = document.createElement('div');
+      warnEl.id = 'torrent-sources-rows-warning';
+      warnEl.style.cssText = 'margin-top:4px; font-size:11.5px; color:#f59e0b;';
+      rowsEl.insertAdjacentElement('afterend', warnEl);
+    }
+    warnEl.textContent = '⚠️ ' + getTorrentQueryMissingWarning();
+  } else if (warnEl) {
+    warnEl.remove();
+  }
 }
 
 function renderTorrentSourcesUI() {
@@ -237,6 +283,7 @@ function renderTorrentSourcesUI() {
         </div>
       `).join('');
     }
+    updateTorrentSourcesSettingsWarning();
   }
 }
 
@@ -265,12 +312,16 @@ function removeTorrentSourceSettingRow(btn) {
 window.removeTorrentSourceSettingRow = removeTorrentSourceSettingRow;
 
 function syncTorrentSourcesFromSettingsRows() {
-  const inputs = document.querySelectorAll('#torrent-sources-rows .torrent-src-input');
+  const rowsEl = document.getElementById('torrent-sources-rows');
+  if (!rowsEl) return;
+  const inputs = rowsEl.querySelectorAll('.torrent-src-input');
   const vals = Array.from(inputs).map(i => i.value.trim()).filter(Boolean);
   finderTorrentSources = vals.filter((v, i, arr) => /^https?:\/\//i.test(v) && arr.indexOf(v) === i);
+  finderTorrentSourcesLoaded = true;
   const hidden = document.getElementById('finder_torrent_sources_setting');
   if (hidden) hidden.value = vals.join(', ');
   renderFinderTorrentSourcePills();
+  updateTorrentSourcesSettingsWarning();
 }
 window.syncTorrentSourcesFromSettingsRows = syncTorrentSourcesFromSettingsRows;
 
@@ -337,7 +388,6 @@ async function saveFinderDefaultSettings() {
     search_mode: p.search_mode,
     site_filter: p.site_filter,
     rss_feeds: p.rss_feeds,
-    torrent_sources: finderTorrentSources.join(', '),
     region: p.region,
     safesearch: p.safesearch,
     max_results: p.max_results,
@@ -347,6 +397,9 @@ async function saveFinderDefaultSettings() {
     verify_links: p.verify_links,
     engines: p.engines
   };
+  if (finderTorrentSourcesLoaded) {
+    payload.torrent_sources = finderTorrentSources.join(', ');
+  }
 
   const msgEl = document.getElementById('finder-save-msg');
   if (msgEl) msgEl.textContent = 'Enregistrement...';

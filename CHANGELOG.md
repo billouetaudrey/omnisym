@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.80] - 2027-01-01
+### Added & Fixed
+- **Personal torrent sources safeguard & placeholder warning (`app/static/js/finder.js`, `app/config.py`)**:
+  - Added `finderTorrentSourcesLoaded` tracking so `saveFinderDefaultSettings()` never overwrites `torrent_sources` in `data/finder_config.json` with an empty string if the field was not loaded yet.
+  - Added inline UI warnings (`⚠️`) in both Finder source pills and Settings rows whenever a custom torrent source URL is missing `{query}` or `{raw_query}` (indicating the `?s=` fallback will be used).
+
 ## [2.19.79] - 2027-01-01
 ### Fixed
 - **Wanted `Search DDL` mode override (`app/static/js/wanted.js`, `app/static/js/queue.js`, `app/static/js/finder.js`, `app/config.py`)**:
