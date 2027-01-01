@@ -435,6 +435,11 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
             <button type="button" class="btn-sec" onclick="stepQueueSpeedLimit(5)" style="padding:1px 6px;font-size:12px;">➕</button>
             <button type="button" class="btn-sec" onclick="applyQueueSpeedLimit(0)" style="padding:1px 6px;font-size:12px;" title="Illimité (0 Mo/s)" data-i18n-title="tip_speed_unlimited">∞</button>
           </span>
+          <button type="button" id="queue-resource-prot-toggle" class="btn-sec queue-resource-prot-btn __RES_PROT_ACTIVE_CLS__" onclick="toggleQueueResourceProtection()" aria-pressed="__RES_PROT_ARIA__" title="Activer/désactiver la protection intelligente des ressources (CPU / RAM / I/O)" data-i18n-title="tip_queue_resource_prot">
+            <span>🛡️</span>
+            <span data-i18n="lbl_queue_resource_prot">CPU/I/O</span>
+            <span id="queue-resource-prot-state" class="queue-resource-prot-state">__RES_PROT_STATE_LABEL__</span>
+          </button>
           <button class="btn-sec" onclick="purgeCompleted()" data-i18n="btn_purge_completed">Purger terminés</button>
         </div>
       </div>

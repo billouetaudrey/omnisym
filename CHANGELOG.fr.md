@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.83] - 2027-01-01
+### Ajouté
+- **Raccourci rapide pour `system_resource_protection` (CPU / RAM / I/O) (`app/routers/web.py`, `app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)** :
+  - Exposition de `system_resource_protection` dans `GET /api/ui/queue` (ainsi que `resource_guard.enabled` dans `system_metrics`) et extension de `POST /api/queue/speed-limit` pour accepter `system_resource_protection` avec persistance dans `state.json` via `save_state()`.
+  - Ajout d'un bouton de bascule rapide `🛡️ CPU/I/O` (`ON` / `OFF`) dans la barre d'outils de la file d'attente juste à côté du contrôle de limite de vitesse, synchronisé avec la case `#system_resource_protection` dans Paramètres et reflété dans `#header-sys-metrics-badge` (`RG off` lorsqu'il est désactivé).
+
 ## [2.19.82] - 2027-01-01
 ### Ajouté
 - **Bouton « Restaurer » sur les Sources Torrent personnelles (`app/templates/index.html`, `app/static/js/finder.js`, `app/config.py`)** :

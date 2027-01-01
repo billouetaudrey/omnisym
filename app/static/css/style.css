@@ -223,6 +223,51 @@ body {
   border-color: rgba(9, 105, 218, 0.32);
 }
 
+.queue-resource-prot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, opacity 0.18s;
+}
+.queue-resource-prot-btn.is-active {
+  background: rgba(46, 160, 67, 0.16);
+  color: #3fb950;
+  border-color: rgba(46, 160, 67, 0.45);
+}
+.queue-resource-prot-btn.is-off {
+  background: var(--bg-subpanel);
+  color: var(--text-muted);
+  border-color: var(--border-muted);
+  opacity: 0.85;
+}
+.queue-resource-prot-state {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.18);
+}
+.queue-resource-prot-btn.is-active .queue-resource-prot-state {
+  background: rgba(46, 160, 67, 0.22);
+}
+[data-theme="light"] .queue-resource-prot-btn.is-active {
+  background: rgba(26, 127, 55, 0.12);
+  color: #1a7f37;
+  border-color: rgba(26, 127, 55, 0.38);
+}
+[data-theme="light"] .queue-resource-prot-btn.is-off {
+  color: #57606a;
+}
+.header-sys-metrics-badge .rg-state.rg-off {
+  color: var(--text-muted);
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
 /* Status Orb */
 .status-orb {
   width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; margin-top: 2px;

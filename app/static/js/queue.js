@@ -1626,15 +1626,17 @@ function updateHeaderSystemMetrics(metrics) {
   const ioTxt = ioVal !== null ? `${ioVal}%` : '—';
 
   const rg = metrics.resource_guard && typeof metrics.resource_guard === 'object' ? metrics.resource_guard : null;
-  const rgActive = Boolean(rg && rg.active);
+  const rgEnabled = !(rg && rg.enabled === false);
+  const rgActive = rgEnabled && Boolean(rg && rg.active);
   const rgCapRaw = rg && rg.cap_mb_s !== null && rg.cap_mb_s !== undefined ? Number(rg.cap_mb_s) : 0;
   const rgCap = Number.isFinite(rgCapRaw) && rgCapRaw > 0 ? rgCapRaw : 0;
-  const rgThrottling = rgActive || rgCap > 0;
+  const rgThrottling = rgEnabled && (rgActive || rgCap > 0);
   const rgPressureRaw = rgThrottling && rg && rg.pressure !== undefined && rg.pressure !== null ? Number(rg.pressure) : 0;
   const rgPressure = Number.isFinite(rgPressureRaw) ? rgPressureRaw : 0;
 
   const rgIdleLabel = (typeof t === 'function' ? t('sys_metrics_rg_idle') : '') || (isEn ? 'RG free' : 'RG libre');
-  let rgText = rgIdleLabel;
+  const rgOffLabel = (typeof t === 'function' ? t('sys_metrics_rg_off') : '') || 'RG off';
+  let rgText = rgEnabled ? rgIdleLabel : rgOffLabel;
   if (rgThrottling && rgCap > 0) {
     rgText = `RG ${formatSpeedLimitMb(rgCap)} ${unit}`;
   } else if (rgActive) {
@@ -1659,7 +1661,10 @@ function updateHeaderSystemMetrics(metrics) {
   if (metrics.psi_io_some !== null && metrics.psi_io_some !== undefined && Number.isFinite(Number(metrics.psi_io_some)) && Number(metrics.psi_io_some) > 0) {
     titleParts.push(`PSI IO: ${Number(metrics.psi_io_some).toFixed(1)}%`);
   }
-  if (rgThrottling) {
+  if (!rgEnabled) {
+    const rgOffTitle = typeof t === 'function' ? t('sys_metrics_rg_title_off') : '';
+    titleParts.push(rgOffTitle || (isEn ? 'ResourceGuard: disabled' : 'ResourceGuard : désactivé'));
+  } else if (rgThrottling) {
     const capStr = rgCap > 0 ? `${formatSpeedLimitMb(rgCap)} ${unit}` : (isEn ? 'active' : 'actif');
     const rgTitleTpl = typeof t === 'function' ? t('sys_metrics_rg_title_active') : '';
     titleParts.push(rgTitleTpl ? rgTitleTpl.replace('{cap}', capStr) : `ResourceGuard: ${capStr}`);
@@ -1669,7 +1674,7 @@ function updateHeaderSystemMetrics(metrics) {
   }
 
   const rgSpan = document.createElement('span');
-  rgSpan.className = rgThrottling ? 'rg-state rg-active' : 'rg-state rg-idle';
+  rgSpan.className = !rgEnabled ? 'rg-state rg-off' : (rgThrottling ? 'rg-state rg-active' : 'rg-state rg-idle');
   rgSpan.textContent = rgText;
 
   el.className = levelCls ? `header-sys-metrics-badge ${levelCls}` : 'header-sys-metrics-badge';
@@ -1713,6 +1718,9 @@ async function refreshQueue() {
       }
       if (data.download_speed_limit !== undefined) {
         syncQueueSpeedLimitUi(data.download_speed_limit);
+      }
+      if (data.system_resource_protection !== undefined) {
+        syncQueueResourceProtectionUi(Boolean(data.system_resource_protection));
       }
       if (typeof updateHeaderSpeedLimitBadge === 'function') {
         updateHeaderSpeedLimitBadge(data.speed_limit_status, data.download_speed_limit);
@@ -1831,6 +1839,50 @@ function stepQueueSpeedLimit(delta) {
   const step = Math.abs(delta) * (cur >= 50 || (delta > 0 && cur >= 20) ? 2 : 1);
   const next = Math.max(0, cur + (delta >= 0 ? step : -step));
   applyQueueSpeedLimit(next);
+}
+
+function syncQueueResourceProtectionUi(enabled) {
+  const isOn = Boolean(enabled);
+  const btn = document.getElementById('queue-resource-prot-toggle');
+  if (btn) {
+    btn.classList.toggle('is-active', isOn);
+    btn.classList.toggle('is-off', !isOn);
+    btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+  }
+  const stEl = document.getElementById('queue-resource-prot-state');
+  if (stEl) {
+    stEl.textContent = isOn ? 'ON' : 'OFF';
+  }
+  const chk = document.getElementById('system_resource_protection');
+  if (chk && chk.checked !== isOn) {
+    chk.checked = isOn;
+    if (typeof toggleResourceProtField === 'function') {
+      toggleResourceProtField();
+    }
+  }
+}
+
+async function toggleQueueResourceProtection() {
+  const btn = document.getElementById('queue-resource-prot-toggle');
+  const prev = btn ? btn.getAttribute('aria-pressed') === 'true' : true;
+  const next = !prev;
+  syncQueueResourceProtectionUi(next);
+  try {
+    const fd = new FormData();
+    fd.append('system_resource_protection', next ? 'true' : 'false');
+    const res = await fetch('/api/queue/speed-limit', { method: 'POST', body: fd });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    if (data && data.system_resource_protection !== undefined) {
+      syncQueueResourceProtectionUi(Boolean(data.system_resource_protection));
+    }
+    await refreshQueue();
+  } catch (err) {
+    console.warn('[OmniSym] Toggle resource protection error:', err);
+    syncQueueResourceProtectionUi(prev);
+  }
 }
 
 async function batchAction(action, hashes) {

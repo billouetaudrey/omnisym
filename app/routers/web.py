@@ -253,12 +253,14 @@ async def _get_cached_system_metrics(speed_limit_status: Optional[Dict[str, Any]
         from app.storage import get_speed_limit_status
         speed_limit_status = get_speed_limit_status()
 
+    rg_enabled = bool(settings_db.get("system_resource_protection", True))
     rg_active = bool(speed_limit_status.get("adaptive_active", False))
     rg_cap = float(speed_limit_status.get("adaptive_mb", 0.0) or 0.0) if rg_active else None
     rg_pressure = float(speed_limit_status.get("pressure", 0.0) or 0.0) if rg_active else 0.0
     return {
         **base,
         "resource_guard": {
+            "enabled": rg_enabled,
             "active": rg_active,
             "cap_mb_s": rg_cap,
             "load": base.get("load"),
@@ -374,6 +376,7 @@ async def ui_queue_feed():
             "last_download_stat": last_stat,
             "global_download_stat": global_stat,
             "download_speed_limit": float(settings_db.get("download_speed_limit", 0)),
+            "system_resource_protection": bool(settings_db.get("system_resource_protection", True)),
             "speed_limit_status": speed_limit_status,
             "system_metrics": system_metrics,
             "max_concurrent_downloads": max_concurrent,
@@ -672,13 +675,33 @@ async def api_queue_force_start(item_hash: str):
 
 
 @router.post("/api/queue/speed-limit")
-async def api_queue_speed_limit(limit_mb: float = Form(...)):
-    """Met à jour immédiatement la limite globale de vitesse de téléchargement (Mo/s, 0 = illimité)."""
-    val = max(0.0, round(float(limit_mb or 0.0), 2))
+async def api_queue_speed_limit(
+    limit_mb: Optional[float] = Form(None),
+    system_resource_protection: Optional[str] = Form(None),
+):
+    """Met à jour immédiatement la limite globale de vitesse et/ou la protection des ressources système."""
+    if limit_mb is None and system_resource_protection is None:
+        return JSONResponse({"status": "error", "detail": "Paramètre manquant"}, status_code=400)
     async with state_lock:
-        settings_db["download_speed_limit"] = val
+        if limit_mb is not None:
+            settings_db["download_speed_limit"] = max(0.0, round(float(limit_mb or 0.0), 2))
+        if system_resource_protection is not None:
+            settings_db["system_resource_protection"] = str(system_resource_protection).strip().lower() in (
+                "1",
+                "true",
+                "on",
+                "yes",
+            )
         save_state()
-    return JSONResponse({"status": "ok", "download_speed_limit": val})
+        current_limit = float(settings_db.get("download_speed_limit", 0))
+        current_res_prot = bool(settings_db.get("system_resource_protection", True))
+    return JSONResponse(
+        {
+            "status": "ok",
+            "download_speed_limit": current_limit,
+            "system_resource_protection": current_res_prot,
+        }
+    )
 
 
 @router.post("/api/queue/global-control")
@@ -2190,6 +2213,9 @@ async def web_dashboard(request: Request, saved: Optional[str] = None):
         .replace("__DOWNLOAD_SPEED_LIMIT__", str(s.get("download_speed_limit", 0)))
         .replace("__MAX_CONCURRENT_DOWNLOADS__", str(s.get("max_concurrent_downloads", 3)))
         .replace("__CHECKED_RESOURCE_PROT__", "checked" if s.get("system_resource_protection", True) else "")
+        .replace("__RES_PROT_ACTIVE_CLS__", "is-active" if s.get("system_resource_protection", True) else "is-off")
+        .replace("__RES_PROT_ARIA__", "true" if s.get("system_resource_protection", True) else "false")
+        .replace("__RES_PROT_STATE_LABEL__", "ON" if s.get("system_resource_protection", True) else "OFF")
         .replace("__DETECTED_CPU_CORES__", str(detected_cores))
         .replace("__AUTO_CPU_PCT__", str(auto_cpu_pct))
         .replace("__SELECTED_CPU_AUTO__", "selected" if curr_cpu_thresh == 0 else "")

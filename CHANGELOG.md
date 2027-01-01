@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.83] - 2027-01-01
+### Added
+- **Quick toggle for `system_resource_protection` (CPU / RAM / I/O) (`app/routers/web.py`, `app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)**:
+  - Exposed `system_resource_protection` in `GET /api/ui/queue` (and `resource_guard.enabled` in `system_metrics`) and extended `POST /api/queue/speed-limit` to accept `system_resource_protection` and persist it in `state.json` via `save_state()`.
+  - Added a quick `🛡️ CPU/I/O` (`ON` / `OFF`) toggle button in the queue toolbar right next to the global speed limit control, synced with `#system_resource_protection` in Settings and reflected in `#header-sys-metrics-badge` (`RG off` when disabled).
+
 ## [2.19.82] - 2027-01-01
 ### Added
 - **Restore button for Personal Torrent Sources (`app/templates/index.html`, `app/static/js/finder.js`, `app/config.py`)**:
