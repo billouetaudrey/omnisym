@@ -9,6 +9,11 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.89] - 2027-01-01
+### Modifié
+- **Suppression du badge redondant `Illimité` sur le contrôle de limite de vitesse (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/css/style.css`, `app/config.py`)** :
+  - Retrait de `#queue-speed-unlimited-badge` à côté du champ de limite de vitesse afin de ne conserver que le placeholder `Max` (quand `download_speed_limit === 0`), le bouton `∞` pour remettre à `0`, et l'unité `Mo/s` dès qu'une valeur `> 0` est active (avec persistance inchangée de `0` dans `state.json`).
+
 ## [2.19.88] - 2027-01-01
 ### Modifié
 - **Placeholder `Max` sur la limite de vitesse à `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/config.py`)** :

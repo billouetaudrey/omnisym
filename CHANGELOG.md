@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.89] - 2027-01-01
+### Changed
+- **Removed redundant `Unlimited` badge from speed limit control (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/css/style.css`, `app/config.py`)**:
+  - Removed `#queue-speed-unlimited-badge` next to the speed limit input so `Max` placeholder + `∞` button remain clean without redundant text, showing `MB/s` (`Mo/s`) whenever a numeric limit `> 0` is active and still persisting `0` in `state.json`.
+
 ## [2.19.88] - 2027-01-01
 ### Changed
 - **Speed limit `Max` placeholder when `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/config.py`)**:

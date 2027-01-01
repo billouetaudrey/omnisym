@@ -471,12 +471,11 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
             <option value="200"></option>
           </datalist>
           <span id="queue-speed-unit" class="queue-speed-unit" data-i18n="unit_mbs">Mo/s</span>
-          <span id="queue-speed-unlimited-badge" class="queue-speed-unlimited-badge" data-i18n="q_speed_unlimited" style="display:none;">Illimité</span>
           <button type="button" class="btn-sec queue-speed-btn" onclick="stepQueueSpeedLimit(5)" aria-label="+">+</button>
           <button type="button" class="btn-sec queue-speed-btn" onclick="applyQueueSpeedLimit(0)" title="Illimité (0 Mo/s)" data-i18n-title="tip_speed_unlimited">∞</button>
         </span>
       </div>
-      <script>(function(){try{var inp=document.getElementById('queue-speed-limit-input');var u=document.getElementById('queue-speed-unit');var b=document.getElementById('queue-speed-unlimited-badge');if(inp&&Number(inp.value)===0){inp.value='';if(u)u.style.display='none';if(b)b.style.display='inline-flex';}}catch(e){}})();</script>
+      <script>(function(){try{var inp=document.getElementById('queue-speed-limit-input');var u=document.getElementById('queue-speed-unit');if(inp&&Number(inp.value)===0){inp.value='';if(u)u.style.display='none';}}catch(e){}})();</script>
     </div>
     <script>(function(){try{var r=localStorage.getItem('omnisym_last_dl_bar_cache');if(!r)return;var c=JSON.parse(r);var l=document.documentElement.lang||'fr';if(!c||!c.visible||c.lang!==l)return;var gg=document.getElementById('global-dl-stat-group');if(gg)gg.style.display=c.gShow?'inline-flex':'none';var lg=document.getElementById('last-dl-stat-group');if(lg)lg.style.display='inline-flex';var gl=document.getElementById('global-dl-avg-label');var gs=document.getElementById('global-dl-avg-speed');if(c.gShow&&gl&&c.gLabel){gl.removeAttribute('data-i18n');gl.textContent=c.gLabel;}if(c.gShow&&gs&&c.gSpeed)gs.textContent=c.gSpeed;var ll=document.getElementById('last-dl-avg-label');if(ll&&c.lLabel)ll.textContent=c.lLabel;var ls=document.getElementById('last-dl-speed');if(ls&&c.lSpeed)ls.textContent=c.lSpeed;}catch(e){}})();</script>
 

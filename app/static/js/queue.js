@@ -1823,20 +1823,13 @@ async function globalQueueControl(action) {
 function updateQueueSpeedLimitIndicator(limitMb) {
   const inp = document.getElementById('queue-speed-limit-input');
   const unitEl = document.getElementById('queue-speed-unit');
-  const unlimEl = document.getElementById('queue-speed-unlimited-badge');
   const val = Math.max(0, Number(limitMb !== undefined ? limitMb : (inp ? inp.value : 0)) || 0);
   const isEditing = Boolean(inp && document.activeElement === inp);
-  const showUnlimited = (val === 0 && !isEditing);
+  const hideUnit = (val === 0 && !isEditing);
   if (inp) {
     inp.placeholder = (typeof t === 'function' ? t('ph_speed_max') : '') || 'Max';
   }
-  if (unitEl) unitEl.style.display = showUnlimited ? 'none' : '';
-  if (unlimEl) {
-    unlimEl.style.display = showUnlimited ? 'inline-flex' : 'none';
-    if (typeof t === 'function') {
-      unlimEl.textContent = t('q_speed_unlimited') || 'Illimité';
-    }
-  }
+  if (unitEl) unitEl.style.display = hideUnit ? 'none' : '';
 }
 
 function onQueueSpeedLimitFocus() {
