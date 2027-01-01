@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.84] - 2027-01-01
+### Changed
+- **Compact `CPU/I/O` toggle pill in header (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/settings.js`, `app/config.py`)**:
+  - Moved the `🛡️ CPU/I/O` (`ON` / `OFF`) quick toggle (`#queue-resource-prot-toggle`) from the queue toolbar into `.header-meta-badges` right underneath the `CPU ... · I/O ... · RG ...` status badge, styled as a compact pill/badge for both mobile and desktop (with `event.stopPropagation()` to avoid triggering `goHome()`).
+  - Synced `#queue-resource-prot-toggle` from `toggleResourceProtField()` in `settings.js` as well.
+
 ## [2.19.83] - 2027-01-01
 ### Added
 - **Quick toggle for `system_resource_protection` (CPU / RAM / I/O) (`app/routers/web.py`, `app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)**:

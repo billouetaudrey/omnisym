@@ -359,6 +359,12 @@ function toggleResourceProtField() {
     const el = field.querySelector('select, input');
     if (el) el.disabled = !chk.checked;
   }
+  if (chk && typeof syncQueueResourceProtectionUi === 'function') {
+    const btn = document.getElementById('queue-resource-prot-toggle');
+    if (btn && (btn.getAttribute('aria-pressed') === 'true') !== chk.checked) {
+      syncQueueResourceProtectionUi(chk.checked);
+    }
+  }
 }
 
 function getEffectiveDiskThresholdGb(fallbackVal = 20) {

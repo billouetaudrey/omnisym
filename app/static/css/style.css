@@ -223,44 +223,64 @@ body {
   border-color: rgba(9, 105, 218, 0.32);
 }
 
-.queue-resource-prot-btn {
+.header-meta-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  width: 100%;
+}
+.header-resource-prot-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  font-size: 12px;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 600;
-  border-radius: 6px;
+  line-height: 1.45;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--border-muted);
   transition: background 0.18s, color 0.18s, border-color 0.18s, opacity 0.18s;
 }
-.queue-resource-prot-btn.is-active {
+.header-resource-prot-badge.is-active {
   background: rgba(46, 160, 67, 0.16);
   color: #3fb950;
   border-color: rgba(46, 160, 67, 0.45);
 }
-.queue-resource-prot-btn.is-off {
-  background: var(--bg-subpanel);
+.header-resource-prot-badge.is-off {
+  background: rgba(139, 148, 158, 0.10);
   color: var(--text-muted);
   border-color: var(--border-muted);
   opacity: 0.85;
 }
+.header-resource-prot-badge:hover {
+  opacity: 1;
+  filter: brightness(1.08);
+}
 .queue-resource-prot-state {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: 999px;
   background: rgba(128, 128, 128, 0.18);
 }
-.queue-resource-prot-btn.is-active .queue-resource-prot-state {
-  background: rgba(46, 160, 67, 0.22);
+.header-resource-prot-badge.is-active .queue-resource-prot-state {
+  background: rgba(46, 160, 67, 0.24);
 }
-[data-theme="light"] .queue-resource-prot-btn.is-active {
+[data-theme="light"] .header-resource-prot-badge.is-active {
   background: rgba(26, 127, 55, 0.12);
   color: #1a7f37;
   border-color: rgba(26, 127, 55, 0.38);
 }
-[data-theme="light"] .queue-resource-prot-btn.is-off {
+[data-theme="light"] .header-resource-prot-badge.is-off {
+  background: rgba(101, 109, 118, 0.08);
   color: #57606a;
+  border-color: rgba(101, 109, 118, 0.25);
 }
 .header-sys-metrics-badge .rg-state.rg-off {
   color: var(--text-muted);
@@ -1101,7 +1121,8 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
     margin-top: 3px;
   }
   .header-sys-metrics-badge,
-  .header-speed-limit-badge {
+  .header-speed-limit-badge,
+  .header-resource-prot-badge {
     font-size: 10px;
     padding: 1px 6px;
   }

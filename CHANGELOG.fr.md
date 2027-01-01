@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.84] - 2027-01-01
+### Modifié
+- **Badge/pill compact `CPU/I/O` dans l'en-tête (`app/templates/index.html`, `app/static/css/style.css`, `app/static/js/settings.js`, `app/config.py`)** :
+  - Déplacement du toggle rapide `🛡️ CPU/I/O` (`ON` / `OFF`, `#queue-resource-prot-toggle`) de la barre d'outils de la file vers `.header-meta-badges`, juste sous la ligne `CPU ... · I/O ... · RG ...`, sous forme de petit badge/pill compact lisible sur mobile et desktop (avec `event.stopPropagation()` pour ne pas déclencher `goHome()`).
+  - Synchronisation bidirectionnelle ajoutée dans `toggleResourceProtField()` (`settings.js`).
+
 ## [2.19.83] - 2027-01-01
 ### Ajouté
 - **Raccourci rapide pour `system_resource_protection` (CPU / RAM / I/O) (`app/routers/web.py`, `app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)** :
