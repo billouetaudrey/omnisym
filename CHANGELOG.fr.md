@@ -9,6 +9,20 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.87] - 2027-01-01
+### Modifié
+- **Badge explicite `Illimité` / `Unlimited` lorsque la limite de vitesse vaut `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)** :
+  - Conservation de `0` comme valeur numérique réelle (`download_speed_limit = 0` dans `state.json` / API), tout en masquant `Mo/s` au profit d'un badge `Illimité` (`Unlimited` en EN) lorsque la valeur vaut `0` et que le champ n'est pas en cours d'édition.
+  - Saisie d'un nombre positif (réaffiche `Mo/s`) et clic sur `∞` (remet `0`) inchangés, avec un rendu compact sur mobile.
+
+## [2.19.86] - 2027-01-01
+### Modifié
+- **Libellés d'en-tête plus explicites et rendu mobile soigné (`app/templates/index.html`, `app/static/js/i18n.js`, `app/static/js/queue.js`, `app/routers/web.py`, `app/static/css/style.css`, `app/config.py`)** :
+  - Remplacement de `Test API OK` par un statut sobre `API : OK` (FR) / `API: OK` (EN) dans `i18n.js`, `queue.js` et le rendu initial dans `web.py`.
+  - Remplacement de `RG libre` / `RG off` par `ResourceGuard : libre` / `ResourceGuard : off` (EN : `ResourceGuard: free` / `ResourceGuard: off`) avec `title` explicatif au survol.
+  - Mise à jour du badge cliquable `#queue-resource-prot-toggle` vers `Protection CPU/I/O :` (EN : `CPU/I/O Protection:`) avec un `title` décrivant son rôle (`Libère le cache RAM et régule la charge CPU/I/O pour éviter les gels`) tout en conservant `aria-pressed`.
+  - Amélioration du retour à la ligne des badges d'en-tête et du bouton `#btn-open-upload` sur petit écran (`white-space: normal; max-width: 100%`) sans débordement horizontal.
+
 ## [2.19.85] - 2027-01-01
 ### Modifié
 - **Déplacement du réglage de limite de vitesse dans le bloc des moyennes (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)** :

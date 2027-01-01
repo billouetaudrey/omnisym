@@ -342,11 +342,11 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
           </div>
           <div class="api-sub __ORB_CLS__" id="api-sub" title="__API_DETAIL__">__API_LABEL__</div>
           <div class="header-meta-badges">
-            <div id="header-sys-metrics-badge" class="header-sys-metrics-badge" title="CPU, I/O &amp; ResourceGuard">CPU — · I/O — · <span class="rg-state rg-idle">RG —</span></div>
+            <div id="header-sys-metrics-badge" class="header-sys-metrics-badge" title="CPU, I/O &amp; ResourceGuard">CPU — · I/O — · <span class="rg-state rg-idle">ResourceGuard : —</span></div>
             <div class="header-meta-subrow">
-              <button type="button" id="queue-resource-prot-toggle" class="header-resource-prot-badge __RES_PROT_ACTIVE_CLS__" onclick="event.stopPropagation(); toggleQueueResourceProtection();" aria-pressed="__RES_PROT_ARIA__" title="Activer/désactiver la protection intelligente des ressources (CPU / RAM / I/O)" data-i18n-title="tip_queue_resource_prot">
+              <button type="button" id="queue-resource-prot-toggle" class="header-resource-prot-badge __RES_PROT_ACTIVE_CLS__" onclick="event.stopPropagation(); toggleQueueResourceProtection();" aria-pressed="__RES_PROT_ARIA__" title="Libère le cache RAM et régule la charge CPU/I/O pour éviter les gels" data-i18n-title="tip_queue_resource_prot">
                 <span>🛡️</span>
-                <span data-i18n="lbl_queue_resource_prot">CPU/I/O</span>
+                <span data-i18n="lbl_queue_resource_prot">Protection CPU/I/O :</span>
                 <span id="queue-resource-prot-state" class="queue-resource-prot-state">__RES_PROT_STATE_LABEL__</span>
               </button>
               <div id="header-speed-limit-badge" class="header-speed-limit-badge" style="display:none;" title=""></div>
@@ -460,7 +460,7 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
         <span class="queue-speed-limit-label">⚡ <span data-i18n="q_speed_limit_label">Limite de vitesse :</span></span>
         <span class="queue-speed-limit-controls">
           <button type="button" class="btn-sec queue-speed-btn" onclick="stepQueueSpeedLimit(-5)" aria-label="-">-</button>
-          <input type="number" id="queue-speed-limit-input" list="queue-speed-presets" min="0" step="1" value="__DOWNLOAD_SPEED_LIMIT__" onchange="applyQueueSpeedLimit(this.value)">
+          <input type="number" id="queue-speed-limit-input" list="queue-speed-presets" min="0" step="1" value="__DOWNLOAD_SPEED_LIMIT__" onfocus="onQueueSpeedLimitFocus()" onblur="onQueueSpeedLimitBlur()" onchange="applyQueueSpeedLimit(this.value)">
           <datalist id="queue-speed-presets">
             <option value="0"></option>
             <option value="5"></option>
@@ -470,11 +470,13 @@ html[data-init-setpage] #snav-alldebrid { background: transparent !important; co
             <option value="100"></option>
             <option value="200"></option>
           </datalist>
-          <span class="queue-speed-unit" data-i18n="unit_mbs">Mo/s</span>
+          <span id="queue-speed-unit" class="queue-speed-unit" data-i18n="unit_mbs">Mo/s</span>
+          <span id="queue-speed-unlimited-badge" class="queue-speed-unlimited-badge" data-i18n="q_speed_unlimited" style="display:none;">Illimité</span>
           <button type="button" class="btn-sec queue-speed-btn" onclick="stepQueueSpeedLimit(5)" aria-label="+">+</button>
           <button type="button" class="btn-sec queue-speed-btn" onclick="applyQueueSpeedLimit(0)" title="Illimité (0 Mo/s)" data-i18n-title="tip_speed_unlimited">∞</button>
         </span>
       </div>
+      <script>(function(){try{var inp=document.getElementById('queue-speed-limit-input');var u=document.getElementById('queue-speed-unit');var b=document.getElementById('queue-speed-unlimited-badge');if(inp&&Number(inp.value)===0){if(u)u.style.display='none';if(b)b.style.display='inline-flex';}}catch(e){}})();</script>
     </div>
     <script>(function(){try{var r=localStorage.getItem('omnisym_last_dl_bar_cache');if(!r)return;var c=JSON.parse(r);var l=document.documentElement.lang||'fr';if(!c||!c.visible||c.lang!==l)return;var gg=document.getElementById('global-dl-stat-group');if(gg)gg.style.display=c.gShow?'inline-flex':'none';var lg=document.getElementById('last-dl-stat-group');if(lg)lg.style.display='inline-flex';var gl=document.getElementById('global-dl-avg-label');var gs=document.getElementById('global-dl-avg-speed');if(c.gShow&&gl&&c.gLabel){gl.removeAttribute('data-i18n');gl.textContent=c.gLabel;}if(c.gShow&&gs&&c.gSpeed)gs.textContent=c.gSpeed;var ll=document.getElementById('last-dl-avg-label');if(ll&&c.lLabel)ll.textContent=c.lLabel;var ls=document.getElementById('last-dl-speed');if(ls&&c.lSpeed)ls.textContent=c.lSpeed;}catch(e){}})();</script>
 

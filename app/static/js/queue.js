@@ -263,7 +263,10 @@ function updateHeaderStatus(items, apiHealth) {
   const totalLocalSpeed = copyingItems.reduce((acc, it) => acc + getActiveItemSpeed(it), 0);
 
   const apiOk = Boolean(apiHealth && apiHealth.ok);
-  const apiBaseLabel = (apiHealth && apiHealth.label) || (apiOk ? t('api_test_ok') : t('api_test_err'));
+  const rawApiLabel = apiHealth && apiHealth.label;
+  const apiBaseLabel = (apiOk && rawApiLabel === 'Test API OK')
+    ? t('api_test_ok')
+    : (rawApiLabel || (apiOk ? t('api_test_ok') : t('api_test_err')));
   const apiDetail = (apiHealth && apiHealth.detail) || '';
 
   orb.className = 'status-orb';
@@ -1611,7 +1614,7 @@ function updateHeaderSystemMetrics(metrics) {
     el.className = 'header-sys-metrics-badge';
     const rgFallback = document.createElement('span');
     rgFallback.className = 'rg-state rg-idle';
-    rgFallback.textContent = 'RG —';
+    rgFallback.textContent = isEn ? 'ResourceGuard: —' : 'ResourceGuard : —';
     el.replaceChildren(document.createTextNode('CPU — · I/O — · '), rgFallback);
     el.title = (typeof t === 'function' ? t('sys_metrics_unavailable') : '') || (isEn ? 'System metrics unavailable' : 'Métriques système indisponibles');
     return;
@@ -1634,13 +1637,13 @@ function updateHeaderSystemMetrics(metrics) {
   const rgPressureRaw = rgThrottling && rg && rg.pressure !== undefined && rg.pressure !== null ? Number(rg.pressure) : 0;
   const rgPressure = Number.isFinite(rgPressureRaw) ? rgPressureRaw : 0;
 
-  const rgIdleLabel = (typeof t === 'function' ? t('sys_metrics_rg_idle') : '') || (isEn ? 'RG free' : 'RG libre');
-  const rgOffLabel = (typeof t === 'function' ? t('sys_metrics_rg_off') : '') || 'RG off';
+  const rgIdleLabel = (typeof t === 'function' ? t('sys_metrics_rg_idle') : '') || (isEn ? 'ResourceGuard: free' : 'ResourceGuard : libre');
+  const rgOffLabel = (typeof t === 'function' ? t('sys_metrics_rg_off') : '') || (isEn ? 'ResourceGuard: off' : 'ResourceGuard : off');
   let rgText = rgEnabled ? rgIdleLabel : rgOffLabel;
   if (rgThrottling && rgCap > 0) {
-    rgText = `RG ${formatSpeedLimitMb(rgCap)} ${unit}`;
+    rgText = `ResourceGuard: ${formatSpeedLimitMb(rgCap)} ${unit}`;
   } else if (rgActive) {
-    rgText = 'RG';
+    rgText = isEn ? 'ResourceGuard: active' : 'ResourceGuard : actif';
   }
 
   let levelCls = '';
@@ -1817,12 +1820,37 @@ async function globalQueueControl(action) {
   await refreshQueue();
 }
 
+function updateQueueSpeedLimitIndicator(limitMb) {
+  const inp = document.getElementById('queue-speed-limit-input');
+  const unitEl = document.getElementById('queue-speed-unit');
+  const unlimEl = document.getElementById('queue-speed-unlimited-badge');
+  const val = Math.max(0, Number(limitMb !== undefined ? limitMb : (inp ? inp.value : 0)) || 0);
+  const isEditing = Boolean(inp && document.activeElement === inp);
+  const showUnlimited = (val === 0 && !isEditing);
+  if (unitEl) unitEl.style.display = showUnlimited ? 'none' : '';
+  if (unlimEl) {
+    unlimEl.style.display = showUnlimited ? 'inline-flex' : 'none';
+    if (typeof t === 'function') {
+      unlimEl.textContent = t('q_speed_unlimited') || 'Illimité';
+    }
+  }
+}
+
+function onQueueSpeedLimitFocus() {
+  updateQueueSpeedLimitIndicator();
+}
+
+function onQueueSpeedLimitBlur() {
+  updateQueueSpeedLimitIndicator();
+}
+
 function syncQueueSpeedLimitUi(limitMb) {
   const val = Math.max(0, Number(limitMb) || 0);
   const inp = document.getElementById('queue-speed-limit-input');
   if (inp && document.activeElement !== inp) {
     inp.value = String(val);
   }
+  updateQueueSpeedLimitIndicator(val);
 }
 
 async function applyQueueSpeedLimit(limitVal) {

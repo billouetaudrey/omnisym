@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.87] - 2027-01-01
+### Changed
+- **Explicit `Unlimited` / `Illimité` badge when speed limit is `0` (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)**:
+  - Kept `download_speed_limit = 0` as the real numeric value in `state.json` and API calls, while hiding `MB/s` (`Mo/s`) and displaying an `Unlimited` (`Illimité`) badge next to the input whenever the value is `0` and the user is not actively typing in it.
+  - Preserved positive numeric entry (which switches back to `MB/s` / `Mo/s`) and clicking `∞` to reset to `0`, keeping the control compact on mobile.
+
+## [2.19.86] - 2027-01-01
+### Changed
+- **Clearer header labels & mobile badge wrapping (`app/templates/index.html`, `app/static/js/i18n.js`, `app/static/js/queue.js`, `app/routers/web.py`, `app/static/css/style.css`, `app/config.py`)**:
+  - Replaced `Test API OK` / `API Test OK` with concise `API : OK` (FR) / `API: OK` (EN) in `i18n.js`, `queue.js`, and server-side rendering (`web.py`).
+  - Replaced opaque `RG libre` / `RG free` / `RG off` with explicit `ResourceGuard : libre` / `ResourceGuard: free` / `ResourceGuard: off` (with explanatory hover tooltips).
+  - Updated `#queue-resource-prot-toggle` label to `Protection CPU/I/O :` / `CPU/I/O Protection:` with a descriptive tooltip explaining RAM cache release and CPU/I/O load regulation to prevent freezes, keeping `aria-pressed` and clickable pill styling.
+  - Improved mobile header badge & `#btn-open-upload` wrapping (`white-space: normal; max-width: 100%`) so small screens render without horizontal overflow.
+
 ## [2.19.85] - 2027-01-01
 ### Changed
 - **Global speed limit control moved into the average speeds bar (`app/templates/index.html`, `app/static/js/queue.js`, `app/static/js/i18n.js`, `app/static/css/style.css`, `app/config.py`)**:

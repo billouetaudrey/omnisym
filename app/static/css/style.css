@@ -1123,8 +1123,16 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   .header-sys-metrics-badge,
   .header-speed-limit-badge,
   .header-resource-prot-badge {
-    font-size: 10px;
-    padding: 1px 6px;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    white-space: normal;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .bulk-bar > #btn-open-upload {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
   }
   .status-orb {
     width: 22px;
@@ -2866,6 +2874,25 @@ small.hint { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
   color: var(--text-muted);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.queue-speed-unlimited-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #3fb950;
+  background: rgba(63, 185, 80, 0.14);
+  border: 1px solid rgba(63, 185, 80, 0.35);
+}
+
+[data-theme="light"] .queue-speed-unlimited-badge {
+  color: #1a7f37;
+  background: rgba(26, 127, 55, 0.10);
+  border-color: rgba(26, 127, 55, 0.30);
 }
 
 .queue-speed-btn {

@@ -2151,7 +2151,11 @@ async def web_dashboard(request: Request, saved: Optional[str] = None):
             )
 
     api_ok = bool(health.get("ok"))
-    base_label = health.get("label") or ("Test API OK" if api_ok else "Échec Test API")
+    raw_label = health.get("label") or ("API : OK" if api_ok else "Échec Test API")
+    if api_ok and raw_label == "Test API OK":
+        base_label = "API: OK" if (s.get("ui_language") or "fr") == "en" else "API : OK"
+    else:
+        base_label = raw_label
     api_detail = html.escape(str(health.get("detail") or ""))
 
     if active_dl_count > 0:
