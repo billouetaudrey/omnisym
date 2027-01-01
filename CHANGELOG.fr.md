@@ -9,6 +9,12 @@ et applique le versionnage sémantique [Semantic Versioning](https://semver.org/
 
 ---
 
+## [2.19.78] - 2027-01-01
+### Ajouté
+- **Option `OmniSym + magnets` dans la modale de suppression (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/qbittorrent.py`, `app/config.py`)** :
+  - Ajout du mode `omnisym_magnets` (`OmniSym` + `Magnets`) juste après `Supprimer d'OmniSym uniquement` dans la modale de suppression `Magnet / Torrent`, avec mise à jour du badge à 5 options et compatibilité avec la mémorisation `localStorage`.
+  - Ajout des traductions FR/EN (`del_opt_omnisym_magnets`, `del_hint_omnisym_magnets`) et prise en charge côté backend dans `ALLOWED_DELETE_MODES` et `DELETE_MODE_TARGETS` (`local: False`, `magnets: True`, `omnisym: True`) afin de supprimer les magnets associés sans effacer les fichiers locaux.
+
 ## [2.19.77] - 2027-01-01
 ### Ajouté
 - **Dossiers favoris dans l'Explorateur de dossiers (`app/static/explorer.js`, `app/static/js/i18n.js`, `app/routers/web.py`, `app/config.py`)** :

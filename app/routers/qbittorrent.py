@@ -344,8 +344,8 @@ async def qb_torrents_files(hash: str):
 
 
 ALLOWED_DELETE_MODES = {
-    "magnet": ("local", "local_and_magnets", "omnisym", "all"),
-    "torrent": ("local", "local_and_magnets", "omnisym", "all"),
+    "magnet": ("local", "local_and_magnets", "omnisym", "omnisym_magnets", "all"),
+    "torrent": ("local", "local_and_magnets", "omnisym", "omnisym_magnets", "all"),
     "direct": ("local", "omnisym", "both"),
 }
 
@@ -353,6 +353,7 @@ DELETE_MODE_TARGETS = {
     "local": {"local": True, "magnets": False, "omnisym": False},
     "local_and_magnets": {"local": True, "magnets": True, "omnisym": False},
     "omnisym": {"local": False, "magnets": False, "omnisym": True},
+    "omnisym_magnets": {"local": False, "magnets": True, "omnisym": True},
     "all": {"local": True, "magnets": True, "omnisym": True},
     "both": {"local": True, "magnets": False, "omnisym": True},
 }

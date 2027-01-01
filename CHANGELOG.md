@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.19.78] - 2027-01-01
+### Added
+- **Delete modal `OmniSym + magnets` option (`app/static/js/queue.js`, `app/static/js/i18n.js`, `app/routers/qbittorrent.py`, `app/config.py`)**:
+  - Added the `omnisym_magnets` deletion mode (`OmniSym` + `Magnets`) right after `Remove from OmniSym only` in the `Magnet / Torrent` delete modal, updating the badge count to 5 options and preserving `localStorage` remember-choice compatibility.
+  - Added FR/EN translations (`del_opt_omnisym_magnets`, `del_hint_omnisym_magnets`) and backend support in `ALLOWED_DELETE_MODES` and `DELETE_MODE_TARGETS` (`local: False`, `magnets: True`, `omnisym: True`) so associated magnets are removed without deleting local files.
+
 ## [2.19.77] - 2027-01-01
 ### Added
 - **Folder Explorer favorite directories (`app/static/explorer.js`, `app/static/js/i18n.js`, `app/routers/web.py`, `app/config.py`)**:

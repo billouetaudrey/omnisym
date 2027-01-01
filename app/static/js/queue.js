@@ -2383,6 +2383,12 @@ function getDeleteOptions(group) {
         targets: ['OmniSym'],
       },
       {
+        value: 'omnisym_magnets',
+        label: t('del_opt_omnisym_magnets') || 'Supprimer OmniSym + magnets',
+        hint: t('del_hint_omnisym_magnets') || 'Retire de la file OmniSym et supprime les magnets associés (conserve les fichiers locaux)',
+        targets: ['OmniSym', 'Magnets'],
+      },
+      {
         value: 'local',
         label: t('del_opt_local_only') || 'Supprimer en local uniquement',
         hint: t('del_hint_local_only') || 'Supprime les fichiers sur le disque (conserve dans OmniSym et le magnet)',
@@ -2521,7 +2527,7 @@ function openDeleteModal(hashes) {
     } else if (resolved.group === 'mixed') {
       badge.textContent = t('del_type_badge_mixed') || 'Sélection mixte (2 options)';
     } else {
-      badge.textContent = t('del_type_badge_torrent') || 'Magnet / Torrent (4 options)';
+      badge.textContent = t('del_type_badge_torrent') || 'Magnet / Torrent (5 options)';
     }
   }
 
